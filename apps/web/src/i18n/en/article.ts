@@ -241,8 +241,11 @@ export const articleMessages = {
     year: "Year",
     url: "Course address (URL)",
     perWeek: "Lessons a week",
-    perWeekHint: "For files whose names give no week and day.",
-    perWeekInvalid: "Enter a whole number of 1 or more.",
+    perWeekHint:
+      "Saved with the course, so its shelf shows this many days a week. Files whose names give no week and day are numbered with it.",
+    perWeekInvalid: (most: number) => `Enter a whole number from 1 to ${numbers.format(most)}.`,
+    courseNotSaved:
+      "The lessons are added, but the lessons a week could not be saved. Set it under The course on the course page.",
     columns: {
       part: "Week · Day",
       title: "Title",

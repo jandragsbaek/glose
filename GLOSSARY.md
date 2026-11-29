@@ -74,8 +74,15 @@ It brings its own text, read in Glose; the course is where it appeared, as a jou
 _Avoid_: module, unit, chapter, lecture
 
 **Course**:
-The **Course lessons** that share a course name. Its page shows them as a shelf of weeks and days.
+The **Course lessons** that share a course name, and its **Course file** if it has one. Its page
+shows them as a shelf of weeks and days.
 _Avoid_: class, program, module
+
+**Course file**:
+The file of a **Course** in `Courses` in the **Vault**. It holds only what belongs to the course
+and to none of its lessons: how many lessons a week it has. Teacher, year and address stay on
+each **Course lesson**.
+_Avoid_: course settings, course config, course metadata
 
 **Lesson video**:
 The video of a **Course lesson**: a link to where it plays and, if the user saved it, a file in

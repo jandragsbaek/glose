@@ -1,3 +1,4 @@
+import { MOST_LESSONS_A_WEEK } from "@glose/contracts";
 import { Check, CircleAlert } from "lucide-react";
 import { useId } from "react";
 
@@ -127,8 +128,11 @@ function LessonStateMark({ state }: { readonly state: Exclude<LessonState, "new"
   );
 }
 
-export const wholeAtLeastOne = (value: string) =>
-  value.trim() !== "" && Number.isInteger(Number(value)) && Number(value) >= 1;
+export const isLessonsAWeek = (value: string) =>
+  value.trim() !== "" &&
+  Number.isInteger(Number(value)) &&
+  Number(value) >= 1 &&
+  Number(value) <= MOST_LESSONS_A_WEEK;
 
 export function PerWeek({
   value,
@@ -141,7 +145,7 @@ export function PerWeek({
 }) {
   const t = useT();
   const id = useId();
-  const valid = wholeAtLeastOne(value);
+  const valid = isLessonsAWeek(value);
   return (
     <div className="panel__body add-lessons__per-week">
       <label className="field__label" htmlFor={id}>
@@ -159,7 +163,7 @@ export function PerWeek({
       />
       <p className={valid ? "field__hint" : "field__error"} id={`${id}-hint`}>
         {valid ? null : <CircleAlert className="field__error-icon" aria-hidden="true" />}
-        {valid ? t.lessons.perWeekHint : t.lessons.perWeekInvalid}
+        {valid ? t.lessons.perWeekHint : t.lessons.perWeekInvalid(MOST_LESSONS_A_WEEK)}
       </p>
     </div>
   );

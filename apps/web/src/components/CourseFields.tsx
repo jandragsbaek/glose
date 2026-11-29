@@ -8,6 +8,13 @@ export type FromFiles = "name" | "family" | "given" | "year";
 export type Say = (t: Messages) => string;
 export type Origin = "file" | "folder" | "guess";
 
+export const fillSaidOf = (origins: Partial<Record<FromFiles, Origin>>): Say | null => {
+  const fromFile = Object.values(origins).includes("file");
+  const fromFolder = Object.values(origins).includes("folder");
+  if (fromFile) return fromFolder ? (m) => m.lessons.filledBoth : (m) => m.lessons.filled;
+  return fromFolder ? (m) => m.lessons.filledFolder : null;
+};
+
 export function CourseFields({
   course,
   origins,

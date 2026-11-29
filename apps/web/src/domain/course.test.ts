@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 
 import { BOOK_TEXT_DETAILS, type Source } from "@glose/contracts";
 
-import { coursesOf, shelfOf, slotAfter } from "./course.ts";
+import { coursesOf, lessonsAWeekFromParts, shelfOf, slotAfter } from "./course.ts";
 
 const lesson = (part: string | null, overrides: Partial<Source> = {}): Source => ({
   id: `Lindqvist 2026 ${part} Lesson`,
@@ -51,6 +51,21 @@ describe("coursesOf", () => {
       ],
     );
   });
+
+  it("takes the lessons a week from the course's Course file, whatever the case of its name", () => {
+    const courses = coursesOf(
+      [lesson("1.1"), lesson("1.1", { container: "Another course" })],
+      [{ name: "practical AI engineering", lessonsAWeek: 3 }],
+    );
+
+    assert.deepStrictEqual(
+      courses.map((course) => [course.name, course.lessonsAWeek]),
+      [
+        ["Another course", null],
+        ["Practical AI Engineering", 3],
+      ],
+    );
+  });
 });
 
 describe("shelfOf", () => {
@@ -76,6 +91,19 @@ describe("shelfOf", () => {
     assert.strictEqual(shelf.next, "3.1");
   });
 
+  it("makes each week as long as the course's lessons a week, so Week 2 follows Day 3", () => {
+    const shelf = shelfOf([lesson("1.1"), lesson("1.2"), lesson("1.3")], 3);
+    assert.deepStrictEqual(filled(shelf), ["###", "···"]);
+    assert.strictEqual(shelf.next, "2.1");
+    assert.strictEqual(slotAfter(shelf, "2.3"), "3.1");
+  });
+
+  it("keeps a lesson past the course's lessons a week on its day, widening every week", () => {
+    const shelf = shelfOf([lesson("1.1"), lesson("1.5")], 3);
+    assert.deepStrictEqual(filled(shelf), ["#···#", "·····"]);
+    assert.strictEqual(shelf.next, "2.1");
+  });
+
   it("lists a lesson with no week and day, or a second lesson on one day, apart", () => {
     const shelf = shelfOf([lesson("1.1"), lesson("1.1", { id: "again" }), lesson(null)]);
     assert.deepStrictEqual(
@@ -92,5 +120,18 @@ describe("slotAfter", () => {
     assert.strictEqual(slotAfter(shelf, "1.2"), "1.4");
     assert.strictEqual(slotAfter(shelfOf([lesson("1.4")]), "1.5"), "2.1");
     assert.strictEqual(slotAfter(shelfOf([lesson("1.1")]), "5.2"), "5.3");
+  });
+});
+
+describe("lessonsAWeekFromParts", () => {
+  it("reads the lessons a week from file names that reach a second week or a sixth day", () => {
+    assert.strictEqual(lessonsAWeekFromParts(["1.1", "1.2", "1.3", "2.1"]), 3);
+    assert.strictEqual(lessonsAWeekFromParts(["1.1", "1.7"]), 7);
+  });
+
+  it("says nothing when one week of up to five days could still go on", () => {
+    assert.strictEqual(lessonsAWeekFromParts(["1.1"]), null);
+    assert.strictEqual(lessonsAWeekFromParts(["1.1", "1.2", "1.3"]), null);
+    assert.strictEqual(lessonsAWeekFromParts([null, "Day one"]), null);
   });
 });

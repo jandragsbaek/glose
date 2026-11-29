@@ -28,6 +28,7 @@ import { wordCount, onDesk } from "../domain/source.ts";
 import { cuesOf, videoIdOf } from "../domain/video.ts";
 import { ReadingMarks } from "../components/ReadingMarks.tsx";
 import { useLanguage, useT } from "../i18n/I18n.tsx";
+import { courseFilesAtom } from "../state/courses.ts";
 import { graphAtom, sourcesAtom } from "../state/vault.ts";
 
 export const Route = createFileRoute("/sources/")({
@@ -94,7 +95,8 @@ function SourcesPage() {
 
 function Courses({ sources }: { readonly sources: ReadonlyArray<Source> }) {
   const t = useT();
-  const courses = coursesOf(sources);
+  const files = AsyncResult.getOrElse(useAtomValue(courseFilesAtom), () => []);
+  const courses = coursesOf(sources, files);
   if (courses.length === 0) return null;
   return (
     <Panel title={t.course.courses} initial="accent" meta={t.course.coursesMeta(courses.length)}>
@@ -115,7 +117,11 @@ function Courses({ sources }: { readonly sources: ReadonlyArray<Source> }) {
                   </h3>
                   <p className="courses__line">{teacher}</p>
                   <p className="courses__line">
-                    {t.course.courseLine(course.lessons.length, read, shelfOf(course.lessons).next)}
+                    {t.course.courseLine(
+                      course.lessons.length,
+                      read,
+                      shelfOf(course.lessons, course.lessonsAWeek).next,
+                    )}
                   </p>
                   <p className="courses__action">
                     <Link

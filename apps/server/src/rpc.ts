@@ -11,6 +11,7 @@ import * as GitHub from "./github/GitHub.ts";
 import * as Graph from "./vault/Graph.ts";
 import * as Notes from "./vault/Notes.ts";
 import * as Passages from "./vault/Passages.ts";
+import * as Courses from "./vault/Courses.ts";
 import * as ReadingLists from "./vault/ReadingLists.ts";
 import * as Sources from "./vault/Sources.ts";
 import * as ServerInfo from "./info/ServerInfo.ts";
@@ -43,6 +44,7 @@ export const layer = GloseRpcGroup.toLayer(
     const github = yield* GitHub.GitHub;
     const writing = yield* Writing.Writing;
     const readingLists = yield* ReadingLists.ReadingLists;
+    const courses = yield* Courses.Courses;
     return GloseRpcGroup.of({
       [RPC_METHODS.serverInfo]: () => info.get,
       [RPC_METHODS.settingsGet]: () => settings.get,
@@ -80,6 +82,8 @@ export const layer = GloseRpcGroup.toLayer(
         sessions.startResearch(input).pipe(Effect.map(publicSession)),
       [RPC_METHODS.researchKeepPage]: (input) => sessions.keepPage(input),
       [RPC_METHODS.researchDropPage]: (input) => sessions.dropPage(input),
+      [RPC_METHODS.coursesList]: () => courses.list,
+      [RPC_METHODS.coursesSave]: (input) => courses.save(input),
       [RPC_METHODS.readingListsList]: () => readingLists.list,
       [RPC_METHODS.readingListsGet]: ({ id }) => readingLists.get(id),
       [RPC_METHODS.readingListsCreate]: (input) =>

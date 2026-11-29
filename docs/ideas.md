@@ -1275,7 +1275,8 @@ after an import the lessons were loose rows in the register with no place for th
   shelf of day spines (lapis spines with the call number, gilt band; under each a text and a video
   mark), an empty day is a dashed spine, and the next day to add is the outlined spine. The chosen
   day shows in a leaf beside the shelf and lives in the address (`?day=3.3`).
-- A course has no file of its own; it is the lessons that share a course name. The shelf takes
+- A course has no file of its own; it is the lessons that share a course name (changed: see "a
+  Course file and lessons a week" below). The shelf takes
   five days a week, or more when a lesson has a higher day, and shows the weeks up to the next
   day to add, which is the day after the last one added.
 - An empty day's leaf adds it: the text (choose, drop or paste the `.md`; a file dropped on an
@@ -1294,6 +1295,38 @@ after an import the lessons were loose rows in the register with no place for th
 - Not yet: the Lesson video beside the text in the Reader, its timestamps as Locations, and the
   Probe over the text and the video; editing the course data for all its lessons at once; a
   course's own length (it follows the lessons added).
+
+## Decided, a Course file and lessons a week (November 2026)
+
+Jan saw that adding a course seemed fixed to his course's shape, 4 weeks of 5 days, and asked
+whether it should be set per course, in the course's own data. A three-model council (Claude Opus,
+GPT Sol, Muse Wonder Full) found that nothing fixed 4 weeks, but every week had at least five
+days: a course of 3 lessons a week, added one day at a time, went from Day 3 to Day 4 and never
+showed Week 2, and Add Source forgot its "Lessons a week" after the import.
+
+- A Course has a Course file, `Courses/<course name>.md`, with `glose: course`, `name` and
+  `lessons-a-week`. It sits in a folder because Glose reads every file at the top of the Vault as
+  a Note. Glose matches it to the lessons by the course name, whatever its case; the body is the
+  user's and Glose keeps it.
+- Only lessons a week is in it. Teacher, year and course address stay on each lesson, because
+  each lesson's Citation is built from its own Source file. Glose can tell 3 from 5 lessons a week
+  only from the user: the lessons of Week 1 alone do not say it.
+- A week on the shelf is as wide as the course's lessons a week, or wider where a lesson has a
+  higher day. The next day and "Add, then" follow it. A course without a Course file keeps five
+  days a week.
+- Jan chose "The course's own leaf" with impeccable over a 1–7 row in the head of The weeks and a
+  question in Week 1 ("After this day: Week 2 starts / Week 1 goes on"). "The course" in the page
+  head opens a leaf beside the shelf, as a day does (`?course=true`): the course data from the
+  lessons, read only, and Lessons a week with − and +. The shelf shows a typed number at once;
+  "Save the course" writes the Course file.
+- Changing lessons a week never renumbers a lesson: a lesson's week and day are in its file name,
+  call number and Citations. A lesson past the new number keeps its day, and every week stays as wide as its day.
+- Add Source → Course lessons always shows Lessons a week once files are chosen. It is filled from
+  the course's Course file, else from file names that reach a second week or a sixth day, else 5. Adding the lessons writes the Course file when the user changed the number or the course had
+  none.
+- Not yet: editing teacher, year and address for all lessons in the course leaf; renaming a
+  course; a course without weeks ("Lesson 12"), and words like "Module" for a week; a course's
+  own length.
 
 ## Decided, Videos and timestamps (November 2026)
 

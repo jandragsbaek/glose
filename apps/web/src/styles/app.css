@@ -11591,6 +11591,76 @@ h4.article__heading {
   gap: 8px;
 }
 
+/* The course's own leaf: the data its lessons share, and its lessons a week. */
+
+.course__open[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--tint);
+  color: var(--accent);
+}
+
+.course-leaf__data {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  align-items: baseline;
+}
+
+.course-leaf__data dt {
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.course-leaf__data dd {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.course-leaf__data a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.course-leaf__data a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.course-leaf__from {
+  margin-top: 10px;
+}
+
+.course-leaf__week {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.course-leaf__stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.course-leaf__stepper .button {
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+
+.course-leaf__number {
+  width: 64px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.course-leaf__hints {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .video-fields {
   display: flex;
   flex-direction: column;

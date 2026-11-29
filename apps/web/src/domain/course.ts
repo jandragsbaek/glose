@@ -1,6 +1,4 @@
-import type { Source } from "@glose/contracts";
-
-export const DAYS_A_WEEK = 5;
+import { type CourseFile, courseKey, DAYS_A_WEEK, type Source } from "@glose/contracts";
 
 export interface Course {
   readonly key: string;
@@ -10,6 +8,7 @@ export interface Course {
   readonly firstPublished: number | null;
   readonly url: string | null;
   readonly lessons: ReadonlyArray<Source>;
+  readonly lessonsAWeek: number | null;
 }
 
 export interface Slot {
@@ -30,8 +29,6 @@ export interface Shelf {
   readonly unplaced: ReadonlyArray<Source>;
 }
 
-export const courseKey = (name: string): string => name.trim().toLocaleLowerCase("und");
-
 export const weekDay = (
   part: string | null,
 ): { readonly week: number; readonly day: number } | null => {
@@ -45,7 +42,11 @@ export const weekDay = (
 const byPart = (a: Source, b: Source) =>
   (a.part ?? "").localeCompare(b.part ?? "", undefined, { numeric: true });
 
-export const coursesOf = (sources: ReadonlyArray<Source>): ReadonlyArray<Course> => {
+export const coursesOf = (
+  sources: ReadonlyArray<Source>,
+  files: ReadonlyArray<CourseFile> = [],
+): ReadonlyArray<Course> => {
+  const lessonsAWeek = new Map(files.map((file) => [courseKey(file.name), file.lessonsAWeek]));
   const groups = new Map<string, Source[]>();
   for (const source of sources) {
     if (source.kind !== "lesson" || source.container === null) continue;
@@ -64,15 +65,22 @@ export const coursesOf = (sources: ReadonlyArray<Source>): ReadonlyArray<Course>
         firstPublished: first.firstPublished,
         url: sorted.find((lesson) => lesson.url !== null)?.url ?? null,
         lessons: sorted,
+        lessonsAWeek: lessonsAWeek.get(key) ?? null,
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 };
 
-export const courseNamed = (sources: ReadonlyArray<Source>, name: string): Course | undefined =>
-  coursesOf(sources).find((course) => course.key === courseKey(name));
+export const courseNamed = (
+  sources: ReadonlyArray<Source>,
+  name: string,
+  files: ReadonlyArray<CourseFile> = [],
+): Course | undefined => coursesOf(sources, files).find((course) => course.key === courseKey(name));
 
-export const shelfOf = (lessons: ReadonlyArray<Source>): Shelf => {
+export const shelfOf = (
+  lessons: ReadonlyArray<Source>,
+  lessonsAWeek: number | null = null,
+): Shelf => {
   const placed = new Map<string, Source>();
   const unplaced: Source[] = [];
   for (const lesson of [...lessons].sort(byPart)) {
@@ -82,7 +90,7 @@ export const shelfOf = (lessons: ReadonlyArray<Source>): Shelf => {
     else placed.set(part, lesson);
   }
   const spots = [...placed.keys()].map((part) => weekDay(part)!);
-  const perWeek = Math.max(DAYS_A_WEEK, ...spots.map((spot) => spot.day));
+  const perWeek = Math.max(lessonsAWeek ?? DAYS_A_WEEK, ...spots.map((spot) => spot.day));
   const last = spots.reduce<{ week: number; day: number } | null>(
     (latest, spot) =>
       latest === null ||
@@ -111,6 +119,17 @@ export const shelfOf = (lessons: ReadonlyArray<Source>): Shelf => {
     };
   });
   return { weeks, next: `${next.week}.${next.day}`, unplaced };
+};
+
+export const lessonsAWeekFromParts = (parts: ReadonlyArray<string | null>): number | null => {
+  const spots = parts.flatMap((part) => {
+    const at = weekDay(part);
+    return at === null ? [] : [at];
+  });
+  if (spots.length === 0) return null;
+  const highest = Math.max(...spots.map((spot) => spot.day));
+  const weeks = new Set(spots.map((spot) => spot.week));
+  return weeks.size > 1 || highest > DAYS_A_WEEK ? highest : null;
 };
 
 export const slotAfter = (shelf: Shelf, part: string): string | null => {

@@ -13,6 +13,7 @@ import {
   UpdateCard,
 } from "./card.ts";
 import { CatalogRecord, CatalogSearch, CatalogUnavailable } from "./catalog.ts";
+import { CourseFile, SaveCourse } from "./course.ts";
 import { ChatGptStatus, ConnectChatGpt, DisconnectResult } from "./chatgpt.ts";
 import { GitHubRepository, GitHubStatus } from "./github.ts";
 import { CreatePerson, GraphView, NoteNameTaken, NoteNotFound, SaveNote } from "./graph.ts";
@@ -153,6 +154,8 @@ export const RPC_METHODS = {
   researchStart: "research.start",
   researchKeepPage: "research.keepPage",
   researchDropPage: "research.dropPage",
+  coursesList: "courses.list",
+  coursesSave: "courses.save",
   readingListsList: "readingLists.list",
   readingListsGet: "readingLists.get",
   readingListsCreate: "readingLists.create",
@@ -384,6 +387,15 @@ export const GloseRpcGroup = RpcGroup.make(
   Rpc.make(RPC_METHODS.researchDropPage, {
     payload: PageDecision,
     error: Schema.Union([SessionNotFound, ProposalNotOpen, VaultFolderNotSet, StorageError]),
+  }),
+  Rpc.make(RPC_METHODS.coursesList, {
+    success: Schema.Array(CourseFile),
+    error: Schema.Union([VaultFolderNotSet, StorageError]),
+  }),
+  Rpc.make(RPC_METHODS.coursesSave, {
+    payload: SaveCourse,
+    success: CourseFile,
+    error: Schema.Union([VaultFolderNotSet, StorageError]),
   }),
   Rpc.make(RPC_METHODS.readingListsList, {
     success: Schema.Array(ReadingList),
