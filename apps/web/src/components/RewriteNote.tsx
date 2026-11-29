@@ -305,6 +305,7 @@ export function RewriteNote({
             >
               {node.aiTitle ? (
                 <AiCorrectable
+                  busy={busy}
                   scope="title"
                   corrected={correctedTitle}
                   onCorrect={() => setCorrectedTitle(node.title)}
@@ -315,6 +316,7 @@ export function RewriteNote({
                       rows={1}
                       aria-label={t.aiText.title}
                       value={correctedTitle ?? ""}
+                      readOnly={busy}
                       onChange={(event) =>
                         setCorrectedTitle(event.target.value.replace(/\n/g, " "))
                       }

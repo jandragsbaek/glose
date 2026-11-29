@@ -66,6 +66,7 @@ export function SegmentRow({
     <div className="rewrite__row">
       <div className="rewrite__cell rewrite__cell--ai" data-replaced={rewritten || undefined}>
         <AiCorrectable
+          busy={busy}
           scope={segment.scope}
           count={count}
           corrected={edit.corrected}
@@ -141,6 +142,7 @@ export function AiCorrectable({
   corrected,
   onCorrect,
   onUndo,
+  busy,
   lead = null,
   field,
   children,
@@ -151,6 +153,7 @@ export function AiCorrectable({
   readonly corrected: string | null;
   readonly onCorrect: () => void;
   readonly onUndo: () => void;
+  readonly busy: boolean;
   readonly field: ReactNode;
   readonly children: ReactNode;
 }) {
@@ -165,6 +168,7 @@ export function AiCorrectable({
         <button
           type="button"
           className="button button--quiet button--small"
+          disabled={busy}
           onClick={correcting ? onUndo : onCorrect}
         >
           {correcting ? t.rewrite.undoCorrect : t.rewrite.correct}
