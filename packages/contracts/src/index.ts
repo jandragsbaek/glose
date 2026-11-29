@@ -1,6 +1,7 @@
 export * from "./card.ts";
 export * from "./cardScore.ts";
 export * from "./catalog.ts";
+export * from "./course.ts";
 export * from "./chatgpt.ts";
 export * from "./desktop.ts";
 export * from "./github.ts";

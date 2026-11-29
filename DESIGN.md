@@ -1635,14 +1635,15 @@ The page of one Course (`/courses/<course name>`, the chosen day as `?day=3.3`):
 of day spines, and the chosen day's leaf beside it. Mode: Operate.
 
 - **Layout:** the Page head (the course name; then a Lapis 600 "Sources" link back, the teacher,
-  the course's Call Number and a Mute count "13 days in · 0 read"; when a day other than the next
-  is chosen, "Add Week 3 · Day 4" as the primary action). Under it two columns, `1fr | 340–420px`,
+  the course's Call Number and a Mute count "13 days in · 0 read"; "The course" as a secondary
+  button that opens the Course Leaf, `aria-pressed` and Lapis on Lapis Tint while it is open; when
+  a day other than the next is chosen, "Add Week 3 · Day 4" as the primary action). Under it two columns, `1fr | 340–420px`,
   20px apart; below 1080px the leaf goes under the shelf.
 - **The weeks:** a Panel (rubric Initial, Meta "3 weeks · 5 days a week") with a Mute 13px hint,
   then one row per week: an 88px label (the week in 600, "3 of 5" in Mute 13px tabular) and the
   shelf, a row of days 14px apart standing on a 3px Strong Hairline board. A Hairline divides the
-  weeks. A week holds five days, or more when a lesson has a higher day; the weeks run to the next
-  day to add.
+  weeks. A week holds the course's lessons a week (five without a Course file), or more when a
+  lesson has a higher day; the weeks run to the next day to add.
 - **Day spine:** a 44 by 120px button, 2px corners. An added day is Lapis with a gilt double band
   at its head and its call number on a Paper label set vertically (Courier Prime 700 12px); a
   read day is Raised Lapis and its name ends ", read". A day not added is a dashed Strong
@@ -1689,6 +1690,23 @@ The rail lights Graph.
   a Rubric medallion ring inside, so it still reads as a Person. A Source whose author has no Person shows,
   under a Hairline, a Mute 13px line and "Make a Person note for <name>" (secondary button with a
   person icon).
+
+### Course Leaf
+
+The Panel beside the shelf while "The course" is open, headed "The course" (lapis Initial, Meta the
+course's Call Number). No spine carries the Gilt bar while it is open.
+
+- **The course data:** a two-column list, Mute 13px terms over 600 values: Name, Teacher, Year and
+  Course address (a Lapis link without `https://`), then a Mute 13px line that they come from the
+  lessons, which keep them for their Citation.
+- **Lessons a week** (under a Hairline): the 600 14px label, then a 36px square "−" button, a 64px
+  centred tabular input and a 36px square "+" button, 6px apart; under them Mute 13px hints: what
+  the number does, "Not saved for this course yet" when it has no Course file, and that added days
+  keep their week and day (or, when a lesson's day is higher, that every week stays that wide). A
+  bad number is a Rubric error line.
+- **Live shelf:** a valid typed number lays the shelf out at once; the Course file is written only
+  by the Panel Foot's "Save the course" (primary, off while the number is the saved one), with
+  "Close" (quiet) beside it and "The course is saved." in the foot's status.
 
 ### Day Leaf
 

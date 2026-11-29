@@ -45,3 +45,11 @@ added one with Read the day, its text and its video.
 FORM: The Course Shelf, dealt lead (position 5 of 7 on the ranked list). seed:f106538277042565
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
+
+## Extension: the course's own leaf (November 2026)
+
+Picked by Jan on the impeccable decision page: "The course's own leaf" over "On the shelf" (a 1–7
+row in the head of The weeks) and "Asked while adding" (a Week 1 question). "The course" in the
+page head opens a leaf in the day leaf's column with the course data and Lessons a week, which the
+shelf previews before "Save the course" writes the Course file. Same world and composition as the
+shelf; the leaf follows the Day Leaf's Panel anatomy.

@@ -243,8 +243,11 @@ export const articleMessages: typeof english = {
     year: "År",
     url: "Kursets adresse (URL)",
     perWeek: "Lektioner om ugen",
-    perWeekHint: "Til filer, hvis navne ikke giver uge og dag.",
-    perWeekInvalid: "Skriv et helt tal på mindst 1.",
+    perWeekHint:
+      "Gemmes med kurset, så dets hylde viser så mange dage om ugen. Filer, hvis navne ikke giver uge og dag, nummereres efter det.",
+    perWeekInvalid: (most: number) => `Skriv et helt tal fra 1 til ${numbers.format(most)}.`,
+    courseNotSaved:
+      "Lektionerne er tilføjet, men lektioner om ugen kunne ikke gemmes. Angiv det under Kurset på kursets side.",
     columns: {
       part: "Uge · Dag",
       title: "Titel",

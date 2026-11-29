@@ -27,12 +27,14 @@ import {
   type Course,
   type CourseField,
   CourseFields,
+  fillSaidOf,
   type FromFiles,
   type Origin,
   type Say,
 } from "./CourseFields.tsx";
 import { isHeld, lessonBatch, pathOf } from "./lessonBatch.ts";
-import { type Lesson, LessonTable, PerWeek, wholeAtLeastOne } from "./LessonTable.tsx";
+import { type Lesson, LessonTable, PerWeek } from "./LessonTable.tsx";
+import { useLessonsAWeek } from "./lessonsAWeek.ts";
 import { Panel } from "./ui.tsx";
 
 const FROM_FILES = ["name", "family", "given", "year"] as const satisfies ReadonlyArray<FromFiles>;
@@ -42,6 +44,7 @@ export function AddLessons({ onSaving }: { readonly onSaving: (saving: boolean) 
   const importText = useAtomSet(importTextAtom, { mode: "promiseExit" });
   const sources = AsyncResult.getOrElse(useAtomValue(sourcesAtom), () => []);
   const refreshSources = useAtomRefresh(sourcesAtom);
+  const perWeek = useLessonsAWeek();
   const folderRef = useRef<HTMLInputElement>(null);
   const filesRef = useRef<HTMLInputElement>(null);
   const chooseRef = useRef<HTMLButtonElement>(null);
@@ -68,8 +71,6 @@ export function AddLessons({ onSaving }: { readonly onSaving: (saving: boolean) 
     null,
   );
   const [finished, setFinished] = useState(false);
-  const [perWeek, setPerWeek] = useState("5");
-  const perWeekRef = useRef(perWeek);
   const wayInRef = useRef<HTMLDivElement>(null);
   const fileProblemId = useId();
   const partProblemId = useId();
@@ -136,14 +137,19 @@ export function AddLessons({ onSaving }: { readonly onSaving: (saving: boolean) 
     setProblem(null);
     setFinished(false);
     setChoosing(false);
-    const batch = lessonBatch(read, markdown, Math.max(1, Number(perWeekRef.current) || 5));
-    setLessons(batch.lessons);
-    setFrom(batch.folder);
+    let batch = lessonBatch(read, markdown, perWeek.current());
     const found = batch.found;
     const current = courseRef.current;
     const replace = FROM_FILES.filter(
       (key) => current[key].trim() === "" || originsRef.current[key] !== undefined,
     );
+    const suggested = perWeek.suggest(
+      replace.includes("name") ? found.name.value : current.name,
+      batch.lessons.filter((lesson) => lesson.partByName).map((lesson) => lesson.part),
+    );
+    if (suggested !== null) batch = lessonBatch(read, markdown, suggested);
+    setLessons(batch.lessons);
+    setFrom(batch.folder);
     writeCourse({
       ...current,
       ...Object.fromEntries(replace.map((key) => [key, found[key].value])),
@@ -187,10 +193,8 @@ export function AddLessons({ onSaving }: { readonly onSaving: (saving: boolean) 
     );
 
   const changePerWeek = (value: string) => {
-    setPerWeek(value);
-    if (!wholeAtLeastOne(value)) return;
-    const week = Number(value);
-    perWeekRef.current = value;
+    const week = perWeek.change(value);
+    if (week === null) return;
     setLessons((current) =>
       current.map((lesson) =>
         lesson.partByName || lesson.state === "added"
@@ -236,10 +240,7 @@ export function AddLessons({ onSaving }: { readonly onSaving: (saving: boolean) 
         course.year.trim() === "" ? (m) => m.importText.needField : (m) => m.addSource.yearInvalid;
     }
     setErrors(found);
-    const perWeekBad =
-      lessons.some((lesson) => !lesson.partByName && lesson.state !== "added") &&
-      !wholeAtLeastOne(perWeek);
-    if (Object.keys(found).length > 0 || partProblems.length > 0 || perWeekBad) {
+    if (Object.keys(found).length > 0 || partProblems.length > 0 || !perWeek.valid) {
       setProblem({ say: (m) => m.addSource.checkFields });
       focusFirstProblem(formRef.current, "[data-held]");
       return;
@@ -285,6 +286,9 @@ export function AddLessons({ onSaving }: { readonly onSaving: (saving: boolean) 
         });
       }
     }
+    if (missed < all && !(await perWeek.saveFor(course.name.trim()))) {
+      setProblem({ say: (m) => m.lessons.courseNotSaved });
+    }
     busyRef.current = false;
     onSaving(false);
     setProgress(null);
@@ -297,17 +301,8 @@ export function AddLessons({ onSaving }: { readonly onSaving: (saving: boolean) 
   const firstAdded = lessons.find((lesson) => lesson.state === "added");
   const waiting = lessons.some(held);
   const locked = busy || (lessons.length > 0 && toAdd.length === 0 && !waiting && finished);
-  const byOrder = lessons.some((lesson) => !lesson.partByName && lesson.state !== "added");
   const showDrop = lessons.length === 0 || choosing;
-  const fromFile = Object.values(origins).includes("file");
-  const fromFolder = Object.values(origins).includes("folder");
-  const fillSaid = fromFile
-    ? fromFolder
-      ? t.lessons.filledBoth
-      : t.lessons.filled
-    : fromFolder
-      ? t.lessons.filledFolder
-      : null;
+  const fillSaid = fillSaidOf(origins)?.(t) ?? null;
 
   return (
     <Panel title={t.lessons.course} initial="rubric">
@@ -440,7 +435,9 @@ export function AddLessons({ onSaving }: { readonly onSaving: (saving: boolean) 
             </p>
           ))}
         </div>
-        {byOrder ? <PerWeek value={perWeek} locked={locked} onChange={changePerWeek} /> : null}
+        {lessons.length === 0 ? null : (
+          <PerWeek value={perWeek.value} locked={locked || added > 0} onChange={changePerWeek} />
+        )}
         <FormFoot
           problem={problem === null ? null : problem.say(t)}
           status={

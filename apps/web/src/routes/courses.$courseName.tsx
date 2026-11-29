@@ -6,15 +6,22 @@ import { useState } from "react";
 import { AddCourseDay, type DayDraft, NO_DRAFT, textOfFile } from "../components/AddCourseDay.tsx";
 import { isMarkdownName } from "../domain/importText.ts";
 import { CourseDay } from "../components/CourseDay.tsx";
+import { CourseLeaf } from "../components/CourseLeaf.tsx";
 import { CourseShelf } from "../components/CourseShelf.tsx";
 import { CallNumber, Page, SkeletonPanel, StorageProblem } from "../components/ui.tsx";
 import { type Course, courseNamed, shelfOf, weekDay } from "../domain/course.ts";
 import { useT } from "../i18n/I18n.tsx";
+import { courseFilesAtom } from "../state/courses.ts";
 import { sourcesAtom } from "../state/vault.ts";
 
 export const Route = createFileRoute("/courses/$courseName")({
   component: CoursePage,
-  validateSearch: (search: Record<string, unknown>): { readonly day?: string } => {
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { readonly day?: string; readonly course?: true } => {
+    if (search.course === true || search.course === "true" || search.course === 1) {
+      return { course: true };
+    }
     const at = typeof search.day === "string" ? weekDay(search.day) : null;
     return at === null ? {} : { day: `${at.week}.${at.day}` };
   },
@@ -24,6 +31,7 @@ function CoursePage() {
   const t = useT();
   const { courseName } = Route.useParams();
   const sources = useAtomValue(sourcesAtom);
+  const files = useAtomValue(courseFilesAtom);
   const refresh = useAtomRefresh(sourcesAtom);
   if (AsyncResult.isFailure(sources)) {
     return (
@@ -32,7 +40,7 @@ function CoursePage() {
       </Page>
     );
   }
-  if (!AsyncResult.isSuccess(sources)) {
+  if (!AsyncResult.isSuccess(sources) || AsyncResult.isInitial(files)) {
     return (
       <Page title={courseName}>
         <div className="course">
@@ -42,7 +50,11 @@ function CoursePage() {
       </Page>
     );
   }
-  const course = courseNamed(sources.value, courseName);
+  const course = courseNamed(
+    sources.value,
+    courseName,
+    AsyncResult.getOrElse(files, () => []),
+  );
   if (course === undefined) {
     return (
       <Page title={courseName}>
@@ -62,8 +74,12 @@ function CourseView({ course }: { readonly course: Course }) {
   const t = useT();
   const navigate = useNavigate({ from: Route.fullPath });
   const search = Route.useSearch();
-  const shelf = shelfOf(course.lessons);
-  const chosen = search.day ?? shelf.next;
+  const [preview, setPreview] = useState<number | null>(null);
+  const open = search.course === true;
+  const saved = shelfOf(course.lessons, course.lessonsAWeek);
+  const shelf = open && preview !== null ? shelfOf(course.lessons, preview) : saved;
+  const savedParts = new Set(saved.weeks.flatMap((week) => week.slots.map((one) => one.part)));
+  const chosen = open ? "" : (search.day ?? saved.next);
   const slot = shelf.weeks.flatMap((week) => week.slots).find((one) => one.part === chosen);
   const lesson = slot?.lesson ?? null;
   const [draft, setDraft] = useState<DayDraft>(NO_DRAFT);
@@ -75,8 +91,16 @@ function CourseView({ course }: { readonly course: Course }) {
     void navigate({ search: { day: part }, replace: true });
   };
   const choose = (part: string) => {
+    const onShelf = savedParts.has(part) ? part : saved.next;
     setDraft(NO_DRAFT);
-    show(part, null);
+    setPreview(null);
+    show(onShelf, null);
+    return onShelf;
+  };
+  const openCourse = () => {
+    setSaid(null);
+    setPreview(null);
+    void navigate({ search: { course: true }, replace: true });
   };
   const teacher = [course.givenName, course.familyName].filter(Boolean).join(" ");
 
@@ -94,15 +118,25 @@ function CourseView({ course }: { readonly course: Course }) {
         </span>
       }
       actions={
-        chosen === shelf.next ? undefined : (
+        <>
           <button
             type="button"
-            className="button button--primary"
-            onClick={() => choose(shelf.next)}
+            className="button course__open"
+            aria-pressed={open}
+            onClick={() => (open ? choose(saved.next) : openCourse())}
           >
-            {t.course.addNext(shelf.next)}
+            {t.course.theCourse}
           </button>
-        )
+          {chosen === saved.next ? null : (
+            <button
+              type="button"
+              className="button button--primary"
+              onClick={() => choose(saved.next)}
+            >
+              {t.course.addNext(saved.next)}
+            </button>
+          )}
+        </>
       }
     >
       <div className="course">
@@ -111,12 +145,19 @@ function CourseView({ course }: { readonly course: Course }) {
           chosen={chosen}
           onChoose={choose}
           onDrop={(part, file) => {
-            choose(part);
-            if (!isMarkdownName(file.name)) show(part, t.course.dropOnlyText);
+            const onShelf = choose(part);
+            if (!isMarkdownName(file.name)) show(onShelf, t.course.dropOnlyText);
             else void textOfFile(file).then((read) => setDraft({ ...NO_DRAFT, ...read }));
           }}
         />
-        {lesson === null ? (
+        {open ? (
+          <CourseLeaf
+            key={course.key}
+            course={course}
+            onPreview={setPreview}
+            onClose={() => choose(saved.next)}
+          />
+        ) : lesson === null ? (
           <AddCourseDay
             key={chosen}
             course={course}
