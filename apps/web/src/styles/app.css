@@ -4517,7 +4517,8 @@ textarea.properties__input {
   text-decoration: underline;
 }
 
-.register__none {
+.register__none,
+.register__web-links {
   color: var(--mute);
 }
 
