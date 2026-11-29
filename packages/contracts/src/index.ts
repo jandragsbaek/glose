@@ -9,6 +9,7 @@ export * from "./graphSearch.ts";
 export * from "./growth.ts";
 export * from "./properties.ts";
 export * from "./probe.ts";
+export * from "./readingList.ts";
 export * from "./recall.ts";
 export * from "./research.ts";
 export * from "./server.ts";

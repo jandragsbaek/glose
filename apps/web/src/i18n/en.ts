@@ -11,6 +11,7 @@ import { videoMessages } from "./en/video.ts";
 import { courseMessages } from "./en/course.ts";
 import { peopleMessages } from "./en/people.ts";
 import { passageMessages } from "./en/passages.ts";
+import { readingListMessages } from "./en/readingList.ts";
 
 export const en = {
   ...coreMessages,
@@ -26,6 +27,7 @@ export const en = {
   ...courseMessages,
   ...peopleMessages,
   ...passageMessages,
+  ...readingListMessages,
 };
 
 export type Messages = typeof en;

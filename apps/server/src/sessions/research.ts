@@ -6,6 +6,8 @@ import {
   type Language,
   linkKey,
   parseArticle,
+  type ReadingPlace,
+  readingMinutes,
   type ResearchAsk,
   type ResearchLink,
   type SessionEntry,
@@ -22,7 +24,9 @@ import { webUrl } from "../research/WebPages.ts";
 import { findWholeQuote } from "../research/wholeQuote.ts";
 import type { AgentTool, InputItem } from "./agent.ts";
 
-const LANGUAGE_NAMES: Record<Language, string> = { en: "English", da: "Danish" };
+export * from "./researchAddresses.ts";
+
+export const LANGUAGE_NAMES: Record<Language, string> = { en: "English", da: "Danish" };
 
 export const MAX_PAGES = 5;
 export const MAX_QUOTES = 3;
@@ -178,7 +182,8 @@ const ProposeArguments = Schema.Struct({
   pages: Schema.Array(
     Schema.Struct({
       url: Schema.String,
-      stance: Schema.Literals(["supports", "pulls-against", "context"]),
+      stance: Schema.optionalKey(Schema.Literals(["supports", "pulls-against", "context"])),
+      place: Schema.optionalKey(Schema.Literals(["start", "core", "deeper"])),
       kind: Schema.Literals(["paper", "web", "press"]),
       why: Schema.String,
       quotes: Schema.Array(Schema.String),
@@ -198,6 +203,7 @@ export interface Context {
   readonly propose: (pages: ReadonlyArray<ProposedPage>) => Effect.Effect<ReadonlyArray<string>>;
   readonly known: (url: string) => boolean;
   readonly remember: (url: string) => void;
+  readonly purpose?: "note" | "reading-list";
 }
 
 const UNREADABLE: Record<WebPages.UnreadableReason, string> = {
@@ -217,88 +223,6 @@ const UNKNOWN = new UnknownAddress();
 const UNKNOWN_ADDRESS =
   "Glose reads only addresses that your web searches found, that the user gave, or that a page you read moved to. Use one of those, exactly as it appears. If your searches gave you no addresses, ask the user for the addresses of pages to read.";
 
-const ADDRESS_IN_TEXT = /https?:\/\/[^\s<>"'`]+/gi;
-
-const count = (text: string, mark: string) => text.split(mark).length - 1;
-
-export const trimAddress = (raw: string): string => {
-  let address = raw;
-  for (;;) {
-    const last = address.at(-1);
-    if (last === undefined) return address;
-    if (".,;:!?'\"".includes(last)) address = address.slice(0, -1);
-    else if (last === ")" && count(address, ")") > count(address, "("))
-      address = address.slice(0, -1);
-    else if (last === "]" && count(address, "]") > count(address, "["))
-      address = address.slice(0, -1);
-    else return address;
-  }
-};
-
-const addressesInText = (text: string): ReadonlyArray<string> =>
-  Array.from(text.matchAll(ADDRESS_IN_TEXT), (match) => trimAddress(match[0]));
-
-const SearchSources = Schema.Struct({
-  type: Schema.Literal("web_search_call"),
-  action: Schema.Struct({
-    sources: Schema.optionalKey(
-      Schema.Array(Schema.Struct({ url: Schema.optionalKey(Schema.String) })),
-    ),
-  }),
-});
-const decodeSearchSources = Schema.decodeUnknownOption(SearchSources);
-
-const UserText = Schema.Struct({
-  type: Schema.Literal("message"),
-  role: Schema.Literal("user"),
-  content: Schema.Union([
-    Schema.String,
-    Schema.Array(Schema.Struct({ text: Schema.optionalKey(Schema.String) })),
-  ]),
-});
-const decodeUserText = Schema.decodeUnknownOption(UserText);
-
-export const addressesOf = (item: unknown): ReadonlyArray<string> => {
-  const search = Option.getOrUndefined(decodeSearchSources(item));
-  if (search !== undefined) {
-    return (search.action.sources ?? []).flatMap((source) =>
-      source.url === undefined ? [] : [source.url],
-    );
-  }
-  const user = Option.getOrUndefined(decodeUserText(item));
-  if (user === undefined) return [];
-  const text =
-    typeof user.content === "string"
-      ? user.content
-      : user.content.map((part) => part.text ?? "").join("\n");
-  return addressesInText(text);
-};
-
-export const knownAddresses = (items: ReadonlyArray<unknown>): Set<string> => {
-  const known = new Set<string>();
-  addKnown(known, items);
-  return known;
-};
-
-export const addKnown = (known: Set<string>, items: ReadonlyArray<unknown>): void => {
-  for (const item of items) {
-    for (const address of addressesOf(item)) {
-      const href = webUrl(address)?.href;
-      if (href !== undefined) known.add(href);
-    }
-  }
-};
-
-export const addAddress = (known: Set<string>, url: string): void => {
-  const href = webUrl(url)?.href;
-  if (href !== undefined) known.add(href);
-};
-
-export const isKnown = (known: ReadonlySet<string>, url: string): boolean => {
-  const href = webUrl(url)?.href;
-  return href !== undefined && known.has(href);
-};
-
 export const tools = ({
   webPages,
   sources,
@@ -307,7 +231,9 @@ export const tools = ({
   propose,
   known,
   remember,
+  purpose = "note",
 }: Context): AgentTool[] => {
+  const forList = purpose === "reading-list";
   const movedFrom = new Map<string, Set<string>>();
   const firstAddresses = (url: string): ReadonlyArray<string> => {
     const href = webUrl(url)?.href;
@@ -367,7 +293,9 @@ export const tools = ({
     {
       name: "propose_pages",
       entry: null,
-      description: `Show web pages to the user, who keeps or drops each one. A kept page becomes a Source in their Graph when they save the Note. At most ${MAX_PAGES} per call; read each with read_web_page first.`,
+      description: forList
+        ? `Show web pages to the user, who keeps or drops each one. A kept page becomes a Source on their reading list at once. At most ${MAX_PAGES} per call; read each with read_web_page first.`
+        : `Show web pages to the user, who keeps or drops each one. A kept page becomes a Source in their Graph when they save the Note. At most ${MAX_PAGES} per call; read each with read_web_page first.`,
       parameters: {
         type: "object",
         properties: {
@@ -377,12 +305,23 @@ export const tools = ({
               type: "object",
               properties: {
                 url: { type: "string", description: "The address you read with read_web_page." },
-                stance: {
-                  type: "string",
-                  enum: ["supports", "pulls-against", "context"],
-                  description:
-                    "Whether the page supports the Note's idea or claim, pulls against it, or gives context.",
-                },
+                ...(forList
+                  ? {
+                      place: {
+                        type: "string",
+                        enum: ["start", "core", "deeper"],
+                        description:
+                          "start: read it first, a clear introduction. core: the core of the answer. deeper: a primary source, a standard, a detailed or critical piece.",
+                      },
+                    }
+                  : {
+                      stance: {
+                        type: "string",
+                        enum: ["supports", "pulls-against", "context"],
+                        description:
+                          "Whether the page supports the Note's idea or claim, pulls against it, or gives context.",
+                      },
+                    }),
                 kind: {
                   type: "string",
                   enum: ["paper", "web", "press"],
@@ -391,7 +330,9 @@ export const tools = ({
                 },
                 why: {
                   type: "string",
-                  description: "One sentence on why it matters for this Note.",
+                  description: forList
+                    ? "One sentence on what the reader gets from this page."
+                    : "One sentence on why it matters for this Note.",
                 },
                 quotes: {
                   type: "array",
@@ -399,7 +340,7 @@ export const tools = ({
                   description: `1 to ${MAX_QUOTES} exact quotes from the page's text, character for character.`,
                 },
               },
-              required: ["url", "stance", "kind", "why", "quotes"],
+              required: ["url", forList ? "place" : "stance", "kind", "why", "quotes"],
               additionalProperties: false,
             },
           },
@@ -477,10 +418,16 @@ export const tools = ({
             author: page.author,
             published: page.published,
             articleType: asked.kind satisfies ArticleType,
-            stance: asked.stance satisfies Stance,
+            stance: (asked.stance ?? "context") satisfies Stance,
             why: asked.why.trim(),
             quotes: found,
             source: source?.id ?? null,
+            ...(forList
+              ? {
+                  place: (asked.place ?? "core") satisfies ReadingPlace,
+                  minutes: readingMinutes(articleForAi(parseArticle(page.markdown))),
+                }
+              : {}),
           });
         }
         if (shown.length === 0) return { error: notes.join(" ") || "No page could be shown." };

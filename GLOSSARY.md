@@ -100,6 +100,12 @@ An outside book database that Glose searches to fill in the bibliographic data o
 **Source**. The user checks what it gives against their own copy.
 _Avoid_: book database, registry, library
 
+**Reading list**:
+A question the user wants to answer, in their own words, and the **Articles** they keep to read
+for it, in an order. Danish: Læseliste.
+_Avoid_: topic (the **Probe** counts topics), research, bibliography (that is a **Publication**'s),
+queue, shelf, collection
+
 **Free text**:
 What the user writes freely, in their own words, about a **Source** at the start of the Reading
 **Stage**.
@@ -225,6 +231,9 @@ _Avoid_: minimap, map, scrollbar, outline
   questioned with its text in one Reading **Stage** and one **Probe**
 - A **Point** from words of a **Video**'s **Free text** takes the timestamp before those words as
   its **Location**
+- A **Reading list** holds **Articles** the AI found on the web and the user kept; each is a
+  **Source** from the moment it is kept, read in Glose; a **Blog post** can start from the list,
+  and pages the user never cites are no debt
 - A new **Source** can be filled in from a **Catalog**; the **Source** file, not the **Catalog**,
   is the truth
 - A **Probe** is a **Session**; the user's **Reasoning** in it is kept

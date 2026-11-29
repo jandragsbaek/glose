@@ -97,7 +97,7 @@ export function Rail({ language }: { readonly language: Language }) {
       <span className="call rail__mark" aria-label={t.app.name}>
         {t.app.mark}
       </span>
-      <RailLink to="/" icon={CalendarDays} label={t.nav.today} />
+      <RailLink to="/" icon={CalendarDays} label={t.nav.today} also="/reading/" />
       <RailLink to="/sources" icon={Library} label={t.nav.sources} />
       <span className="rail__rule" aria-hidden="true" />
       <RailLink to="/graph" icon={Waypoints} label={t.nav.graph} also="/people/" />

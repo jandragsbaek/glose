@@ -12191,3 +12191,249 @@ h4.article__heading {
   padding-left: 18px;
   overflow-wrap: anywhere;
 }
+
+/* Reading list: a question, and the pages kept to read for it, drawn as a route. */
+
+.reading-new {
+  max-width: 760px;
+}
+
+.reading-new .textarea {
+  min-height: calc(3lh + 18px);
+  height: auto;
+  field-sizing: content;
+}
+
+.reading-new__question {
+  min-height: calc(2lh + 18px);
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.route {
+  position: relative;
+  list-style: none;
+}
+
+.route::before {
+  content: "";
+  position: absolute;
+  top: 20px;
+  bottom: 40px;
+  left: calc(96px + 14px + 7px);
+  width: 2px;
+  background: var(--accent);
+}
+
+.route__stop {
+  display: grid;
+  grid-template-columns: 96px 16px minmax(0, 1fr) auto;
+  column-gap: 14px;
+  align-items: start;
+  padding: 14px 0;
+}
+
+.route__stop + .route__stop {
+  border-top: 1px solid var(--line);
+}
+
+.route__place {
+  padding-top: 2px;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: right;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.route__dot {
+  position: relative;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.route__stop[data-state="done"] .route__dot {
+  border-color: var(--verdigris);
+  background: var(--verdigris);
+}
+
+.route__stop[data-state="here"] .route__dot {
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 3px var(--paper),
+    0 0 0 4px var(--gold);
+}
+
+.route__stop--write .route__dot {
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.route__stop--empty .route__dot {
+  border-color: var(--line-strong);
+}
+
+.route__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.route__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.route__title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.route__title a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.route__stop--write .route__title {
+  font-size: 17px;
+}
+
+.route__meta,
+.route__write,
+.route__later {
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.route__write {
+  max-width: 56ch;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.route__later {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.route__later .button--quiet {
+  margin-left: -12px;
+}
+
+.route__done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--verdigris);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.route__check {
+  width: 14px;
+  height: 14px;
+}
+
+.route__notes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line-strong);
+  list-style: none;
+  font-size: 14px;
+}
+
+.route__notes a {
+  color: inherit;
+}
+
+.route__next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--tint);
+  font-size: 14px;
+}
+
+.route__next .button {
+  margin-left: auto;
+}
+
+.route__next strong {
+  font-weight: 600;
+}
+
+.route__minutes {
+  padding-top: 2px;
+  color: var(--mute);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.reading-found__said {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--mute);
+  font-size: 14px;
+}
+
+.reading-found__foot {
+  padding: 14px 20px;
+  border-top: 1px solid var(--line);
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.reading-slip__go {
+  font-size: 13px;
+}
+
+.reading-slip__go strong {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.reading-slip__acts {
+  margin-left: 0;
+}
+
+@media (max-width: 720px) {
+  .route::before {
+    left: calc(72px + 10px + 7px);
+  }
+
+  .route__stop {
+    grid-template-columns: 72px 16px minmax(0, 1fr);
+    column-gap: 10px;
+  }
+
+  .route__minutes {
+    grid-column: 3;
+    padding-top: 0;
+  }
+}

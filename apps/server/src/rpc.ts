@@ -1,4 +1,4 @@
-import { GloseRpcGroup, publicSession, RPC_METHODS } from "@glose/contracts";
+import { GloseRpcGroup, PageRefused, publicSession, RPC_METHODS } from "@glose/contracts";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 
@@ -11,6 +11,7 @@ import * as GitHub from "./github/GitHub.ts";
 import * as Graph from "./vault/Graph.ts";
 import * as Notes from "./vault/Notes.ts";
 import * as Passages from "./vault/Passages.ts";
+import * as ReadingLists from "./vault/ReadingLists.ts";
 import * as Sources from "./vault/Sources.ts";
 import * as ServerInfo from "./info/ServerInfo.ts";
 import * as Recall from "./recall/Recall.ts";
@@ -41,6 +42,7 @@ export const layer = GloseRpcGroup.toLayer(
     const versions = yield* Versions.Versions;
     const github = yield* GitHub.GitHub;
     const writing = yield* Writing.Writing;
+    const readingLists = yield* ReadingLists.ReadingLists;
     return GloseRpcGroup.of({
       [RPC_METHODS.serverInfo]: () => info.get,
       [RPC_METHODS.settingsGet]: () => settings.get,
@@ -77,6 +79,19 @@ export const layer = GloseRpcGroup.toLayer(
         sessions.startResearch(input).pipe(Effect.map(publicSession)),
       [RPC_METHODS.researchKeepPage]: (input) => sessions.keepPage(input),
       [RPC_METHODS.researchDropPage]: (input) => sessions.dropPage(input),
+      [RPC_METHODS.readingListsList]: () => readingLists.list,
+      [RPC_METHODS.readingListsGet]: ({ id }) => readingLists.get(id),
+      [RPC_METHODS.readingListsCreate]: (input) =>
+        Effect.tap(readingLists.create(input), (list) => sessions.startReadingList(list)),
+      [RPC_METHODS.readingListsKeepPage]: (input) =>
+        sessions.keepReadingPage(input).pipe(
+          Effect.catchTags({
+            SourceNotFound: () =>
+              Effect.fail(new PageRefused({ page: input.page, reason: "unreadable" })),
+          }),
+        ),
+      [RPC_METHODS.readingListsDropPage]: (input) => sessions.dropReadingPage(input),
+      [RPC_METHODS.readingListsFindMore]: (input) => sessions.findMorePages(input),
       [RPC_METHODS.catalogSearch]: ({ query }) => catalog.search(query),
       [RPC_METHODS.chatgptWatch]: () => chatGpt.status,
       [RPC_METHODS.chatgptConnect]: (input) => chatGpt.connect(input),

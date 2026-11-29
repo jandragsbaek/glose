@@ -1545,6 +1545,68 @@ the start question inside the Start over sheet.
   earlier Version keeps a copy. After the delete, Glose opens Sources. The same book added again
   starts clean.
 
+## Decided, a Reading list (November 2026)
+
+Jan asked for a workflow to research a new topic online (his example: TLS encryption) and then
+write about it. A three-model council (Claude Opus, GPT Sol, Muse Wonder Full) proposed the flow;
+Jan settled its four open points, and chose "The Reading Route" with impeccable over a Sorting
+Leaf (found pages one at a time, as a Review) and a Glossed Question (the question as a leaf, the
+readings in its margins). Built in November 2026.
+
+- The way in is Today: "Research a topic" asks one question in the user's own words ("What does
+  TLS protect when I visit a website?") and, if they want, what they already know. Glose saves the
+  question before the AI starts, so the user can leave and come back. Today shows "Continue" with
+  the question and the page read last.
+- A Reading list (Danish: Læseliste) is that question and the Articles the user keeps to read for
+  it, in an order. Jan chose the term over no new term (a Research page). No Stage name shows on
+  this path.
+- A Session finds 3 to 5 pages with the web pass of "a new Note researched": it sees only the
+  question and what the user knows, never the Graph. Each found page is a slip as there: call
+  number, title, kind (Explainer, Walk-through, Standard, Critique), one quote checked word for
+  word, why to read it. New: its place in the order (Start here, Then, Deeper) and its reading time,
+  counted by code from the stored text. Find more pages asks again.
+- Keep saves the page as an Article at once (a web essay with site, URL and date read, its text in
+  `Articles/`), so it can be read at once and nothing is lost. This differs from "a new Note
+  researched", where a kept page becomes a Source only when the Note is saved. Drop leaves nothing.
+  A kept page the user never cites is no debt.
+- The page is a route ("The Reading Route"): a Lapis line down the main column with one stop per
+  kept Article (call number, title, kind, minutes, and its state: Read with a Verdigris check and
+  its Notes under it, the current stop in Gilt with "Next: read on from ¶ 12 · about 9 min left",
+  or Not started). The last stop is "Write about it" with Start writing. The pages the AI found
+  wait in the side column as proposed stops ("Would go: Start here, after CLO 2024"); Keep puts one
+  on the route in its place. The header counts pages, minutes and minutes read. The user may read
+  in any order and write before the end.
+- Reading is the Reader of "Articles and Course lessons": Passages, Go deeper, Make a Point, and
+  Extraction into Notes. Go deeper is the check of understanding on this path; no Probe is needed
+  before writing (Jan chose this over one Probe across the whole list). The per-Article Probe stays
+  optional.
+- Start writing opens a new Blog post from the list. On its desk, Cite a Note and the Graph beside
+  the desk show the Notes from the list's Articles first. The AI never writes the prose, as decided.
+- Safety: no Session has both web access and the Graph. Extraction and Go deeper read the stored
+  Article and the Graph, with no web; only addresses from the search's own sources or the user's
+  own are read, as in "a new Note researched".
+- Not in the first version: AI summaries of pages, PDFs and videos found on the web, quality scores
+  for a page, dragging stops to reorder, the AI splitting the question into sub-questions (Jan
+  chose one question), and Cards for the whole list after publishing.
+- Built: "Research a topic" in Today's page head and in a Reading lists panel on Today (each list
+  with Continue) opens a page that asks the question and what the user knows. A Reading list is a
+  file in `Reading lists/` with frontmatter `glose: reading-list`, `question`, `known` and
+  `reading` (each kept Article's `source`, `place`: `start`, `core` or `deeper`, and `minutes`),
+  and under it the list as Markdown with wikilinks, so other editors can read it. Its page is
+  `/reading/<list>`; Today stays lit in the rail. The Session is of kind `reading-list`, its
+  subject the list. Find more pages asks the same Session again. Start writing makes a Blog post
+  titled with the question.
+- A stop's state comes from its Source: Read once the Source is past its Read step, "read on from
+  ¶ 12" while it has a reading place, else not started. The first stop being read, else the first
+  not started, is the current one (Gilt ring) and has the page's one primary button.
+- Reading time is counted by code at 220 words a minute from the page's text.
+- Not yet: the Notes from the list first in Cite a Note and in the Graph beside the desk (Start
+  writing only makes the Blog post), the kinds Explainer, Walk-through, Standard and Critique (a
+  slip shows the Article type), taking a kept page off the route, and a link back to the list from
+  the Reader.
+- Not decided yet: whether Sources lists Reading lists, and the language of the search when the
+  user writes in Danish (the AI now searches in the user's language and in English).
+
 ## Reasoning as part of the answer
 
 Taken from learnharness: the user thinks out loud, by typing or by dictation, and the reasoning is recorded and transcribed.
