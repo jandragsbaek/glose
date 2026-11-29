@@ -77,6 +77,8 @@ describe("insertionAfter", () => {
   it("reads past the dots in a Web link's address", () => {
     const body = "See [the post](https://x.com) today. Then more.";
     assert.strictEqual(insertionAfter(body, "the post"), body.indexOf(" Then"));
+    const auto = "See <https://x.com> now";
+    assert.strictEqual(insertionAfter(auto, "See"), auto.indexOf(" now"));
   });
 });
 

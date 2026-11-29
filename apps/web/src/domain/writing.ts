@@ -6,6 +6,7 @@ import {
   type ReferenceLookup,
   referenceLookup,
   type ResolvedReference,
+  outsideWebLink,
   type Source,
   webLinkWords,
 } from "@glose/contracts";
@@ -212,7 +213,8 @@ export const insertionAfter = (body: string, excerpt: string): number | null => 
   if (/[.!?]$/.test(excerpt)) return at + excerpt.length;
   const rest = webLinkWords(body, "x").slice(at + excerpt.length);
   const sentence = /^[^.!?\n]*[.!?]?/.exec(rest)?.[0] ?? "";
-  return at + excerpt.length + sentence.length;
+  const end = at + excerpt.length + sentence.length;
+  return outsideWebLink(body, end, end).from;
 };
 
 const HEADING_LINE = /^(#{1,6})[ \t]+/;
