@@ -210,9 +210,8 @@ export const citationParts = (
 export const insertionAfter = (body: string, excerpt: string): number | null => {
   const at = body.indexOf(excerpt);
   if (at < 0) return null;
-  if (/[.!?]$/.test(excerpt)) return at + excerpt.length;
   const rest = webLinkWords(body, "x").slice(at + excerpt.length);
-  const sentence = /^[^.!?\n]*[.!?]?/.exec(rest)?.[0] ?? "";
+  const sentence = /[.!?]$/.test(excerpt) ? "" : (/^[^.!?\n]*[.!?]?/.exec(rest)?.[0] ?? "");
   const end = at + excerpt.length + sentence.length;
   return outsideWebLink(body, end, end).from;
 };

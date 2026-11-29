@@ -79,6 +79,8 @@ describe("insertionAfter", () => {
     assert.strictEqual(insertionAfter(body, "the post"), body.indexOf(" Then"));
     const auto = "See <https://x.com> now";
     assert.strictEqual(insertionAfter(auto, "See"), auto.indexOf(" now"));
+    const ends = "[Read more.](https://x.com) Next.";
+    assert.strictEqual(insertionAfter(ends, "Read more."), ends.indexOf(" Next"));
   });
 });
 
