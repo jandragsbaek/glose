@@ -1,18 +1,48 @@
-import { useAtomSet } from "@effect/atom-react";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import { type GraphNode, linkKey } from "@glose/contracts";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import * as Exit from "effect/Exit";
 import { CircleAlert } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
+import { FromLink } from "../components/FromLink.tsx";
 import { NeedsChatGpt, useChatGptReady } from "../components/Session.tsx";
-import { Page, Panel } from "../components/ui.tsx";
+import { Page, Panel, SkeletonPanel } from "../components/ui.tsx";
 import { useT } from "../i18n/I18n.tsx";
 import { createReadingListAtom, READING_LIST_KEYS } from "../state/readingLists.ts";
 import { SESSION_KEYS } from "../state/sessions.ts";
+import { graphAtom } from "../state/vault.ts";
 
-export const Route = createFileRoute("/reading/new")({ component: NewReadingList });
+export const Route = createFileRoute("/reading/new")({
+  component: NewReadingList,
+  validateSearch: (search: Record<string, unknown>): { readonly from?: string } =>
+    typeof search.from === "string" ? { from: search.from } : {},
+});
 
 function NewReadingList() {
+  const t = useT();
+  const { from } = Route.useSearch();
+  const graph = useAtomValue(graphAtom);
+  if (from === undefined) return <AskQuestion from={null} />;
+  if (AsyncResult.isInitial(graph)) {
+    return (
+      <Page title={t.readingList.newTitle} sub={t.readingList.newSub}>
+        <SkeletonPanel />
+      </Page>
+    );
+  }
+  const node = AsyncResult.getOrElse(
+    AsyncResult.map(
+      graph,
+      (view) => view.nodes.find((other) => linkKey(other.id) === linkKey(from)) ?? null,
+    ),
+    () => null,
+  );
+  return <AskQuestion from={node} />;
+}
+
+function AskQuestion({ from }: { readonly from: GraphNode | null }) {
   const t = useT();
   const navigate = useNavigate();
   const ready = useChatGptReady();
@@ -24,7 +54,7 @@ function NewReadingList() {
   const knownHintId = useId();
   const questionRef = useRef<HTMLTextAreaElement>(null);
   const [question, setQuestion] = useState("");
-  const [known, setKnown] = useState("");
+  const [known, setKnown] = useState(from?.title ?? "");
   const [problem, setProblem] = useState<"needsQuestion" | "createFailed" | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -37,7 +67,7 @@ function NewReadingList() {
     setProblem(null);
     setSaving(true);
     const exit = await create({
-      payload: { question, known },
+      payload: { question, known, from: from?.id ?? null },
       reactivityKeys: [...READING_LIST_KEYS.lists, ...SESSION_KEYS.sessions],
     });
     setSaving(false);
@@ -49,7 +79,18 @@ function NewReadingList() {
   };
 
   return (
-    <Page title={t.readingList.newTitle} sub={t.readingList.newSub}>
+    <Page
+      title={t.readingList.newTitle}
+      sub={
+        from === null ? (
+          t.readingList.newSub
+        ) : (
+          <>
+            {t.readingList.startedFrom} <FromLink node={from} />
+          </>
+        )
+      }
+    >
       <div className="reading-new">
         <form
           noValidate
@@ -131,9 +172,15 @@ function NewReadingList() {
                 <button type="submit" className="button button--primary" disabled={saving}>
                   {t.readingList.find}
                 </button>
-                <Link to="/" className="button button--quiet">
-                  {t.readingList.cancel}
-                </Link>
+                {from === null ? (
+                  <Link to="/" className="button button--quiet">
+                    {t.readingList.cancel}
+                  </Link>
+                ) : (
+                  <Link to="/graph" search={{ node: from.id }} className="button button--quiet">
+                    {t.readingList.cancel}
+                  </Link>
+                )}
               </div>
             </div>
           </Panel>

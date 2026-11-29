@@ -27,7 +27,7 @@ import {
   ReadingPageDecision,
 } from "./readingList.ts";
 import { RecordReview, ReviewQueue } from "./recall.ts";
-import { CreateNote, PageDecision, PageRefused, StartResearch } from "./research.ts";
+import { CreateNote, ExtendNote, PageDecision, PageRefused, StartResearch } from "./research.ts";
 import { ServerInfo } from "./server.ts";
 import {
   BookPassage,
@@ -145,6 +145,7 @@ export const RPC_METHODS = {
   graphRead: "graph.read",
   notesSave: "notes.save",
   notesCreate: "notes.create",
+  notesExtend: "notes.extend",
   notesGrow: "notes.grow",
   notesTend: "notes.tend",
   peopleCreate: "people.create",
@@ -359,10 +360,22 @@ export const GloseRpcGroup = RpcGroup.make(
       StorageError,
     ]),
   }),
+  Rpc.make(RPC_METHODS.notesExtend, {
+    payload: ExtendNote,
+    success: Schema.String,
+    error: Schema.Union([
+      NoteNotFound,
+      NoteNameTaken,
+      SessionNotFound,
+      PageRefused,
+      VaultFolderNotSet,
+      StorageError,
+    ]),
+  }),
   Rpc.make(RPC_METHODS.researchStart, {
     payload: StartResearch,
     success: Session,
-    error: Schema.Union([SessionBusy, VaultFolderNotSet, StorageError]),
+    error: Schema.Union([SessionBusy, NoteNotFound, VaultFolderNotSet, StorageError]),
   }),
   Rpc.make(RPC_METHODS.researchKeepPage, {
     payload: PageDecision,

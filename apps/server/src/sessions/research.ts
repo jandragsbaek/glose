@@ -35,7 +35,7 @@ export const MAX_ROUNDS = 30;
 export const MAX_LINKS = 6;
 const MAX_PAGE_TEXT = 60_000;
 
-export const INSTRUCTIONS = `You are the AI in Glose, a desktop app where a person learns from what they read. The user is writing a new Note in their Graph, from blank, and asked you to research it online.
+export const INSTRUCTIONS = `You are the AI in Glose, a desktop app where a person learns from what they read. The user is writing a Note in their Graph, a new one from blank or one they have and want to extend, and asked you to research it online. When they extend a Note, you see only the words they chose for the search, never the Note itself.
 
 Your part is to find sources, not to write. You bring web pages and exact quotes from them. You never write the Note's text and never suggest wording for it: the user writes it in their own words. You cannot read the user's Graph; Glose finds the Notes to link to on its own.
 
@@ -74,13 +74,18 @@ export const kickoff = (
     readonly notes: ReadonlyArray<string>;
   },
   language: Language,
+  extending = false,
 ): InputItem => ({
   type: "message",
   role: "user",
   content: [
-    `Research for a new Note. The user's interface language is ${LANGUAGE_NAMES[language]}.`,
+    extending
+      ? `Research to extend a Note the user has. The user's interface language is ${LANGUAGE_NAMES[language]}.`
+      : `Research for a new Note. The user's interface language is ${LANGUAGE_NAMES[language]}.`,
     `What they want: ${ASKS[input.ask]}.`,
-    `Title so far: ${input.title === "" ? "(none yet)" : `"${input.title}"`}`,
+    extending
+      ? `The words they chose for the search: "${input.title}"`
+      : `Title so far: ${input.title === "" ? "(none yet)" : `"${input.title}"`}`,
     input.text === "" ? "Text so far: (none yet)" : `Text so far:\n"""\n${input.text}\n"""`,
     input.question === "" ? null : `Their question: ${input.question}`,
     input.notes.length === 0
@@ -91,19 +96,24 @@ export const kickoff = (
     .join("\n\n"),
 });
 
-export const restartMessage = (input: {
-  readonly ask: ResearchAsk;
-  readonly title: string;
-  readonly text: string;
-  readonly question: string;
-  readonly notes: ReadonlyArray<string>;
-}): InputItem => ({
+export const restartMessage = (
+  input: {
+    readonly ask: ResearchAsk;
+    readonly title: string;
+    readonly text: string;
+    readonly question: string;
+    readonly notes: ReadonlyArray<string>;
+  },
+  extending = false,
+): InputItem => ({
   type: "message",
   role: "user",
   content: [
     "Research again, with what I want now.",
     `What I want: ${ASKS[input.ask]}.`,
-    `Title now: ${input.title === "" ? "(none yet)" : `"${input.title}"`}`,
+    extending
+      ? `The words for the search now: "${input.title}"`
+      : `Title now: ${input.title === "" ? "(none yet)" : `"${input.title}"`}`,
     input.text === "" ? null : `Text now:\n"""\n${input.text}\n"""`,
     input.question === "" ? null : `My question: ${input.question}`,
     input.notes.length === 0

@@ -206,6 +206,54 @@
         "files": [".impeccable/mocks/decision/glossed-question.html"],
         "createdAt": "2026-11-29T13:23:20.558Z",
         "reason": "Claude: decision-round sketch (a 1440x900 skeleton on the decision page), not shipping UI; the call-number label uses DESIGN.md's 1px 7px padding, as in the app"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "decorative",
+        "createdAt": "2026-11-29T14:56:55.287Z",
+        "reason": "agent: DESIGN.md typography.initial declares 'Cinzel Decorative, Cinzel, serif'; the detector splits the family name"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [".impeccable/mocks/decision/note-page.html"],
+        "createdAt": "2026-11-29T15:30:05.774Z",
+        "reason": "agent: throwaway decision sketch (gitignored); the Kept slip's 3px Verdigris edge and the call-number label padding are DESIGN.md patterns"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [".impeccable/mocks/decision/note-page.html"],
+        "createdAt": "2026-11-29T15:30:05.784Z",
+        "reason": "agent: throwaway decision sketch (gitignored); the Kept slip's 3px Verdigris edge and the call-number label padding are DESIGN.md patterns"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [".impeccable/mocks/decision/tray-under-canvas.html"],
+        "createdAt": "2026-11-29T15:30:05.793Z",
+        "reason": "agent: throwaway decision sketch (gitignored); the Kept slip's 3px Verdigris edge and the call-number label padding are DESIGN.md patterns"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [".impeccable/mocks/decision/tray-under-canvas.html"],
+        "createdAt": "2026-11-29T15:30:05.802Z",
+        "reason": "agent: throwaway decision sketch (gitignored); the Kept slip's 3px Verdigris edge and the call-number label padding are DESIGN.md patterns"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [".impeccable/mocks/decision/glossed-note.html"],
+        "createdAt": "2026-11-29T15:30:05.811Z",
+        "reason": "agent: throwaway decision sketch (gitignored); the Kept slip's 3px Verdigris edge and the call-number label padding are DESIGN.md patterns"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [".impeccable/mocks/decision/glossed-note.html"],
+        "createdAt": "2026-11-29T15:30:05.820Z",
+        "reason": "agent: throwaway decision sketch (gitignored); the Kept slip's 3px Verdigris edge and the call-number label padding are DESIGN.md patterns"
       }
     ]
   }

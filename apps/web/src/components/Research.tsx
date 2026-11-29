@@ -16,6 +16,7 @@ export function Research({
   title,
   text,
   notes,
+  extending = false,
   onStarted,
 }: {
   readonly draft: string;
@@ -23,12 +24,14 @@ export function Research({
   readonly title: string;
   readonly text: string;
   readonly notes: ReadonlyArray<string>;
+  readonly extending?: boolean;
   readonly onStarted: (draft: string, session: string) => void;
 }) {
   const t = useT();
   const ready = useChatGptReady();
   const last = session?.entries.findLast((entry) => entry._tag === "ResearchStart");
   const lastAsk = last?._tag === "ResearchStart" ? last.ask : "learn";
+  const lastWords = last?._tag === "ResearchStart" ? last.title : title;
   return (
     <Panel title={t.research.title} initial="rubric" meta={t.research.meta}>
       <div className="panel__body stack research">
@@ -41,6 +44,7 @@ export function Research({
                 title={title}
                 text={text}
                 notes={notes}
+                extending={extending}
                 onStarted={onStarted}
               />
             ) : (
@@ -59,8 +63,10 @@ export function Research({
                   title={title}
                   text={text}
                   notes={notes}
+                  extending={extending}
                   again
                   initialAsk={lastAsk}
+                  initialWords={lastWords}
                   busy={session.working}
                   onStarted={onStarted}
                 />
@@ -79,8 +85,10 @@ function AskForm({
   title,
   text,
   notes,
+  extending = false,
   again = false,
   initialAsk = "learn",
+  initialWords = title,
   busy = false,
   onStarted,
 }: {
@@ -88,8 +96,10 @@ function AskForm({
   readonly title: string;
   readonly text: string;
   readonly notes: ReadonlyArray<string>;
+  readonly extending?: boolean;
   readonly again?: boolean;
   readonly initialAsk?: ResearchAsk;
+  readonly initialWords?: string;
   readonly busy?: boolean;
   readonly onStarted: (draft: string, session: string) => void;
 }) {
@@ -102,12 +112,20 @@ function AskForm({
   const toId = useId();
   const listId = useId();
   const problemId = useId();
-  const [ask, setAsk] = useState<ResearchAsk>(initialAsk);
+  const wordsId = useId();
+  const wordsHintId = useId();
+  const [ask, setAsk] = useState<ResearchAsk>(
+    extending && initialAsk === "bridge" ? "learn" : initialAsk,
+  );
+  const [words, setWords] = useState(initialWords);
   const [question, setQuestion] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [starting, setStarting] = useState(false);
-  const [problem, setProblem] = useState<"needsTitle" | "bridgeMissing" | "failed" | null>(null);
+  const [problem, setProblem] = useState<
+    "needsTitle" | "needsWords" | "bridgeMissing" | "failed" | null
+  >(null);
+  const asks = extending ? ASKS.filter((option) => option !== "bridge") : ASKS;
 
   const known = new Map(notes.map((note) => [note.toLocaleLowerCase("und"), note]));
   const pick = (value: string) => known.get(value.trim().toLocaleLowerCase("und")) ?? null;
@@ -118,7 +136,17 @@ function AskForm({
       setProblem("bridgeMissing");
       return;
     }
-    if (ask !== "bridge" && title.trim() === "" && text.trim() === "" && question.trim() === "") {
+    if (extending && words.trim() === "" && question.trim() === "") {
+      setProblem("needsWords");
+      return;
+    }
+    if (
+      !extending &&
+      ask !== "bridge" &&
+      title.trim() === "" &&
+      text.trim() === "" &&
+      question.trim() === ""
+    ) {
       setProblem("needsTitle");
       return;
     }
@@ -128,10 +156,10 @@ function AskForm({
       payload: {
         draft,
         ask,
-        title,
-        text,
+        title: extending ? words : title,
+        text: extending ? "" : text,
         question,
-        notes: bridge.filter((note) => note !== null),
+        notes: extending ? [] : bridge.filter((note) => note !== null),
       },
     });
     setStarting(false);
@@ -149,9 +177,31 @@ function AskForm({
         void submit();
       }}
     >
+      {extending ? (
+        <div className="field research__words">
+          <label className="field__label" htmlFor={wordsId}>
+            {t.notePage.wordsLabel}
+          </label>
+          <textarea
+            id={wordsId}
+            className="textarea research__question"
+            rows={2}
+            value={words}
+            aria-describedby={wordsHintId}
+            onChange={(event) => {
+              setWords(event.target.value);
+              if (problem === "needsWords") setProblem(null);
+            }}
+            spellCheck
+          />
+          <p className="field__hint" id={wordsHintId}>
+            {t.notePage.wordsHint}
+          </p>
+        </div>
+      ) : null}
       <fieldset className="fieldset research__asks">
         <legend className="field__label">{t.research.askLegend}</legend>
-        {ASKS.map((option) => (
+        {asks.map((option) => (
           <label key={option} className="choice start-choice research__choice">
             <input
               type="radio"
@@ -221,7 +271,11 @@ function AskForm({
       {problem === null ? null : (
         <Notice tone={problem === "failed" ? "error" : "warning"}>
           <p id={problemId}>
-            {problem === "failed" ? t.research.startFailed : t.research[problem]}
+            {problem === "failed"
+              ? t.research.startFailed
+              : problem === "needsWords"
+                ? t.notePage.needsWords
+                : t.research[problem]}
           </p>
         </Notice>
       )}

@@ -6,7 +6,10 @@ const dayOf = (day: string) => {
   return new Date(year, month - 1, date);
 };
 
-export const graphMessages: Pick<Messages, "graph" | "rewrite" | "newNote" | "research"> = {
+export const graphMessages: Pick<
+  Messages,
+  "graph" | "notePage" | "rewrite" | "newNote" | "research"
+> = {
   graph: {
     title: "Graf",
     empty:
@@ -108,6 +111,27 @@ export const graphMessages: Pick<Messages, "graph" | "rewrite" | "newNote" | "re
       dateMissing: "Vælg en dato.",
       failed: (key: string) => `Glose kunne ikke gemme »${key}«. Filen er som før. Prøv igen.`,
     },
+  },
+  notePage: {
+    backToGraph: "Tilbage til grafen",
+    extend: "Udvid med kilder",
+    startList: "Start en læseliste",
+    notFound:
+      "Denne note er ikke længere i din graf. Den er måske omdøbt eller slettet i et andet program.",
+    addLabel: "Føj til noten",
+    addPlaceholder:
+      "Skriv mere med dine egne ord. Vælg et citats nummer for at henvise til det, hvor markøren står.",
+    citedBecome: (n: number) =>
+      n === 0
+        ? ""
+        : `${count(n, "citeret side bliver en kilde", "citerede sider bliver kilder")}, når du gemmer.`,
+    wordsLabel: "Ord til websøgningen",
+    wordsHint:
+      "Kun disse ord og dit spørgsmål går til websøgningen. Din note og din graf bliver på denne computer.",
+    needsWords: "Skriv først et par ord til websøgningen.",
+    linksMeta: (n: number) => numbers.format(n),
+    lists: "Læselister fra denne note",
+    listsMeta: (n: number) => count(n, "liste", "lister"),
   },
   rewrite: {
     titleAi: "Omskriv noten",

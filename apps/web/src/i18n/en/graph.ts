@@ -112,6 +112,27 @@ export const graphMessages = {
       failed: (key: string) => `Glose could not save “${key}”. The file is as it was. Try again.`,
     },
   },
+  notePage: {
+    backToGraph: "Back to the Graph",
+    extend: "Extend with sources",
+    startList: "Start a Reading list",
+    notFound:
+      "This Note is not in your Graph any more. It may have been renamed or deleted in another app.",
+    addLabel: "Add to this Note",
+    addPlaceholder:
+      "Write more in your own words. Choose a quote's number to cite it where the cursor is.",
+    citedBecome: (n: number) =>
+      n === 0
+        ? ""
+        : `${count(n, "cited page becomes a Source", "cited pages become Sources")} when you save.`,
+    wordsLabel: "Words for the web search",
+    wordsHint:
+      "Only these words and your question go to the web search. Your Note and your Graph stay on this computer.",
+    needsWords: "Write a few words for the web search first.",
+    linksMeta: (n: number) => numbers.format(n),
+    lists: "Reading lists from this Note",
+    listsMeta: (n: number) => count(n, "list", "lists"),
+  },
   rewrite: {
     titleAi: "Rewrite the Note",
     titleOwn: "Edit the Note",

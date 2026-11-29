@@ -32,6 +32,14 @@ export const probeSessionAtom = Atom.family((sourceId: string) =>
   ),
 );
 
+export const noteResearchSessionAtom = Atom.family((noteId: string) =>
+  GloseClient.query(
+    RPC_METHODS.sessionsFind,
+    { kind: "note-research", subject: noteId },
+    { reactivityKeys: SESSION_KEYS.sessions },
+  ),
+);
+
 export const sessionAtom = Atom.family((id: string) =>
   GloseClient.runtime.atom(
     Stream.unwrap(

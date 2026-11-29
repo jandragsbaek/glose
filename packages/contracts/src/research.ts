@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 
+import { SaveNote } from "./graph.ts";
 import { type FoundPage, ResearchAsk } from "./session.ts";
 
 const Words = Schema.Trim.pipe(Schema.check(Schema.isNonEmpty()));
@@ -11,7 +12,7 @@ const DRAFT_ID = /^new-[a-z0-9]{6,32}$/;
 export const isDraftId = (id: string): boolean => DRAFT_ID.test(id);
 
 export const StartResearch = Schema.Struct({
-  draft: Schema.String.pipe(Schema.check(Schema.isPattern(DRAFT_ID))),
+  draft: Words,
   ask: ResearchAsk,
   title: Schema.Trim,
   text: Schema.Trim,
@@ -38,6 +39,17 @@ export const CreateNote = Schema.Struct({
   links: Schema.Array(Schema.String),
 });
 export type CreateNote = typeof CreateNote.Type;
+
+export const CitedQuote = Schema.Struct({ ...NoteQuote.fields, label: Schema.String });
+export type CitedQuote = typeof CitedQuote.Type;
+
+export const ExtendNote = Schema.Struct({
+  note: SaveNote,
+  session: Schema.NullOr(Schema.String),
+  quotes: Schema.Array(CitedQuote),
+  links: Schema.Array(Schema.String),
+});
+export type ExtendNote = typeof ExtendNote.Type;
 
 export const PageProblem = Schema.Literals(["not-kept", "unreadable", "quote-gone"]);
 export type PageProblem = typeof PageProblem.Type;

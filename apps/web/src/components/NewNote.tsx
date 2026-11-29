@@ -349,7 +349,7 @@ function RestsOn({
   );
 }
 
-function Apparatus({
+export function Apparatus({
   quotes,
   cited,
   busy,
@@ -409,7 +409,7 @@ function Apparatus({
   );
 }
 
-function LinkChoices({
+export function LinkChoices({
   links,
   checked,
   busy,

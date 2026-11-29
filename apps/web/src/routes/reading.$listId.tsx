@@ -1,5 +1,5 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
-import type { ReadingList, Session } from "@glose/contracts";
+import { linkKey, type ReadingList, type Session } from "@glose/contracts";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
@@ -9,6 +9,7 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 
 import { ListFoundPages } from "../components/ReadingListPages.tsx";
+import { FromLink } from "../components/FromLink.tsx";
 import {
   Composer,
   Live,
@@ -88,10 +89,24 @@ function ListView({ list }: { readonly list: ReadingList }) {
   );
   const stops = routeOf(list, sources, graph?.nodes ?? []);
   const { total, read } = minutesOf(stops);
+  const from =
+    list.from === null
+      ? undefined
+      : graph?.nodes.find((node) => linkKey(node.id) === linkKey(list.from ?? ""));
   return (
     <Page
       title={list.question}
-      sub={t.readingList.sub(stops.length, total, read)}
+      sub={
+        <>
+          {t.readingList.sub(stops.length, total, read)}
+          {from === undefined ? null : (
+            <>
+              {" · "}
+              {t.readingList.startedFrom} <FromLink node={from} />
+            </>
+          )}
+        </>
+      }
       actions={<FindMore list={list} session={live} />}
     >
       <div className="columns reading-list">

@@ -151,10 +151,10 @@ export const make = Effect.gen(function* () {
     get,
 
     create: Effect.fn("ReadingLists.create")(
-      function* ({ question, known }) {
+      function* ({ question, known, from }) {
         const folder = yield* folderOf;
         const id = yield* freeName(folder, question).pipe(Effect.mapError(storageError));
-        return yield* write(folder, id, { question, known, readings: [] }).pipe(
+        return yield* write(folder, id, { question, known, readings: [], from: from ?? null }).pipe(
           Effect.mapError(storageError),
         );
       },
@@ -170,6 +170,7 @@ export const make = Effect.gen(function* () {
           question: list.question,
           known: list.known,
           readings: [...list.readings, reading],
+          from: list.from,
         }).pipe(Effect.mapError(storageError));
       },
       (effect) => writing.withPermit(effect),
