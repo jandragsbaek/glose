@@ -1,4 +1,5 @@
 import {
+  findWebLinks,
   type GraphNode,
   linkKey,
   REFERENCE,
@@ -6,12 +7,14 @@ import {
   referenceLookup,
   type ResolvedReference,
   type Source,
+  webLinkWords,
 } from "@glose/contracts";
 
 import { emphasisSpans, REFERENCE_MASK, textBlocks } from "./emphasis.ts";
 import { wordCount } from "./source.ts";
 
-export const proseWords = (body: string): number => wordCount(body.replace(REFERENCE, " "));
+export const proseWords = (body: string): number =>
+  wordCount(webLinkWords(body).replace(REFERENCE, " "));
 
 export type ProofInline =
   | {
@@ -20,8 +23,14 @@ export type ProofInline =
       readonly text: string;
       readonly strong: boolean;
       readonly em: boolean;
+      readonly link: ProofLink | null;
     }
   | { readonly kind: "reference"; readonly at: number; readonly reference: ResolvedReference };
+
+export interface ProofLink {
+  readonly at: number;
+  readonly address: string;
+}
 
 export type ProofBlock =
   | {
@@ -72,6 +81,16 @@ const inlines = (
       lineStart += line.length + 1;
     }
   }
+  const links: Array<ProofLink | null> = Array.from({ length }, () => null);
+  for (const link of findWebLinks(body.slice(start, end))) {
+    const auto = body[start + link.start] === "<";
+    const own = { at: start + link.start, address: link.address };
+    for (let i = link.start; i < link.end; i++) {
+      if (i < link.textStart || i >= link.textEnd) hidden[i] = 1;
+      else links[i] = own;
+      if (auto || i >= link.textEnd) chars[i] = REFERENCE_MASK;
+    }
+  }
   const strong = new Uint8Array(length);
   const em = new Uint8Array(length);
   for (const span of emphasisSpans(chars.join(""))) {
@@ -85,7 +104,11 @@ const inlines = (
   const out: Array<ProofInline> = [];
   let text = "";
   let textAt = start;
-  let style = { strong: false, em: false };
+  let style: { strong: boolean; em: boolean; link: ProofLink | null } = {
+    strong: false,
+    em: false,
+    link: null,
+  };
   const flush = () => {
     if (text !== "") out.push({ kind: "text", at: textAt, text, ...style });
     text = "";
@@ -100,8 +123,8 @@ const inlines = (
       continue;
     }
     if (hidden[i] === 1) continue;
-    const next = { strong: strong[i] === 1, em: em[i] === 1 };
-    if (next.strong !== style.strong || next.em !== style.em) {
+    const next = { strong: strong[i] === 1, em: em[i] === 1, link: links[i] ?? null };
+    if (next.strong !== style.strong || next.em !== style.em || next.link !== style.link) {
       flush();
       style = next;
     }

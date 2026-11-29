@@ -1,6 +1,6 @@
 import { type GraphNode, linkKey, type Source } from "@glose/contracts";
 import { Search } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 
 import { byText, noteExcerpt, rankOf, slipIndex } from "../domain/writing.ts";
 import { useT } from "../i18n/I18n.tsx";
@@ -20,6 +20,15 @@ export interface CiteTarget {
 }
 
 export type CloseReason = "escape" | "outside";
+
+export const isDeskCiteKey = (event: KeyboardEvent) =>
+  event.key.toLowerCase() === "k" &&
+  !event.shiftKey &&
+  (isMac() ? event.metaKey : event.ctrlKey) &&
+  !(
+    event.target instanceof Element &&
+    event.target.closest(".cm-editor, .cite-slip, .web-link-slip, .graph-beside")
+  );
 
 type Match = {
   readonly node: GraphNode;

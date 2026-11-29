@@ -1,9 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { emphasisSpans, maskReferences, textBlocks } from "./emphasis.ts";
+import { emphasisSpans, maskMarkup, textBlocks } from "./emphasis.ts";
 
 const styled = (text: string) => {
-  const spans = emphasisSpans(maskReferences(text));
+  const spans = emphasisSpans(maskMarkup(text));
   return [...spans]
     .sort((a, b) => a.open - b.open)
     .map((span) => `${span.kind}:${text.slice(span.open + span.size, span.close)}`);
@@ -30,6 +30,13 @@ describe("emphasisSpans", () => {
     assert.deepStrictEqual(styled("**a claim [[Busy]]{p. 2}**"), ["strong:a claim [[Busy]]{p. 2}"]);
     assert.deepStrictEqual(styled("**one\ntwo**"), ["strong:one\ntwo"]);
     assert.deepStrictEqual(styled("**one\n\ntwo**"), []);
+  });
+
+  it("reads emphasis in a Web link's words, never in its address", () => {
+    assert.deepStrictEqual(
+      styled("[my *great* post](https://x.com/_drafts_/a*b*c) and <https://x.com/__init__.py>"),
+      ["em:great"],
+    );
   });
 });
 

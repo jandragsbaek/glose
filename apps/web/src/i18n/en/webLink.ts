@@ -1,0 +1,22 @@
+export const webLinkMessages = {
+  webLink: {
+    short: "Link",
+    name: "Web link",
+    cannot: "Choose words inside one paragraph, without a Reference.",
+    slipLabel: (words: string) => `Web link for “${words}”`,
+    slipNew: "New web link",
+    address: "Address",
+    addressHint: "A web page, such as example.com/post. Glose adds https://.",
+    words: "Words",
+    wordsHint: "The words readers click",
+    invalid: "Type the address of a web page, such as example.com/post.",
+    noWords: "Type the words readers click.",
+    open: "Open",
+    remove: "Remove link",
+    add: "Add link",
+    save: "Save",
+    tipHint: (mac: boolean) => `${mac ? "⌘-click" : "Ctrl-click"} opens it`,
+    added: (words: string) => `Linked “${words}”`,
+    removed: (words: string) => `Removed the link from “${words}”`,
+  },
+};

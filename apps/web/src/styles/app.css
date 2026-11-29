@@ -7237,6 +7237,123 @@ textarea.properties__input {
   font-size: 12px;
 }
 
+/* Web links: the words in Lapis with a thin underline, as a link reads everywhere. The address
+   waits in a hover label and in the Web Link Slip. */
+.prose-editor .prose-link,
+.proof__link {
+  color: var(--accent);
+  text-decoration: underline 1px color-mix(in srgb, var(--accent) 55%, transparent);
+  text-underline-offset: 3px;
+}
+
+.proof__link:hover {
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+}
+
+.prose-editor .cm-tooltip.cm-tooltip-hover:has(.prose-link-tip) {
+  pointer-events: none;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+  background: var(--paper);
+}
+
+.prose-link-tip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  max-width: 420px;
+  padding: 4px 8px;
+  font: 400 13px/1.35 var(--font-ui);
+}
+
+.prose-link-tip__address {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font: 400 12px/1.35 var(--font-call);
+}
+
+.prose-link-tip__hint {
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.leaf:has(.web-link-slip) {
+  padding-bottom: 260px;
+}
+
+.web-link-slip {
+  position: absolute;
+  z-index: 5;
+  left: 56px;
+  width: min(460px, calc(100% - 112px));
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--paper);
+  font-size: 14px;
+}
+
+.web-link-slip__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px 0;
+}
+
+.web-link-slip__what {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.web-link-slip__words {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mute);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.web-link-slip__fields {
+  display: grid;
+  gap: 4px;
+  padding: 6px 14px 12px;
+}
+
+.web-link-slip__label {
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.web-link-slip__hint {
+  margin-top: 2px;
+  color: var(--mute);
+  font-size: 12px;
+}
+
+.web-link-slip__hint.field__error {
+  color: var(--rubric);
+}
+
+.web-link-slip__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--ground);
+}
+
+.web-link-slip__room {
+  flex: 1;
+}
+
 /* Pencil: code's marks on words the writer may want to look at again. Graphite, so they read as
    the writer's own pencil and never as AI text (Rubric) or Tries (dotted Mute). */
 .prose-editor {

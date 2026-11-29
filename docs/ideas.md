@@ -260,6 +260,27 @@ Decided, Tries on the desk (November 2026), chosen with impeccable ("Tries Slip"
 - A word for a Try includes an apostrophe, hyphen or underscore between letters (`can't`,
   `AI-genereret`, `user_id`). Bold or italic that covers only words of a Try becomes part of it.
 
+Decided, web links in a piece (November 2026), after a three-model council (Claude Opus, GPT Sol,
+Muse Wonder Full) and chosen with impeccable ("Lapis underline"):
+
+- A piece can link to a page on the web with plain Markdown, `[words](https://…)` or
+  `<https://…>`. The post keeps the Markdown as written, so kramdown publishes it as a link. A
+  bare address stays text, as kramdown leaves it. Working name: web link (Danish: weblink), to
+  keep it apart from a Link between Notes; not yet in the glossary.
+- In Write the words are Lapis with a thin underline and the marks hide until the caret is in the
+  link. Resting the pointer shows the address and "⌘-click opens it" (Ctrl-click off the Mac); a
+  plain click places the caret. Preview shows a real link.
+- Ways to add one: paste an address over chosen words; the Format Bar's link button or ⇧⌘K
+  (Ctrl+Shift+K) opens the Link Slip under the line (address, with https:// added to a bare site
+  name; words too when none are chosen). On a link the same key opens it with Open, Remove link
+  (keeps the words) and Save. ⌘K stays Cite a Note.
+- A new Reference cited from inside a link goes just after it, so it never breaks the link. A Try
+  may cover words inside a link, never its marks or address. Bold, italic and the Pencil ignore
+  the address. The AI review counts a link as a source for its sentence.
+- Follow-ups: links in Notes, a check for a Reference typed inside a link's words in another
+  editor, `mailto:` and site-relative addresses from the slip, and links to the writer's own
+  published posts.
+
 Decided, the Pencil (November 2026), chosen with impeccable ("Pencil as you go"):
 
 - The idea comes from a screenshot of another writing app's "Prose Assist": groups of rules that

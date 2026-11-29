@@ -16,6 +16,15 @@ import {
 } from "./proseFormatting.ts";
 import { pencilExtension, type PencilProps, useSyncPencil } from "./prosePencil.ts";
 import {
+  linkOnPaste,
+  openOnModClick,
+  webLinkMarks,
+  type WebLinkTarget,
+  webLinkTarget,
+  webLinkTip,
+} from "./proseWebLinks.ts";
+import { isMac } from "./WritingDeskBar.tsx";
+import {
   canTry,
   fromSaved,
   openTriesAt,
@@ -70,6 +79,7 @@ const wording = (text: {
   placeholder: string;
   referenceLabel: (n: number, flagged: boolean) => string;
   triesHint: string;
+  webLinkHint: string;
 }) => [
   EditorView.contentAttributes.of({
     "aria-label": text.label,
@@ -79,6 +89,7 @@ const wording = (text: {
   placeholderText(text.placeholder),
   referenceMarks(text.referenceLabel),
   triesHint(text.triesHint),
+  webLinkTip(text.webLinkHint),
 ];
 
 const BAR_ROOM = 40;
@@ -122,6 +133,8 @@ export function ProseEditor({
   onLayout,
   onCite,
   onEditReference,
+  webLinkHint,
+  onWebLink,
 }: {
   readonly ref: Ref<ProseHandle>;
   readonly initial: string;
@@ -138,6 +151,8 @@ export function ProseEditor({
   readonly onLayout: () => void;
   readonly onCite: (from: number, to: number, typed?: boolean) => void;
   readonly onEditReference: (start: number) => void;
+  readonly webLinkHint: string;
+  readonly onWebLink: (target: WebLinkTarget) => void;
 }) {
   const host = useRef<HTMLDivElement | null>(null);
   const frame = useRef<HTMLDivElement | null>(null);
@@ -152,6 +167,7 @@ export function ProseEditor({
     onLayout,
     onCite,
     onEditReference,
+    onWebLink,
     setBar,
     setSaid,
     triesText,
@@ -164,6 +180,7 @@ export function ProseEditor({
     placeholder,
     referenceLabel,
     triesHint: triesText.hint,
+    webLinkHint,
   });
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- a ref, not state: CodeMirror's listeners, made once, call the desk's newest callbacks.
   useLayoutEffect(() => {
@@ -173,6 +190,7 @@ export function ProseEditor({
       onLayout,
       onCite,
       onEditReference,
+      onWebLink,
       setBar,
       setSaid,
       triesText,
@@ -204,6 +222,7 @@ export function ProseEditor({
       below: barBelow(editor, start.top, end.bottom),
       left: Math.max(0, start.left - box.left),
       tryable: canTry(editor.state),
+      linkable: webLinkTarget(editor.state) !== null,
       ...activeStyles(editor.state),
     });
   };
@@ -235,6 +254,14 @@ export function ProseEditor({
             },
             { key: "Mod-b", run: toggleEmphasis("strong") },
             { key: "Mod-i", run: toggleEmphasis("em") },
+            {
+              key: "Mod-Shift-k",
+              run: (editor) => {
+                const target = webLinkTarget(editor.state);
+                if (target !== null) latest.current.onWebLink(target);
+                return true;
+              },
+            },
             blockKey(2),
             blockKey(3),
             blockKey(0),
@@ -245,6 +272,9 @@ export function ProseEditor({
           flaggedField,
           words.current.of(wording(mount.current)),
           formattingMarks,
+          webLinkMarks,
+          openOnModClick(isMac()),
+          linkOnPaste,
           triesExtension(fromSaved(mount.current.initialTries)),
           pencilExtension(latest),
           EditorView.domEventHandlers({
@@ -299,10 +329,10 @@ export function ProseEditor({
   useEffect(() => {
     view.current?.dispatch({
       effects: words.current.reconfigure(
-        wording({ label, placeholder, referenceLabel, triesHint: triesText.hint }),
+        wording({ label, placeholder, referenceLabel, triesHint: triesText.hint, webLinkHint }),
       ),
     });
-  }, [label, placeholder, referenceLabel, triesText.hint]);
+  }, [label, placeholder, referenceLabel, triesText.hint, webLinkHint]);
 
   useSyncPencil(view, latest, pencil);
   const format = (command: FormatCommand) => {
@@ -401,6 +431,10 @@ export function ProseEditor({
           }}
           onTries={() => {
             if (view.current !== null) openTriesAt(view.current);
+          }}
+          onLink={() => {
+            const target = view.current === null ? null : webLinkTarget(view.current.state);
+            if (target !== null) latest.current.onWebLink(target);
           }}
         />
       )}

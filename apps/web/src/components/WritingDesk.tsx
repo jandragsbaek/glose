@@ -1,6 +1,7 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import {
   linkKey,
+  outsideWebLink,
   type PublicationRecord,
   postFileName,
   referenceToken,
@@ -31,7 +32,8 @@ import {
   type ReviewState,
   saveLabel,
 } from "./WritingDeskBar.tsx";
-import { CiteSlip, type CiteTarget, type CloseReason } from "./WritingCite.tsx";
+import { CiteSlip, type CiteTarget, type CloseReason, isDeskCiteKey } from "./WritingCite.tsx";
+import { useDeskWebLink } from "./WritingWebLink.tsx";
 import {
   Checks,
   Questions,
@@ -97,6 +99,7 @@ export function WritingDesk({
   const editor = useRef<ProseHandle | null>(null);
   const { leftMargin, rightMargin, editorBox, latestPlace } = useMarginPlacement(editor, mode);
   const tries = useDeskTries(editor, editorBox, fields, (saved) => update({ tries: saved }));
+  const webLink = useDeskWebLink(editor, editorBox, () => setCite(null));
   const graph = AsyncResult.getOrElse(useAtomValue(graphAtom), () => null);
   const overviewMap = useRef<OverviewHandle | null>(null);
   const {
@@ -201,6 +204,7 @@ export function WritingDesk({
   ) => {
     const line = editor.current?.bottomOf(from) ?? 0;
     const box = editorBox.current?.offsetTop ?? 0;
+    webLink.close();
     setCite({ from, to, top: box + line + 8, editing, focusPage, typed, opened: Date.now() });
   };
 
@@ -227,7 +231,8 @@ export function WritingDesk({
 
   const insertReference = (target: string, page: string | null) => {
     if (cite === null) return;
-    const { from, to, editing } = cite;
+    const { editing } = cite;
+    const { from, to } = editing === null ? outsideWebLink(fields.body, cite.from, cite.to) : cite;
     setCite(null);
     const node = nodes.find((other) => linkKey(other.id) === linkKey(target));
     const sourceId = node?.kind === "note" ? node.sourceId : target;
@@ -259,15 +264,7 @@ export function WritingDesk({
       data-graph={besideOpen ? "open" : undefined}
       data-focus={focus ? "" : undefined}
       onKeyDown={(event) => {
-        if (
-          mode !== "write" ||
-          event.key.toLowerCase() !== "k" ||
-          !(isMac() ? event.metaKey : event.ctrlKey) ||
-          (event.target instanceof Element &&
-            event.target.closest(".cm-editor, .cite-slip, .graph-beside"))
-        ) {
-          return;
-        }
+        if (mode !== "write" || !isDeskCiteKey(event)) return;
         event.preventDefault();
         const at = editor.current?.citePoint() ?? fields.body.length;
         openCite(at, at);
@@ -353,8 +350,8 @@ export function WritingDesk({
                     </span>
                     <span className="leaf__hint">
                       {isMac()
-                        ? t.writing.formatHint("⌘B", "⌘I", "⌥⌘2")
-                        : t.writing.formatHint("Ctrl+B", "Ctrl+I", "Ctrl+Shift+2")}
+                        ? t.writing.formatHint("⌘B", "⌘I", "⌥⌘2", "⇧⌘K")
+                        : t.writing.formatHint("Ctrl+B", "Ctrl+I", "Ctrl+Shift+2", "Ctrl+Shift+K")}
                     </span>
                   </p>
                   <div ref={editorBox}>
@@ -378,6 +375,7 @@ export function WritingDesk({
                         const reference = references.find((item) => item.start === start);
                         if (reference !== undefined) editReference(reference);
                       }}
+                      {...webLink.editorProps}
                     />
                   </div>
                   {tries.slip}
@@ -393,6 +391,7 @@ export function WritingDesk({
                       onClose={closeCite}
                     />
                   )}
+                  {webLink.slip}
                 </>
               ) : (
                 <Proof

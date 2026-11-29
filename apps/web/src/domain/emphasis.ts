@@ -1,4 +1,4 @@
-import { findReferences } from "@glose/contracts";
+import { findReferences, findWebLinks } from "@glose/contracts";
 
 export interface EmphasisSpan {
   readonly kind: "strong" | "em";
@@ -78,13 +78,14 @@ export const emphasisSpans = (text: string): ReadonlyArray<EmphasisSpan> => {
   return spans;
 };
 
-export const maskReferences = (text: string): string => {
+const mask = (text: string, from: number, to: number) =>
+  text.slice(0, from) + REFERENCE_MASK.repeat(to - from) + text.slice(to);
+
+export const maskMarkup = (text: string): string => {
   let out = text;
-  for (const token of findReferences(text)) {
-    out =
-      out.slice(0, token.start) +
-      REFERENCE_MASK.repeat(token.end - token.start) +
-      out.slice(token.end);
+  for (const token of findReferences(text)) out = mask(out, token.start, token.end);
+  for (const link of findWebLinks(text)) {
+    out = mask(out, text[link.start] === "<" ? link.start : link.textEnd, link.end);
   }
   return out;
 };

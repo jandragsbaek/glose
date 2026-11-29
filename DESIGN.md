@@ -2212,7 +2212,7 @@ Reference's gloss in the right margin beside its line, and the AI review's flags
 - **Leaf:** the title as a borderless 700 30px field over a Strong Hairline (Lapis on focus,
   Rubric with the field error when taken), a meta line in Mute 13px with the type, words and
   References on the left and the format keys on the right ("Format: ⌘B bold · ⌘I italic · ⌥⌘2
-  heading"; Ctrl+B, Ctrl+I, Ctrl+Shift+2 off the Mac), then the prose in CodeMirror in the Prose in
+  heading · ⇧⌘K link"; Ctrl+B, Ctrl+I, Ctrl+Shift+2, Ctrl+Shift+K off the Mac), then the prose in CodeMirror in the Prose in
   Write set (16px/1.65 Public Sans unless Settings → Text says otherwise) with no chrome; Gilt Wash selection, Lapis caret, spellcheck on, `lang` from the piece.
 - **Formatting in Write:** the text shows as it will read. `## ` is a heading (700 22px/1.3, 18px
   above), `### ` a subheading (700 18px), `**bold**` 700, `*italic*` italic; one parser serves
@@ -2346,6 +2346,28 @@ the side. In Write only, when Settings → Text turns it on and the desk has roo
   meet the piece's at the two ends.
 - `aria-hidden`, out of the Tab order. In Settings → Text, a checkbox row under a Hairline: the
   name in 600 14px and what it does in Mute 13px.
+
+### Web Link Slip
+
+A web link in a Writing project's prose ("Lapis underline", November 2026).
+
+- **In the text:** the words in Accent with a 1px underline at 55% Accent, 3px off; the `[`,
+  `](address)` or `<` `>` marks are hidden and come back in Strong Hairline grey while the caret
+  is in the link, as bold and headings do. Resting the pointer shows a Paper label with a Strong
+  Hairline (2px corners): the address in Courier Prime 12px Ink, then "⌘-click opens it" in Mute
+  12px. It takes no pointer events. ⌘-click (Ctrl-click off the Mac) opens the address outside
+  Glose.
+- **Slip:** under the line, aligned with the text (56px in), up to 460px, Paper, 1px Lapis border,
+  4px corners, no shadow, as the Cite Slip; the leaf grows under it. A head with "Link" in the
+  uppercase 12px set and the link's words in Mute 13px (one line, cut with an ellipsis); "Words"
+  and its field only when no words were chosen; "Address" (600 13px) and its field, a Mute 12px
+  hint under it that turns Rubric for a problem; a Ground foot with "Open" and "Remove link"
+  (quiet) on a link, and "Add link" or "Save" (primary with an ↵ Key Cap) on the right. Esc
+  closes and returns to the text; a click outside closes it.
+- **Format Bar:** a link icon button after Italic (⇧⌘K, Ctrl+Shift+K), dimmed while the
+  selection cannot be a link (across lines or over a Reference).
+- **Preview:** the link as the post shows it: Accent with the same underline, 2px and full Accent
+  on hover; it opens outside Glose.
 
 ### Cite Slip
 

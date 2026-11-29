@@ -1,4 +1,4 @@
-import { Bold, Heading2, Heading3, Italic, type LucideIcon } from "lucide-react";
+import { Bold, Heading2, Heading3, Italic, Link, type LucideIcon } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 
 import { useT } from "../i18n/I18n.tsx";
@@ -15,6 +15,7 @@ export interface FormatState {
   readonly strong: boolean;
   readonly em: boolean;
   readonly tryable: boolean;
+  readonly linkable?: boolean;
 }
 
 const BUTTONS: ReadonlyArray<{
@@ -34,12 +35,14 @@ export function FormatBar({
   onFormat,
   onCite,
   onTries,
+  onLink,
   cite,
 }: {
   readonly state: FormatState;
   readonly onFormat: (command: FormatCommand) => void;
   readonly onCite: () => void;
   readonly onTries?: () => void;
+  readonly onLink?: () => void;
   readonly cite?: { readonly short: string; readonly title: string };
 }) {
   const t = useT();
@@ -91,6 +94,24 @@ export function FormatBar({
           </button>
         );
       })}
+      {onLink === undefined ? null : (
+        <button
+          type="button"
+          className="format-bar__button"
+          aria-haspopup="dialog"
+          aria-keyshortcuts={mac ? "Meta+Shift+K" : "Control+Shift+K"}
+          aria-label={t.webLink.name}
+          title={
+            state.linkable === true
+              ? `${t.webLink.name} · ${mac ? "⇧⌘K" : "Ctrl+Shift+K"}`
+              : t.webLink.cannot
+          }
+          disabled={state.linkable !== true}
+          onClick={onLink}
+        >
+          <Link className="format-bar__icon" aria-hidden="true" />
+        </button>
+      )}
       <span className="format-bar__rule" aria-hidden="true" />
       <button
         type="button"

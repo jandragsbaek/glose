@@ -125,4 +125,12 @@ describe("tryPlaceOk", () => {
     const stars = `${"*".repeat(20000)}x word`;
     assert.isTrue(tryPlaceOk(stars, stars.length - 4, stars.length));
   });
+
+  it("takes words inside a Web link, never its marks or address", () => {
+    const line = "Read [slow productivity](https://x.com/slow) today.";
+    const at = (word: string) => line.indexOf(word);
+    assert.isTrue(tryPlaceOk(line, at("slow"), at("slow") + 4));
+    assert.isFalse(tryPlaceOk(line, at("productivity"), at("today") + 5));
+    assert.isFalse(tryPlaceOk(line, at("x.com"), at("x.com") + 1));
+  });
 });

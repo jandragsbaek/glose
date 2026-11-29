@@ -1,4 +1,4 @@
-import { findReferences } from "@glose/contracts";
+import { findReferences, findWebLinks } from "@glose/contracts";
 
 import { emphasisSpans, textBlocks } from "./emphasis.ts";
 import {
@@ -141,6 +141,13 @@ const blank = (text: string, from: number, to: number) =>
 export const pencilText = (body: string): string => {
   let text = body;
   for (const token of findReferences(body)) text = blank(text, token.start, token.end);
+  for (const link of findWebLinks(body)) {
+    if (link.end === link.textEnd + 1) text = blank(text, link.start, link.end);
+    else {
+      text = blank(text, link.start, link.textStart);
+      text = blank(text, link.textEnd, link.end);
+    }
+  }
   for (const match of body.matchAll(/<!--[\s\S]*?(?:-->|$)/gu)) {
     text = blank(text, match.index, match.index + match[0].length);
   }

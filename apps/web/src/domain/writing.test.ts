@@ -26,7 +26,8 @@ const shape = (body: string) =>
 const piece = (part: ProofInline) => {
   if (part.kind === "reference") return `[${part.reference.number}]`;
   const em = part.em ? `<em>${part.text}</em>` : part.text;
-  return part.strong ? `<strong>${em}</strong>` : em;
+  const styled = part.strong ? `<strong>${em}</strong>` : em;
+  return part.link === null ? styled : `<a ${part.link.address}>${styled}</a>`;
 };
 
 describe("proofBlocks", () => {
@@ -97,6 +98,17 @@ describe("noteExcerpt", () => {
       ),
       "It explains why shallow work fills the day.",
     );
+  });
+});
+
+describe("proofBlocks Web links", () => {
+  it("prints a link's words as the post shows them and keeps its address for the link", () => {
+    assert.deepStrictEqual(shape("Read [Newport's *post*](https://x.com/_a_) now.[[Busy]]"), [
+      "paragraph: Read <a https://x.com/_a_>Newport's </a><a https://x.com/_a_><em>post</em></a> now.[1]",
+    ]);
+    assert.deepStrictEqual(shape("See <https://x.com/__init__>."), [
+      "paragraph: See <a https://x.com/__init__>https://x.com/__init__</a>.",
+    ]);
   });
 });
 

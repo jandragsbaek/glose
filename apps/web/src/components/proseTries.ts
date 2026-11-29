@@ -20,7 +20,7 @@ import {
   wordAround,
 } from "@glose/contracts";
 
-import { maskReferences, textBlocks } from "../domain/emphasis.ts";
+import { maskMarkup, textBlocks } from "../domain/emphasis.ts";
 import {
   flipText,
   type LiveTry,
@@ -285,7 +285,7 @@ const show = (
     (each) => each.start <= group.from && group.to <= each.end,
   ) ?? { start: group.from, end: group.to };
   const text = flipText(
-    maskReferences(body.slice(block.start, block.end)),
+    maskMarkup(body.slice(block.start, block.end)),
     group.from - block.start,
     group.to - block.start,
     target,

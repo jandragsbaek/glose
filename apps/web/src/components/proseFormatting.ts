@@ -13,12 +13,7 @@ import {
   type ViewUpdate,
 } from "@codemirror/view";
 
-import {
-  type EmphasisSpan,
-  emphasisSpans,
-  maskReferences,
-  textBlocks,
-} from "../domain/emphasis.ts";
+import { type EmphasisSpan, emphasisSpans, maskMarkup, textBlocks } from "../domain/emphasis.ts";
 import { hasAnyText, hasStyle, restyle } from "../domain/restyle.ts";
 import { headingOf } from "../domain/writing.ts";
 
@@ -34,12 +29,12 @@ const STYLE: Record<Emphasis, Decoration> = {
 const headingLine = (level: number) =>
   Decoration.line({ class: level <= 2 ? "prose-h2" : "prose-h3" });
 
-const touches = (state: EditorState, from: number, to: number) =>
+export const touches = (state: EditorState, from: number, to: number) =>
   state.selection.ranges.some((range) => range.from <= to && range.to >= from);
 
 const docSpans = (state: EditorState): ReadonlyArray<EmphasisSpan> => {
   const body = state.doc.toString();
-  const masked = maskReferences(body);
+  const masked = maskMarkup(body);
   return textBlocks(body).flatMap((block) => {
     const text = masked.slice(block.start, block.end);
     const offset = block.heading ? (headingOf(text)?.marker ?? 0) : 0;
