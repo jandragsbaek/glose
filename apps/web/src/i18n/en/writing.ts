@@ -80,8 +80,13 @@ export const writingMessages = {
     bodyLabel: "Text",
     placeholder: (key: string) =>
       `Start writing. To cite a Note, type [[ or press ${key}. Select words to format them.`,
-    meta: (words: number, references: number) =>
-      `${count(words, "word", "words")} · ${count(references, "Reference", "References")}`,
+    meta: (words: number, references: number, webLinks: number) =>
+      [
+        count(words, "word", "words"),
+        count(references, "Reference", "References"),
+        ...(webLinks > 0 ? [count(webLinks, "Web link", "Web links")] : []),
+      ].join(" · "),
+    webLinks: (n: number) => ` · ${count(n, "Web link", "Web links")}`,
     saving: "Saving…",
     saved: "Saved",
     notSaved: "Not saved",

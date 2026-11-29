@@ -775,8 +775,9 @@ the transcript keeps its height, and the Probe keeps its own scroll. Below 720px
 pad 16px at the sides.
 
 Writing projects (`/writing`) is one column of two full-width panels: "Start a new piece" (the
-Specimen Leaves) above "Your pieces" (a register table). A Writing project (`/writing/<id>`) is the
-Writing Desk: a sticky 56px bar, then a five-track grid, `1fr | 180–250px | up to 680px |
+Specimen Leaves) above "Your pieces" (a register table; a piece with Web links adds " · 2 Web
+links" in Mute after its References number). A Writing project (`/writing/<id>`) is the Writing
+Desk: a sticky 56px bar, then a five-track grid, `1fr | 180–250px | up to 680px |
 200–290px | 1fr`, that sets the leaf between two margins (32px top). The desk is a container
 (`container: desk`), so its margins fold by the desk's own width, not the window's: below 1104px of
 desk the margins fold under the leaf in reading order (left margin, then right) and the desk pads
@@ -2210,9 +2211,9 @@ Reference's gloss in the right margin beside its line, and the AI review's flags
   set). When the two do not fit on one row, the second drops under the first as one row. A
   one-line note under the bar reports the AI review or the Publication.
 - **Leaf:** the title as a borderless 700 30px field over a Strong Hairline (Lapis on focus,
-  Rubric with the field error when taken), a meta line in Mute 13px with the type, words and
-  References on the left and the format keys on the right ("Format: ⌘B bold · ⌘I italic · ⌥⌘2
-  heading · ⇧⌘K link"; Ctrl+B, Ctrl+I, Ctrl+Shift+2, Ctrl+Shift+K off the Mac), then the prose in CodeMirror in the Prose in
+  Rubric with the field error when taken), a meta line in Mute 13px with the type, words,
+  References and, when there are any, Web links on the left and the format keys on the right
+  ("Format: ⌘B bold · ⌘I italic · ⌥⌘2 heading · ⇧⌘K link"; Ctrl+B, Ctrl+I, Ctrl+Shift+2, Ctrl+Shift+K off the Mac), then the prose in CodeMirror in the Prose in
   Write set (16px/1.65 Public Sans unless Settings → Text says otherwise) with no chrome; Gilt Wash selection, Lapis caret, spellcheck on, `lang` from the piece.
 - **Formatting in Write:** the text shows as it will read. `## ` is a heading (700 22px/1.3, 18px
   above), `### ` a subheading (700 18px), `**bold**` 700, `*italic*` italic; one parser serves

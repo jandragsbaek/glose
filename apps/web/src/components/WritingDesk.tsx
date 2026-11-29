@@ -8,6 +8,7 @@ import {
   type ResolvedReference,
   resolveWith,
   unresolvedReferences,
+  webLinkCount,
   type WritingProject,
   type WritingReview,
 } from "@glose/contracts";
@@ -346,7 +347,8 @@ export function WritingDesk({
                   ) : null}
                   <p className="leaf__meta">
                     <span>
-                      {t.writing.types[fields.type]} · {t.writing.meta(words, references.length)}
+                      {t.writing.types[fields.type]} ·{" "}
+                      {t.writing.meta(words, references.length, webLinkCount(fields.body))}
                     </span>
                     <span className="leaf__hint">
                       {isMac()

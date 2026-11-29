@@ -280,6 +280,13 @@ Muse Wonder Full) and chosen with impeccable ("Lapis underline"):
 - Follow-ups: links in Notes, a check for a Reference typed inside a link's words in another
   editor, `mailto:` and site-relative addresses from the slip, and links to the writer's own
   published posts.
+- Web links are counted apart from References, never as References (council, November 2026): a
+  Reference has a number, a Location, a Citation and checks, and a web link has none of these.
+  The desk's meta line reads "812 words · 3 References · 2 Web links"; in "Your pieces" the
+  References cell reads "3 · 2 Web links" (chosen with impeccable). The web link part shows only
+  when there is one. The count is every `http` or `https` link, each time it appears. Citation
+  state, Checks and the Overview read References only, so a piece with only web links still shows
+  "No References".
 
 Decided, the Pencil (November 2026), chosen with impeccable ("Pencil as you go"):
 

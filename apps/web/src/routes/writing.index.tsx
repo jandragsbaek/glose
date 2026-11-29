@@ -1,5 +1,10 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
-import { resolveReferences, type WritingProject, type WritingProjectType } from "@glose/contracts";
+import {
+  resolveReferences,
+  webLinkCount,
+  type WritingProject,
+  type WritingProjectType,
+} from "@glose/contracts";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
@@ -187,6 +192,7 @@ function Pieces({ projects }: { readonly projects: ReadonlyArray<WritingProject>
                   graph === null || sources === null
                     ? null
                     : resolveReferences(project.body, graph.nodes, sources);
+                const webLinks = webLinkCount(project.body);
                 const toFix =
                   references?.filter((reference) => reference.problems.length > 0).length ?? 0;
                 return (
@@ -198,7 +204,18 @@ function Pieces({ projects }: { readonly projects: ReadonlyArray<WritingProject>
                     </th>
                     <td>{t.writing.types[project.type]}</td>
                     <td className="register__num">{proseWords(project.body)}</td>
-                    <td className="register__num">{references?.length ?? ""}</td>
+                    <td className="register__num">
+                      {references === null ? null : (
+                        <>
+                          {references.length}
+                          {webLinks > 0 ? (
+                            <span className="register__web-links">
+                              {t.writing.webLinks(webLinks)}
+                            </span>
+                          ) : null}
+                        </>
+                      )}
+                    </td>
                     <td>
                       {references === null ? null : toFix > 0 ? (
                         <span className="register__missing">

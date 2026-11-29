@@ -73,8 +73,13 @@ export const writingMessages: Pick<Messages, "writing"> = {
     bodyLabel: "Tekst",
     placeholder: (key: string) =>
       `Begynd at skrive. Skriv [[ eller tryk ${key} for at henvise til en note. Markér ord for at formatere dem.`,
-    meta: (words: number, references: number) =>
-      `${count(words, "ord", "ord")} · ${count(references, "henvisning", "henvisninger")}`,
+    meta: (words: number, references: number, webLinks: number) =>
+      [
+        count(words, "ord", "ord"),
+        count(references, "henvisning", "henvisninger"),
+        ...(webLinks > 0 ? [count(webLinks, "weblink", "weblinks")] : []),
+      ].join(" · "),
+    webLinks: (n: number) => ` · ${count(n, "weblink", "weblinks")}`,
     saving: "Gemmer…",
     saved: "Gemt",
     notSaved: "Ikke gemt",

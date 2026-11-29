@@ -1,6 +1,13 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { findWebLinks, opensAsLink, outsideWebLink, webAddress, webLinkWords } from "./webLink.ts";
+import {
+  findWebLinks,
+  opensAsLink,
+  outsideWebLink,
+  webAddress,
+  webLinkCount,
+  webLinkWords,
+} from "./webLink.ts";
 
 const words = (body: string) =>
   findWebLinks(body).map((link) => [body.slice(link.textStart, link.textEnd), link.address]);
@@ -71,5 +78,15 @@ describe("outsideWebLink", () => {
     const after = body.indexOf(" here");
     assert.deepStrictEqual(outsideWebLink(body, 7, 7), { from: after, to: after });
     assert.deepStrictEqual(outsideWebLink(body, 3, 3), { from: 3, to: 3 });
+  });
+});
+
+describe("webLinkCount", () => {
+  it("counts each link to a web page, and no other link", () => {
+    const body = [
+      "[One](https://a.com) and [one again](https://a.com), <http://b.org>.",
+      "[Mail](mailto:x@y.z), [About](/about), [[Deep Work]]{p. 3}, `[code](https://c.com)`",
+    ].join("\n\n");
+    assert.strictEqual(webLinkCount(body), 3);
   });
 });

@@ -119,6 +119,9 @@ export const outsideWebLink = (body: string, from: number, to: number) => {
     : { from, to };
 };
 
+export const webLinkCount = (body: string): number =>
+  findWebLinks(body).filter((link) => /^https?:\/\//iu.test(link.address)).length;
+
 export const opensAsLink = (address: string): boolean =>
   /^(?:https?:\/\/[^\s]|mailto:)/iu.test(address);
 
