@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 
+import { findWebLinks } from "./webLink.ts";
 import { findReferences, type TryGroup } from "./writing.ts";
 
 export const AI_TRY_WORDS = 6;
@@ -67,12 +68,19 @@ const wholeParagraph = (body: string, start: number, end: number) =>
 
 export const tryPlacer = (body: string) => {
   const references = findReferences(body);
+  const links = findWebLinks(body);
   return (start: number, end: number) =>
     end > start &&
     tryTextOk(body.slice(start, end)) &&
     standsAlone(body, start, end) &&
     !wholeParagraph(body, start, end) &&
-    !references.some((token) => start < token.end && token.start < end);
+    !references.some((token) => start < token.end && token.start < end) &&
+    !links.some(
+      (link) =>
+        start < link.end &&
+        link.start < end &&
+        (start < link.textStart || end > link.textEnd || link.end === link.textEnd + 1),
+    );
 };
 
 export const tryPlaceOk = (body: string, start: number, end: number) => tryPlacer(body)(start, end);

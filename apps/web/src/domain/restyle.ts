@@ -1,4 +1,4 @@
-import { type EmphasisSpan, emphasisSpans, maskReferences } from "./emphasis.ts";
+import { type EmphasisSpan, emphasisSpans, maskMarkup } from "./emphasis.ts";
 
 export type Emphasis = EmphasisSpan["kind"];
 
@@ -17,7 +17,7 @@ export const styleMap = (text: string): StyleMap => {
   const marker = new Uint8Array(text.length);
   const strong = new Uint8Array(text.length);
   const em = new Uint8Array(text.length);
-  for (const span of emphasisSpans(maskReferences(text))) {
+  for (const span of emphasisSpans(maskMarkup(text))) {
     for (let i = 0; i < span.size; i++) {
       marker[span.open + i] = 1;
       marker[span.close + i] = 1;

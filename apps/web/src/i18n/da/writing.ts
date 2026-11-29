@@ -107,8 +107,8 @@ export const writingMessages: Pick<Messages, "writing"> = {
     referenceMarkLabel: (n: number, flagged: boolean) =>
       flagged ? `Henvisning ${n}, skal rettes` : `Henvisning ${n}`,
     editReference: (n: number) => `Ret eller fjern henvisning ${n}`,
-    formatHint: (bold: string, italic: string, heading: string) =>
-      `Formatér: ${bold} fed · ${italic} kursiv · ${heading} overskrift`,
+    formatHint: (bold: string, italic: string, heading: string, link: string) =>
+      `Formatér: ${bold} fed · ${italic} kursiv · ${heading} overskrift · ${link} link`,
     formatLabel: "Formatér teksten",
     format: { h2: "Overskrift", h3: "Underoverskrift", strong: "Fed", em: "Kursiv" },
     citeShort: "Henvis",

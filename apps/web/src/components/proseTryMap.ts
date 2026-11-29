@@ -1,7 +1,7 @@
 import type { EditorState, Transaction } from "@codemirror/state";
 import { joinsAfter, joinsBefore, shownTry, tryTextOk } from "@glose/contracts";
 
-import { emphasisSpans, maskReferences } from "../domain/emphasis.ts";
+import { emphasisSpans, maskMarkup } from "../domain/emphasis.ts";
 
 export interface LiveTry {
   readonly id: string;
@@ -192,7 +192,7 @@ export const withMarks = (state: EditorState, groupFrom: number, groupTo: number
   const to = groupTo - line.from;
   let start = from;
   let end = to;
-  for (const span of emphasisSpans(maskReferences(line.text))) {
+  for (const span of emphasisSpans(maskMarkup(line.text))) {
     const openInside = span.open >= from && span.open + span.size <= to;
     const closeInside = span.close >= from && span.close + span.size <= to;
     if (span.open + span.size === from && closeInside) start = Math.min(start, span.open);

@@ -4,6 +4,7 @@ import { readingMessages } from "./en/reading.ts";
 import { graphMessages } from "./en/graph.ts";
 import { writingMessages } from "./en/writing.ts";
 import { triesMessages } from "./en/tries.ts";
+import { webLinkMessages } from "./en/webLink.ts";
 import { recallMessages } from "./en/recall.ts";
 import { settingsMessages } from "./en/settings.ts";
 import { articleMessages } from "./en/article.ts";
@@ -20,6 +21,7 @@ export const en = {
   ...graphMessages,
   ...writingMessages,
   ...triesMessages,
+  ...webLinkMessages,
   ...recallMessages,
   ...settingsMessages,
   ...articleMessages,

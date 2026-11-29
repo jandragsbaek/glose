@@ -4,6 +4,7 @@ import { readingMessages } from "./da/reading.ts";
 import { graphMessages } from "./da/graph.ts";
 import { writingMessages } from "./da/writing.ts";
 import { triesMessages } from "./da/tries.ts";
+import { webLinkMessages } from "./da/webLink.ts";
 import { recallMessages } from "./da/recall.ts";
 import { settingsMessages } from "./da/settings.ts";
 import { articleMessages } from "./da/article.ts";
@@ -21,6 +22,7 @@ export const da: Messages = {
   ...graphMessages,
   ...writingMessages,
   ...triesMessages,
+  ...webLinkMessages,
   ...recallMessages,
   ...settingsMessages,
   ...articleMessages,

@@ -114,8 +114,8 @@ export const writingMessages = {
     referenceMarkLabel: (n: number, flagged: boolean) =>
       flagged ? `Reference ${n}, needs a fix` : `Reference ${n}`,
     editReference: (n: number) => `Change or remove Reference ${n}`,
-    formatHint: (bold: string, italic: string, heading: string) =>
-      `Format: ${bold} bold · ${italic} italic · ${heading} heading`,
+    formatHint: (bold: string, italic: string, heading: string, link: string) =>
+      `Format: ${bold} bold · ${italic} italic · ${heading} heading · ${link} link`,
     formatLabel: "Format the text",
     format: { h2: "Heading", h3: "Subheading", strong: "Bold", em: "Italic" },
     citeShort: "Cite",

@@ -3,6 +3,7 @@ import {
   citedSources,
   type CitationStyle,
   noteCitation,
+  opensAsLink,
   type ResolvedReference,
   shortCitation,
   sourcesHeading,
@@ -93,6 +94,43 @@ export function Proof({
     }
   };
 
+  const renderInlines = (all: ReadonlyArray<ProofInline>): ReactNode => {
+    const out: Array<ReactNode> = [];
+    for (let index = 0; index < all.length; index++) {
+      const part = all[index];
+      const link = part?.kind === "text" ? part.link : null;
+      if (part === undefined || link === null) {
+        if (part !== undefined) out.push(renderInline(part, index, all));
+        continue;
+      }
+      const words: Array<ReactNode> = [];
+      let next: ProofInline | undefined = part;
+      while (next?.kind === "text" && next.link === link) {
+        words.push(renderInline(next, index, all));
+        index += 1;
+        next = all[index];
+      }
+      index -= 1;
+      out.push(
+        opensAsLink(link.address) ? (
+          <a
+            key={`a:${link.at}`}
+            className="proof__link"
+            href={link.address}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={link.address}
+          >
+            {words}
+          </a>
+        ) : (
+          <span key={`a:${link.at}`}>{words}</span>
+        ),
+      );
+    }
+    return out;
+  };
+
   const renderBlock = (block: ProofBlock): ReactNode => {
     const sideNotes =
       !inline && fields.referenceForm === "side-notes" && block.references.length > 0 ? (
@@ -107,18 +145,12 @@ export function Proof({
     switch (block.kind) {
       case "heading": {
         const Tag = block.level <= 2 ? "h2" : "h3";
-        return (
-          <Tag key={block.at}>
-            {block.inlines.map((part, index, all) => renderInline(part, index, all))}
-          </Tag>
-        );
+        return <Tag key={block.at}>{renderInlines(block.inlines)}</Tag>;
       }
       case "quote":
         return (
           <div key={block.at}>
-            <blockquote>
-              {block.inlines.map((part, index, all) => renderInline(part, index, all))}
-            </blockquote>
+            <blockquote>{renderInlines(block.inlines)}</blockquote>
             {sideNotes}
           </div>
         );
@@ -128,9 +160,7 @@ export function Proof({
           <div key={block.at}>
             <Tag>
               {block.items.map((item) => (
-                <li key={item[0]?.at ?? block.at}>
-                  {item.map((part, index, all) => renderInline(part, index, all))}
-                </li>
+                <li key={item[0]?.at ?? block.at}>{renderInlines(item)}</li>
               ))}
             </Tag>
             {sideNotes}
@@ -140,7 +170,7 @@ export function Proof({
       case "paragraph":
         return (
           <div key={block.at}>
-            <p>{block.inlines.map((part, index, all) => renderInline(part, index, all))}</p>
+            <p>{renderInlines(block.inlines)}</p>
             {sideNotes}
           </div>
         );
