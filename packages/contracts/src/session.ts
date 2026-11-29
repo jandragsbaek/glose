@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { CardScore } from "./cardScore.ts";
+import { ReadingPlace } from "./readingList.ts";
 import { ArticleType } from "./source.ts";
 
 export const SessionKind = Schema.Literals([
@@ -8,6 +9,7 @@ export const SessionKind = Schema.Literals([
   "card-extraction",
   "probe",
   "note-research",
+  "reading-list",
 ]);
 export type SessionKind = typeof SessionKind.Type;
 
@@ -127,6 +129,8 @@ export const FoundPage = Schema.Struct({
   quotes: Schema.Array(FoundQuote),
   state: ProposalState,
   source: Schema.NullOr(Schema.String),
+  place: Schema.optionalKey(ReadingPlace),
+  minutes: Schema.optionalKey(Schema.Int),
 });
 export type FoundPage = typeof FoundPage.Type;
 
@@ -200,6 +204,7 @@ export const SessionEntry = Schema.Union([
   Schema.TaggedStruct("FoundPages", { pages: Schema.Array(FoundPage) }),
   Schema.TaggedStruct("ResearchLinks", { links: Schema.Array(ResearchLink) }),
   Schema.TaggedStruct("WebSearchOff", {}),
+  Schema.TaggedStruct("ReadingListStart", { question: Schema.String, known: Schema.String }),
 ]);
 export type SessionEntry = typeof SessionEntry.Type;
 

@@ -8,6 +8,8 @@ import {
   PageRefused,
   ProposalNotOpen,
   type NoteQuote,
+  type Reading,
+  readingMinutes,
   type ResearchAsk,
   type SessionBusy,
   type SessionEntry,
@@ -116,9 +118,8 @@ export const make = Effect.fn("Sessions.makePageDecisions")(function* ({
       return yield* new ProposalNotOpen({ id, proposal: pageId });
     }
     if (page.state === state) return;
-    session.decisions.push(
-      state === "kept" ? `Kept ${pageLabel(page)}.` : `Dropped ${pageLabel(page)}.`,
-    );
+    const label = view.kind === "reading-list" ? `page ${page.id.slice(1)}` : pageLabel(page);
+    session.decisions.push(state === "kept" ? `Kept ${label}.` : `Dropped ${label}.`);
     yield* patch(session, (now) => ({ ...now, entries: setPage(now.entries, pageId, { state }) }));
     yield* save(session);
   });
@@ -332,7 +333,60 @@ export const make = Effect.fn("Sessions.makePageDecisions")(function* ({
     return yield* SubscriptionRef.get(session.view);
   });
 
+  const keepForList = Effect.fn("Sessions.keepForList")(
+    function* <E>(
+      session: Live,
+      pageId: string,
+      addReading: (reading: Reading) => Effect.Effect<unknown, E>,
+    ) {
+      const view = yield* SubscriptionRef.get(session.view);
+      const page = pagesOf(view.entries).find((other) => other.id === pageId);
+      if (view.kind !== "reading-list" || page === undefined) {
+        return yield* new ProposalNotOpen({ id: view.id, proposal: pageId });
+      }
+      const place = page.place ?? "core";
+      const today = new Date(yield* Clock.currentTimeMillis).toISOString().slice(0, 10);
+      const library = (yield* sources.list).filter(
+        (other) => other.kind === "article" && other.hasText,
+      );
+      const prepared = yield* prepare(page, [], today, library);
+      let source = prepared.known;
+      if (source === null) {
+        const [planned] = yield* planNames("", [prepared.details]);
+        const created = yield* sources.importText(planned!).pipe(
+          Effect.catchTags({
+            SourceNameTaken: (taken) =>
+              Effect.fail(new StorageError({ detail: `A Source named ${taken.fileName} exists.` })),
+          }),
+        );
+        source = created.id;
+      }
+      const minutes =
+        page.minutes ??
+        readingMinutes(
+          prepared.details.markdown === ""
+            ? yield* sources.articleText(source).pipe(Effect.orElseSucceed(() => ""))
+            : prepared.details.markdown,
+        );
+      const reading: Reading = { source, place, minutes };
+      yield* addReading(reading);
+      if (page.state !== "kept") session.decisions.push(`Kept page ${page.id.slice(1)}.`);
+      yield* patch(session, (now) => ({
+        ...now,
+        entries: setPage(now.entries, pageId, { state: "kept", source }),
+      }));
+      yield* save(session);
+      return reading;
+    },
+    (effect) => deciding.withPermit(effect),
+  );
+
   return {
+    keepForList,
+    dropForList: (session: Live, pageId: string) =>
+      Effect.flatMap(SubscriptionRef.get(session.view), (view) =>
+        deciding.withPermit(decide(view.id, pageId, "dropped", ["open", "dropped"])),
+      ),
     startResearch,
     keepPage: ({ id, page }: { readonly id: string; readonly page: string }) =>
       deciding.withPermit(decide(id, page, "kept", ["open", "dropped", "kept"])),
@@ -342,7 +396,7 @@ export const make = Effect.fn("Sessions.makePageDecisions")(function* ({
   };
 });
 
-type BeginTurn = (
+export type BeginTurn = (
   session: Live,
   entries: ReadonlyArray<SessionEntry>,
   items: ReadonlyArray<InputItem>,

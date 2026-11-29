@@ -8,14 +8,17 @@ import {
   type Confidence,
   type NoteNameTaken,
   openQuestion,
+  type PageRefused,
   type PointNotFound,
   type ProposalNotOpen,
+  type ReadingList,
+  type ReadingListNotFound,
   QuestionNotOpen,
   linkKey,
   type Session,
   SessionBusy,
   type SessionKind,
-  type SessionNotFound,
+  SessionNotFound,
   type SourceNotFound,
 } from "@glose/contracts";
 import * as Clock from "effect/Clock";
@@ -30,6 +33,7 @@ import * as NodeCrypto from "node:crypto";
 
 import * as ChatGpt from "../chatgpt/ChatGpt.ts";
 import * as Graph from "../vault/Graph.ts";
+import * as ReadingLists from "../vault/ReadingLists.ts";
 import * as Sources from "../vault/Sources.ts";
 import * as Settings from "../settings/Settings.ts";
 import * as PassagePoints from "./passagePoints.ts";
@@ -43,6 +47,7 @@ import * as PointDecisions from "./pointDecisions.ts";
 import * as Probe from "./probe.ts";
 import * as ProbeAnswers from "./probeAnswers.ts";
 import * as ReadingReset from "./readingReset.ts";
+import * as ReadingListSessions from "./readingListSessions.ts";
 import { pointsOf } from "./sessionEntries.ts";
 import { type VaultError, type SessionRecord, viewOf } from "./sessionRecord.ts";
 import * as SessionStore from "./sessionStore.ts";
@@ -147,6 +152,27 @@ export class Sessions extends Context.Service<
       { readonly session: string; readonly point: string },
       SourceNotFound | BookPassageNotFound | VaultError
     >;
+    readonly startReadingList: (list: ReadingList) => Effect.Effect<Session, VaultError>;
+    readonly keepReadingPage: (input: {
+      readonly list: string;
+      readonly page: string;
+    }) => Effect.Effect<
+      ReadingList,
+      | ReadingListNotFound
+      | SessionNotFound
+      | ProposalNotOpen
+      | PageRefused
+      | SourceNotFound
+      | VaultError
+    >;
+    readonly dropReadingPage: (input: {
+      readonly list: string;
+      readonly page: string;
+    }) => Effect.Effect<void, ReadingListNotFound | SessionNotFound | ProposalNotOpen | VaultError>;
+    readonly findMorePages: (input: {
+      readonly list: string;
+      readonly text: string;
+    }) => Effect.Effect<void, ReadingListNotFound | SessionNotFound | SessionBusy | VaultError>;
   } & PageDecisions.PageDecisions
 >()("glose/sessions/Sessions") {}
 
@@ -154,6 +180,7 @@ export const make = Effect.gen(function* () {
   const settings = yield* Settings.Settings;
   const sources = yield* Sources.Sources;
   const graph = yield* Graph.Graph;
+  const readingLists = yield* ReadingLists.ReadingLists;
   const chatGpt = yield* ChatGpt.ChatGpt;
 
   const live = new Map<string, Live>();
@@ -208,6 +235,8 @@ export const make = Effect.gen(function* () {
       }
       case "note-research":
         return isDraftId(name) ? name : yield* new NoteNotFound({ id: name });
+      case "reading-list":
+        return yield* new NoteNotFound({ id: name });
     }
   });
 
@@ -271,6 +300,16 @@ export const make = Effect.gen(function* () {
     passageOf,
   });
 
+  const readingListSessions = ReadingListSessions.make({
+    settings,
+    readingLists,
+    latestRecord,
+    newSession,
+    adopt,
+    beginTurn,
+    pageDecisions,
+  });
+
   return Sessions.of({
     find: Effect.fn("Sessions.find")(function* ({ kind, subject }) {
       const latest = yield* latestRecord(kind, subject);
@@ -295,7 +334,9 @@ export const make = Effect.gen(function* () {
           return yield* SubscriptionRef.get(session.view);
         }
       }
-      if (kind === "note-research") return yield* new NoteNotFound({ id: subject });
+      if (kind === "note-research" || kind === "reading-list") {
+        return yield* new NoteNotFound({ id: subject });
+      }
       const session = yield* newSession(kind, subject);
       const source = kind === "card-extraction" ? null : yield* sources.get(subject);
       const opening =
@@ -433,6 +474,8 @@ export const make = Effect.gen(function* () {
     ...readingReset,
 
     addBookPassagesPoint: passagePoints.addBookPassagesPoint,
+
+    ...readingListSessions,
   });
 });
 

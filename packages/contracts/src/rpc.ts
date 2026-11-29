@@ -18,6 +18,14 @@ import { GitHubRepository, GitHubStatus } from "./github.ts";
 import { CreatePerson, GraphView, NoteNameTaken, NoteNotFound, SaveNote } from "./graph.ts";
 import { GrowNote, TendNote } from "./growth.ts";
 import { PropertyRefused, SetProperty } from "./properties.ts";
+import {
+  CreateReadingList,
+  FindMorePages,
+  ReadingList,
+  ReadingListNotFound,
+  ReadingListRef,
+  ReadingPageDecision,
+} from "./readingList.ts";
 import { RecordReview, ReviewQueue } from "./recall.ts";
 import { CreateNote, PageDecision, PageRefused, StartResearch } from "./research.ts";
 import { ServerInfo } from "./server.ts";
@@ -144,6 +152,12 @@ export const RPC_METHODS = {
   researchStart: "research.start",
   researchKeepPage: "research.keepPage",
   researchDropPage: "research.dropPage",
+  readingListsList: "readingLists.list",
+  readingListsGet: "readingLists.get",
+  readingListsCreate: "readingLists.create",
+  readingListsKeepPage: "readingLists.keepPage",
+  readingListsDropPage: "readingLists.dropPage",
+  readingListsFindMore: "readingLists.findMore",
   catalogSearch: "catalog.search",
   chatgptWatch: "chatgpt.watch",
   chatgptConnect: "chatgpt.connect",
@@ -357,6 +371,52 @@ export const GloseRpcGroup = RpcGroup.make(
   Rpc.make(RPC_METHODS.researchDropPage, {
     payload: PageDecision,
     error: Schema.Union([SessionNotFound, ProposalNotOpen, VaultFolderNotSet, StorageError]),
+  }),
+  Rpc.make(RPC_METHODS.readingListsList, {
+    success: Schema.Array(ReadingList),
+    error: Schema.Union([VaultFolderNotSet, StorageError]),
+  }),
+  Rpc.make(RPC_METHODS.readingListsGet, {
+    payload: ReadingListRef,
+    success: ReadingList,
+    error: Schema.Union([ReadingListNotFound, VaultFolderNotSet, StorageError]),
+  }),
+  Rpc.make(RPC_METHODS.readingListsCreate, {
+    payload: CreateReadingList,
+    success: ReadingList,
+    error: Schema.Union([VaultFolderNotSet, StorageError]),
+  }),
+  Rpc.make(RPC_METHODS.readingListsKeepPage, {
+    payload: ReadingPageDecision,
+    success: ReadingList,
+    error: Schema.Union([
+      ReadingListNotFound,
+      SessionNotFound,
+      ProposalNotOpen,
+      PageRefused,
+      VaultFolderNotSet,
+      StorageError,
+    ]),
+  }),
+  Rpc.make(RPC_METHODS.readingListsDropPage, {
+    payload: ReadingPageDecision,
+    error: Schema.Union([
+      ReadingListNotFound,
+      SessionNotFound,
+      ProposalNotOpen,
+      VaultFolderNotSet,
+      StorageError,
+    ]),
+  }),
+  Rpc.make(RPC_METHODS.readingListsFindMore, {
+    payload: FindMorePages,
+    error: Schema.Union([
+      ReadingListNotFound,
+      SessionNotFound,
+      SessionBusy,
+      VaultFolderNotSet,
+      StorageError,
+    ]),
   }),
   Rpc.make(RPC_METHODS.catalogSearch, {
     payload: CatalogSearch,

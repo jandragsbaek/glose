@@ -15,6 +15,8 @@ import { Route as RecallRouteImport } from './routes/recall'
 import { Route as ReviewRouteImport } from './routes/review'
 import { Route as CoursesCourseNameRouteImport } from './routes/courses.$courseName'
 import { Route as PeoplePersonNameRouteImport } from './routes/people.$personName'
+import { Route as ReadingListIdRouteImport } from './routes/reading.$listId'
+import { Route as ReadingNewRouteImport } from './routes/reading.new'
 import { Route as SourcesIndexRouteImport } from './routes/sources.index'
 import { Route as SourcesSourceIdRouteImport } from './routes/sources.$sourceId'
 import { Route as SourcesNewRouteImport } from './routes/sources.new'
@@ -50,6 +52,16 @@ const CoursesCourseNameRoute = CoursesCourseNameRouteImport.update({
 const PeoplePersonNameRoute = PeoplePersonNameRouteImport.update({
   id: '/people/$personName',
   path: '/people/$personName',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReadingListIdRoute = ReadingListIdRouteImport.update({
+  id: '/reading/$listId',
+  path: '/reading/$listId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReadingNewRoute = ReadingNewRouteImport.update({
+  id: '/reading/new',
+  path: '/reading/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SourcesIndexRoute = SourcesIndexRouteImport.update({
@@ -90,6 +102,8 @@ export interface FileRoutesByFullPath {
   '/review': typeof ReviewRoute
   '/courses/$courseName': typeof CoursesCourseNameRoute
   '/people/$personName': typeof PeoplePersonNameRoute
+  '/reading/$listId': typeof ReadingListIdRoute
+  '/reading/new': typeof ReadingNewRoute
   '/sources/$sourceId': typeof SourcesSourceIdRoute
   '/sources/new': typeof SourcesNewRoute
   '/writing/$projectId': typeof WritingProjectIdRoute
@@ -104,6 +118,8 @@ export interface FileRoutesByTo {
   '/review': typeof ReviewRoute
   '/courses/$courseName': typeof CoursesCourseNameRoute
   '/people/$personName': typeof PeoplePersonNameRoute
+  '/reading/$listId': typeof ReadingListIdRoute
+  '/reading/new': typeof ReadingNewRoute
   '/sources/$sourceId': typeof SourcesSourceIdRoute
   '/sources/new': typeof SourcesNewRoute
   '/writing/$projectId': typeof WritingProjectIdRoute
@@ -119,6 +135,8 @@ export interface FileRoutesById {
   '/review': typeof ReviewRoute
   '/courses/$courseName': typeof CoursesCourseNameRoute
   '/people/$personName': typeof PeoplePersonNameRoute
+  '/reading/$listId': typeof ReadingListIdRoute
+  '/reading/new': typeof ReadingNewRoute
   '/sources/$sourceId': typeof SourcesSourceIdRoute
   '/sources/new': typeof SourcesNewRoute
   '/writing/$projectId': typeof WritingProjectIdRoute
@@ -135,6 +153,8 @@ export interface FileRouteTypes {
     | '/review'
     | '/courses/$courseName'
     | '/people/$personName'
+    | '/reading/$listId'
+    | '/reading/new'
     | '/sources/$sourceId'
     | '/sources/new'
     | '/writing/$projectId'
@@ -149,6 +169,8 @@ export interface FileRouteTypes {
     | '/review'
     | '/courses/$courseName'
     | '/people/$personName'
+    | '/reading/$listId'
+    | '/reading/new'
     | '/sources/$sourceId'
     | '/sources/new'
     | '/writing/$projectId'
@@ -163,6 +185,8 @@ export interface FileRouteTypes {
     | '/review'
     | '/courses/$courseName'
     | '/people/$personName'
+    | '/reading/$listId'
+    | '/reading/new'
     | '/sources/$sourceId'
     | '/sources/new'
     | '/writing/$projectId'
@@ -178,6 +202,8 @@ export interface RootRouteChildren {
   ReviewRoute: typeof ReviewRoute
   CoursesCourseNameRoute: typeof CoursesCourseNameRoute
   PeoplePersonNameRoute: typeof PeoplePersonNameRoute
+  ReadingListIdRoute: typeof ReadingListIdRoute
+  ReadingNewRoute: typeof ReadingNewRoute
   SourcesSourceIdRoute: typeof SourcesSourceIdRoute
   SourcesNewRoute: typeof SourcesNewRoute
   WritingProjectIdRoute: typeof WritingProjectIdRoute
@@ -228,6 +254,20 @@ declare module '@tanstack/react-router' {
       path: '/people/$personName'
       fullPath: '/people/$personName'
       preLoaderRoute: typeof PeoplePersonNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reading/$listId': {
+      id: '/reading/$listId'
+      path: '/reading/$listId'
+      fullPath: '/reading/$listId'
+      preLoaderRoute: typeof ReadingListIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reading/new': {
+      id: '/reading/new'
+      path: '/reading/new'
+      fullPath: '/reading/new'
+      preLoaderRoute: typeof ReadingNewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sources/': {
@@ -282,6 +322,8 @@ const rootRouteChildren: RootRouteChildren = {
   ReviewRoute: ReviewRoute,
   CoursesCourseNameRoute: CoursesCourseNameRoute,
   PeoplePersonNameRoute: PeoplePersonNameRoute,
+  ReadingListIdRoute: ReadingListIdRoute,
+  ReadingNewRoute: ReadingNewRoute,
   SourcesSourceIdRoute: SourcesSourceIdRoute,
   SourcesNewRoute: SourcesNewRoute,
   WritingProjectIdRoute: WritingProjectIdRoute,

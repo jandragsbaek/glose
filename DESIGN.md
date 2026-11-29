@@ -1966,6 +1966,36 @@ The side panel while the New Note Leaf is open: Rubric Initial, "Research", Meta
   Source".
 - **Web search off:** an info Notice in the transcript says so and asks for a page's address.
 
+### Reading Route (signature)
+
+A Reading list (`/reading/<list>`) is a route: the user's question as the page title, the kept
+Articles as stops in order, and the AI's found pages beside it. Today stays lit in the rail.
+
+- **Layout:** the working columns: "Your route" (Lapis Initial, Meta "Read in any order; write
+  when you are ready") in the main column, "Found by the AI" (Rubric Initial, Meta "2 to look at")
+  in the side column. The page head's sub-line counts pages, minutes and minutes read; Find more
+  pages (secondary) is its action while ChatGPT is connected.
+- **Route:** a 2px Accent line down the column, through a 16px dot per stop. Each stop is a row of
+  four tracks (`96px | 16px | 1fr | auto`, 14px apart, Hairlines between): the place ("Start here",
+  "Then", "Deeper", "Write") in Mute 600 13px right-aligned, the dot, the body, and the minutes in
+  Mute 13px tabular. Below 720px the place narrows to 72px and the minutes go under the body.
+- **Stop states:** read is a Verdigris dot and a Verdigris check "Read · 1 Note" with the Notes as
+  links beside a Strong Hairline; the current stop is a Paper dot in a Gilt ring with a Lapis Tint
+  box "Next: read on from ¶ 12" and the page's one primary button (Go on reading or Start reading);
+  any other stop is an Accent ring with a quiet Read. The body's head is the Call Number and the
+  title (600 16px, a link to the Source); under it the Article type and site in Mute 13px.
+- **Write stop:** the last stop is a 2px-cornered Accent square: "Write about it", a Mute line, and
+  Start writing (secondary).
+- **Found pages:** the AI's last few sentences under "AI" in Mute 14px (the live line while it
+  works), a hint, then the found page slips of Research with the reading time in the meta line,
+  "Would go: Start here" (the place in Accent 600) and Keep (small secondary) and Drop (small
+  quiet); kept and dropped pages leave the panel. A foot line says the quotes are word for word
+  and counts the dropped pages. Without ChatGPT, the Needs-ChatGPT notice.
+- **Asking:** "Research a topic" (secondary, search icon) sits before Add Source in Today's head;
+  its page is one 760px panel ("Your question", Rubric Initial) with the question (17px, two lines,
+  growing with its text), "What do you already know? (optional)", Find pages (primary) and a quiet
+  Cancel. Today lists the Reading lists in a panel with Continue.
+
 ### Core Points (Extraction)
 
 One panel, its groups divided by Hairlines (22px 28px 26px padding), in this order:

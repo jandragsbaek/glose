@@ -2,7 +2,7 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import type { Source } from "@glose/contracts";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { Plus, TriangleAlert } from "lucide-react";
+import { Plus, Search, TriangleAlert } from "lucide-react";
 
 import { StepBar, stepName } from "../components/StepBar.tsx";
 import {
@@ -13,9 +13,11 @@ import {
   Spine,
   StorageProblem,
 } from "../components/ui.tsx";
+import { minutesOf, routeOf } from "../domain/readingList.ts";
 import { missingDetails, onDesk } from "../domain/source.ts";
 import { useT } from "../i18n/I18n.tsx";
 import { cardsAtom } from "../state/cards.ts";
+import { readingListsAtom } from "../state/readingLists.ts";
 import { graphAtom, sourcesAtom } from "../state/vault.ts";
 import { writingListAtom } from "../state/writing.ts";
 
@@ -32,15 +34,22 @@ function Today() {
       title={t.today.title}
       sub={t.today.date(opened)}
       actions={
-        <Link to="/sources/new" className="button button--primary">
-          <Plus size={16} aria-hidden="true" />
-          {t.today.addSource}
-        </Link>
+        <>
+          <Link to="/reading/new" className="button">
+            <Search size={16} aria-hidden="true" />
+            {t.readingList.researchTopic}
+          </Link>
+          <Link to="/sources/new" className="button button--primary">
+            <Plus size={16} aria-hidden="true" />
+            {t.today.addSource}
+          </Link>
+        </>
       }
     >
       <div className="columns">
         <div className="stack">
           <SourcesInProgress />
+          <ReadingListsToday />
           <Panel title={t.today.notesNear} initial="accent">
             <div className="panel__body">
               <p className="empty">{t.today.notesNearEmpty}</p>
@@ -94,6 +103,64 @@ function SourcesInProgress() {
         </Panel>
       );
     },
+  });
+}
+
+function ReadingListsToday() {
+  const t = useT();
+  const lists = useAtomValue(readingListsAtom);
+  const refresh = useAtomRefresh(readingListsAtom);
+  const sources = AsyncResult.getOrElse(useAtomValue(sourcesAtom), () => []);
+  return AsyncResult.matchWithError(lists, {
+    onInitial: () => <SkeletonPanel />,
+    onError: () => <StorageProblem onRetry={refresh} />,
+    onDefect: () => <StorageProblem onRetry={refresh} />,
+    onSuccess: ({ value }) => (
+      <Panel
+        title={t.readingList.listsTitle}
+        initial="accent"
+        meta={value.length === 0 ? undefined : t.readingList.listsMeta(value.length)}
+      >
+        <div className="panel__body">
+          {value.length === 0 ? (
+            <div className="stack" style={{ gap: 14 }}>
+              <p className="empty">{t.readingList.listsEmpty}</p>
+              <p>
+                <Link to="/reading/new" className="button">
+                  <Search size={16} aria-hidden="true" />
+                  {t.readingList.researchTopic}
+                </Link>
+              </p>
+            </div>
+          ) : (
+            <ul className="rows">
+              {value.map((list) => {
+                const stops = routeOf(list, sources, []);
+                const read = stops.filter((stop) => stop.state === "done").length;
+                const { total } = minutesOf(stops);
+                return (
+                  <li key={list.id}>
+                    <span className="rows__title">
+                      <Link to="/reading/$listId" params={{ listId: list.id }}>
+                        {list.question}
+                      </Link>
+                    </span>
+                    <span className="rows__meta">
+                      {stops.length === 0
+                        ? t.readingList.listLine(0, 0)
+                        : `${t.readingList.listLine(stops.length, read)} · ${t.readingList.minutes(total)}`}
+                    </span>
+                    <Link to="/reading/$listId" params={{ listId: list.id }} className="button">
+                      {t.readingList.continue}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </Panel>
+    ),
   });
 }
 

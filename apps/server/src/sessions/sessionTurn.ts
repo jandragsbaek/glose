@@ -24,6 +24,7 @@ import * as Extraction from "./extraction.ts";
 import { addPoints, changeNumbered, type Live, patch } from "./liveSession.ts";
 import * as Probe from "./probe.ts";
 import * as Research from "./research.ts";
+import { READING_LIST_INSTRUCTIONS } from "./readingListResearch.ts";
 import * as ResearchLinks from "./researchLinks.ts";
 import { pointsOf } from "./sessionEntries.ts";
 import type { SessionStore } from "./sessionStore.ts";
@@ -91,7 +92,11 @@ export const make = Effect.fn("Sessions.makeSessionTurn")(function* ({
       return [before, { ...view, entries: [...view.entries, ...entries] }];
     });
 
-  const researchRules = (session: Live, entries: ReadonlyArray<SessionEntry>) => {
+  const researchRules = (
+    session: Live,
+    entries: ReadonlyArray<SessionEntry>,
+    purpose: "note" | "reading-list" = "note",
+  ) => {
     const webSearch: WebSearch | null = entries.some((entry) => entry._tag === "WebSearchOff")
       ? null
       : {
@@ -102,11 +107,12 @@ export const make = Effect.fn("Sessions.makeSessionTurn")(function* ({
         };
     const known = Research.knownAddresses(session.items);
     return {
-      instructions: Research.INSTRUCTIONS,
+      instructions: purpose === "reading-list" ? READING_LIST_INSTRUCTIONS : Research.INSTRUCTIONS,
       webSearch,
       maxRounds: Research.MAX_ROUNDS,
       onOutput: (output: ReadonlyArray<unknown>) => Research.addKnown(known, output),
       tools: Research.tools({
+        purpose,
         known: (url) => Research.isKnown(known, url),
         remember: (url) => Research.addAddress(known, url),
         webPages,
@@ -168,6 +174,8 @@ export const make = Effect.fn("Sessions.makeSessionTurn")(function* ({
     switch (kind) {
       case "note-research":
         return researchRules(session, entries);
+      case "reading-list":
+        return researchRules(session, entries, "reading-list");
       case "extraction":
         return {
           instructions: Extraction.INSTRUCTIONS,
@@ -338,7 +346,7 @@ export const make = Effect.fn("Sessions.makeSessionTurn")(function* ({
         : [
             kind === "extraction"
               ? Extraction.decisionsMessage(session.decisions)
-              : kind === "note-research"
+              : kind === "note-research" || kind === "reading-list"
                 ? Research.decisionsMessage(session.decisions)
                 : CardExtraction.decisionsMessage(session.decisions),
           ];
