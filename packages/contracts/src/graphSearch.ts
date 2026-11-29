@@ -54,8 +54,9 @@ const englishStem = (word: string) => {
   else if (plural !== undefined && plural.length > 2) stem = stem.slice(0, -2);
   else if (plural !== undefined && plural.length === 2 && stem.length > 3) stem = stem.slice(0, -1);
   const ending = cut(stem, EN_ENDING);
-  if (ending !== stem)
+  if (ending !== stem) {
     stem = DOUBLE.test(ending) && !/(?:ll|ss|zz)$/u.test(ending) ? ending.slice(0, -1) : ending;
+  }
   return stem.length > MIN_STEM && stem.endsWith("e") ? stem.slice(0, -1) : stem;
 };
 
@@ -128,8 +129,9 @@ const matchesOf = (index: GraphSearchIndex, keys: ReadonlyArray<string>) => {
       if (
         !whole.has(word) &&
         parts.some((part) => word.length > part.length && word.includes(part))
-      )
+      ) {
         inside.add(word);
+      }
     }
   }
   return { whole, inside };
@@ -161,8 +163,9 @@ export const searchIndex = (
             (BODY_LENGTH_WEIGHT * (index.lengths[posting.doc] ?? 0)) / index.averageLength;
           const weight = TITLE_WEIGHT * posting.title + posting.body / norm;
           weights.set(posting.doc, (weights.get(posting.doc) ?? 0) + weight);
-          if (posting.body > 0)
+          if (posting.body > 0) {
             words.set(posting.doc, (words.get(posting.doc) ?? new Set()).add(word));
+          }
         }
       }
       return weights;
@@ -185,7 +188,9 @@ export const searchIndex = (
         ? []
         : [{ node, score, matchedBodyWords: [...(words.get(doc) ?? [])] }];
     })
-    .sort((a, b) => b.score - a.score || a.node.id.localeCompare(b.node.id, "en"));
+    .sort((a, b) =>
+      b.score === a.score ? a.node.id.localeCompare(b.node.id, "en") : b.score - a.score,
+    );
 };
 
 export const searchNodes = (

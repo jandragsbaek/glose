@@ -6,22 +6,23 @@
     "prepare": "vp config --no-agent",
     "dev": "vp run --parallel --filter @glose/server --filter @glose/web dev",
     "dev:desktop": "vp run --parallel --filter @glose/server --filter @glose/web --filter @glose/desktop dev",
-    "dev:demo": "node scripts/demo.mjs",
-    "dev:demo:desktop": "node scripts/demo.mjs --desktop",
-    "dev:demo:large": "node scripts/demo.mjs --large",
+    "dev:demo": "node scripts/demo.ts",
+    "dev:demo:desktop": "node scripts/demo.ts --desktop",
+    "dev:demo:large": "node scripts/demo.ts --large",
     "build": "vp run --filter @glose/web build",
     "build:desktop": "vp run --filter @glose/web --filter @glose/server --filter @glose/desktop build",
     "start": "vp run --filter @glose/server start",
     "dist:desktop": "pnpm build:desktop && pnpm --filter @glose/desktop dist",
-    "typecheck": "vp run -r --cache typecheck",
+    "typecheck": "vp run -r --cache typecheck && tsc -p scripts",
     "test": "vp run -r test",
     "lint": "vp lint --report-unused-disable-directives",
     "fmt": "vp fmt",
     "fmt:check": "vp fmt --check",
-    "check": "vp fmt --check && vp lint --report-unused-disable-directives && vp run -r --cache typecheck && vp run -r test"
+    "check": "vp fmt --check && vp lint --report-unused-disable-directives && vp run -r --cache typecheck && tsc -p scripts && vp run -r test"
   },
   "devDependencies": {
     "@jandragsbaek/oxlint-plugin": "catalog:",
+    "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:",
     "yaml": "catalog:"

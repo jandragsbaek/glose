@@ -1,0 +1,7 @@
+{
+  "extends": "../tsconfig.tiger-style.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["*.ts"]
+}

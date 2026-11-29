@@ -447,7 +447,7 @@ export const make = Effect.gen(function* () {
     articleText,
 
     markPassage: ({ id, paragraph, start, end }) =>
-      editArticle(id, (markdown) => markPassage(markdown, paragraph, start, end)),
+      editArticle(id, (markdown) => markPassage(markdown, { paragraph, start, end })),
 
     removePassage: ({ id, passage, text, at }) =>
       editArticle(id, (markdown) =>

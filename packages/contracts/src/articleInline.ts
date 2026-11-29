@@ -1,3 +1,5 @@
+import { absurd } from "effect";
+
 export type Inline =
   | { readonly kind: "text"; readonly text: string; readonly from: number; readonly to: number }
   | { readonly kind: "code"; readonly text: string; readonly from: number; readonly to: number }
@@ -96,7 +98,16 @@ export const articleBody = (markdown: string): string =>
 
 const escapable = /[\\`*_{}[\]()#+\-.!|=~<>]/;
 
-const findClosing = (content: string, marker: string, from: number, end: number): number => {
+interface Span {
+  readonly content: string;
+  readonly end: number;
+}
+
+type Found = { readonly inline: Inline } | { readonly skipTo: number } | null;
+
+type InlineRule = (span: Span, at: number) => Found;
+
+const findClosing = ({ content, end }: Span, marker: string, from: number): number => {
   let at = from;
   while (at < end) {
     const found = content.indexOf(marker, at);
@@ -107,7 +118,7 @@ const findClosing = (content: string, marker: string, from: number, end: number)
   return -1;
 };
 
-const matchBracket = (content: string, open: number, end: number): number => {
+const matchBracket = ({ content, end }: Span, open: number): number => {
   let depth = 0;
   for (let at = open; at < end; at++) {
     const char = content[at];
@@ -116,166 +127,142 @@ const matchBracket = (content: string, open: number, end: number): number => {
       continue;
     }
     if (char === "[") depth++;
-    else if (char === "]") {
-      depth--;
-      if (depth === 0) return at;
-    }
+    if (char === "]") depth--;
+    if (char === "]" && depth === 0) return at;
   }
   return -1;
 };
 
 const wordChar = (char: string | undefined) => char !== undefined && /[\p{L}\p{N}]/u.test(char);
 
+const spaceAt = (content: string, at: number) => /\s/.test(content[at] ?? " ");
+
+const IMAGE_TARGET = /^\(([^()\s]*(?:\([^()]*\)[^()\s]*)*)(?:\s+"[^"]*")?\)/;
+const LINK_TARGET = /^\(<?([^()\s>]*(?:\([^()]*\)[^()\s>]*)*)>?(?:\s+"[^"]*")?\)/;
+
+const bracketTarget = (span: Span, open: number, pattern: RegExp) => {
+  const close = matchBracket(span, open);
+  if (close === -1) return null;
+  const target = pattern.exec(span.content.slice(close + 1, span.end));
+  if (target === null) return null;
+  return { close, to: close + 1 + target[0].length, href: target[1] ?? "" };
+};
+
+const escaped: InlineRule = ({ content }, at) => {
+  const next = content.charAt(at + 1);
+  if (content.charAt(at) !== "\\" || !escapable.test(next)) return null;
+  return { inline: { kind: "text", text: next, from: at, to: at + 2 } };
+};
+
+const codeSpan: InlineRule = ({ content, end }, at) => {
+  if (content.charAt(at) !== "`") return null;
+  const run = /^`+/.exec(content.slice(at, end))?.[0] ?? "`";
+  const close = content.indexOf(run, at + run.length);
+  if (close === -1 || close + run.length > end) return { skipTo: at + run.length };
+  const text = content.slice(at + run.length, close).trim();
+  return { inline: { kind: "code", text, from: at, to: close + run.length } };
+};
+
+const image: InlineRule = (span, at) => {
+  if (!span.content.startsWith("![", at)) return null;
+  const target = bracketTarget(span, at + 1, IMAGE_TARGET);
+  if (target === null) return null;
+  const alt = span.content.slice(at + 2, target.close);
+  return { inline: { kind: "image", alt, src: target.href, from: at, to: target.to } };
+};
+
+const footnoteRef: InlineRule = ({ content, end }, at) => {
+  if (!content.startsWith("[^", at)) return null;
+  const close = content.indexOf("]", at);
+  if (close === -1 || close >= end) return null;
+  const label = content.slice(at + 2, close);
+  if (!/^[^\s\]]+$/.test(label)) return null;
+  return { inline: { kind: "note", label, from: at, to: close + 1 } };
+};
+
+const link: InlineRule = (span, at) => {
+  if (span.content.charAt(at) !== "[") return null;
+  const target = bracketTarget(span, at, LINK_TARGET);
+  if (target === null) return null;
+  const children = parseInlines(span.content, at + 1, target.close);
+  return { inline: { kind: "link", href: target.href, children, from: at, to: target.to } };
+};
+
+const autolink: InlineRule = ({ content, end }, at) => {
+  if (content.charAt(at) !== "<") return null;
+  const auto = /^<(https?:\/\/[^\s>]+)>/.exec(content.slice(at, end));
+  if (auto === null) return null;
+  const [whole, href = ""] = auto;
+  const to = at + whole.length;
+  const children: Inline[] = [{ kind: "text", text: href, from: at + 1, to: to - 1 }];
+  return { inline: { kind: "link", href, children, from: at, to } };
+};
+
+const strongOrHighlight: InlineRule = (span, at) => {
+  const { content } = span;
+  const pair = content.slice(at, at + 2);
+  if (pair !== "==" && pair !== "**" && pair !== "__") return null;
+  const close = findClosing(span, pair, at + 2);
+  const leftOk = pair !== "__" || !wordChar(content[at - 1]);
+  if (close === -1 || spaceAt(content, at + 2) || !leftOk || spaceAt(content, close - 1)) {
+    return { skipTo: at + 2 };
+  }
+  const kind = pair === "==" ? "highlight" : "strong";
+  const children = parseInlines(content, at + 2, close);
+  return { inline: { kind, children, from: at, to: close + 2 } };
+};
+
+const emphasis: InlineRule = (span, at) => {
+  const { content } = span;
+  const char = content.charAt(at);
+  if (char !== "*" && char !== "_") return null;
+  const close = findClosing(span, char, at + 1);
+  if (close === -1 || spaceAt(content, at + 1) || spaceAt(content, close - 1)) return null;
+  if (char === "_" && (wordChar(content[at - 1]) || wordChar(content[close + 1]))) return null;
+  const children = parseInlines(content, at + 1, close);
+  return { inline: { kind: "em", children, from: at, to: close + 1 } };
+};
+
+const INLINE_RULES: ReadonlyArray<InlineRule> = [
+  escaped,
+  codeSpan,
+  image,
+  footnoteRef,
+  link,
+  autolink,
+  strongOrHighlight,
+  emphasis,
+];
+
+const scanAt = (span: Span, at: number): Found => {
+  for (const rule of INLINE_RULES) {
+    const found = rule(span, at);
+    if (found !== null) return found;
+  }
+  return null;
+};
+
 export const parseInlines = (content: string, from = 0, end = content.length): Inline[] => {
+  const span: Span = { content, end };
   const out: Inline[] = [];
   let text = from;
-  const flush = (to: number) => {
-    if (to > text) out.push({ kind: "text", text: content.slice(text, to), from: text, to });
-  };
   let at = from;
   while (at < end) {
-    const char = content[at]!;
-    const next = content[at + 1];
-    if (char === "\\" && next !== undefined && escapable.test(next)) {
-      flush(at);
-      out.push({ kind: "text", text: next, from: at, to: at + 2 });
-      at += 2;
-      text = at;
+    const found = scanAt(span, at);
+    if (found === null) {
+      at++;
       continue;
     }
-    if (char === "`") {
-      const run = /^`+/.exec(content.slice(at, end))![0];
-      const close = content.indexOf(run, at + run.length);
-      if (close !== -1 && close + run.length <= end) {
-        flush(at);
-        out.push({
-          kind: "code",
-          text: content.slice(at + run.length, close).trim(),
-          from: at,
-          to: close + run.length,
-        });
-        at = close + run.length;
-        text = at;
-        continue;
-      }
-      at += run.length;
+    if ("skipTo" in found) {
+      at = found.skipTo;
       continue;
     }
-    if (char === "!" && next === "[") {
-      const close = matchBracket(content, at + 1, end);
-      const target =
-        close === -1
-          ? null
-          : /^\(([^()\s]*(?:\([^()]*\)[^()\s]*)*)(?:\s+"[^"]*")?\)/.exec(
-              content.slice(close + 1, end),
-            );
-      if (close !== -1 && target !== null) {
-        flush(at);
-        const to = close + 1 + target[0].length;
-        out.push({
-          kind: "image",
-          alt: content.slice(at + 2, close),
-          src: target[1] ?? "",
-          from: at,
-          to,
-        });
-        at = to;
-        text = at;
-        continue;
-      }
-    }
-    if (char === "[" && next === "^") {
-      const close = content.indexOf("]", at);
-      const label = close === -1 ? "" : content.slice(at + 2, close);
-      if (close !== -1 && close < end && /^[^\s\]]+$/.test(label)) {
-        flush(at);
-        out.push({ kind: "note", label, from: at, to: close + 1 });
-        at = close + 1;
-        text = at;
-        continue;
-      }
-    }
-    if (char === "[") {
-      const close = matchBracket(content, at, end);
-      const target =
-        close === -1
-          ? null
-          : /^\(<?([^()\s>]*(?:\([^()]*\)[^()\s>]*)*)>?(?:\s+"[^"]*")?\)/.exec(
-              content.slice(close + 1, end),
-            );
-      if (close !== -1 && target !== null) {
-        flush(at);
-        const to = close + 1 + target[0].length;
-        out.push({
-          kind: "link",
-          href: target[1] ?? "",
-          children: parseInlines(content, at + 1, close),
-          from: at,
-          to,
-        });
-        at = to;
-        text = at;
-        continue;
-      }
-    }
-    if (char === "<") {
-      const auto = /^<(https?:\/\/[^\s>]+)>/.exec(content.slice(at, end));
-      if (auto !== null) {
-        flush(at);
-        const to = at + auto[0].length;
-        out.push({
-          kind: "link",
-          href: auto[1]!,
-          children: [{ kind: "text", text: auto[1]!, from: at + 1, to: to - 1 }],
-          from: at,
-          to,
-        });
-        at = to;
-        text = at;
-        continue;
-      }
-    }
-    const pair = content.slice(at, at + 2);
-    if (pair === "==" || pair === "**" || pair === "__") {
-      const close = findClosing(content, pair, at + 2, end);
-      const opens = !/\s/.test(content[at + 2] ?? " ");
-      const leftOk = pair !== "__" || !wordChar(content[at - 1]);
-      if (close !== -1 && opens && leftOk && !/\s/.test(content[close - 1] ?? " ")) {
-        flush(at);
-        out.push({
-          kind: pair === "==" ? "highlight" : "strong",
-          children: parseInlines(content, at + 2, close),
-          from: at,
-          to: close + 2,
-        });
-        at = close + 2;
-        text = at;
-        continue;
-      }
-      at += 2;
-      continue;
-    }
-    if (char === "*" || char === "_") {
-      const close = findClosing(content, char, at + 1, end);
-      const opens = !/\s/.test(content[at + 1] ?? " ");
-      const leftOk = char === "*" || !wordChar(content[at - 1]);
-      const rightOk = char === "*" || close === -1 || !wordChar(content[close + 1]);
-      if (close !== -1 && opens && leftOk && rightOk && !/\s/.test(content[close - 1] ?? " ")) {
-        flush(at);
-        out.push({
-          kind: "em",
-          children: parseInlines(content, at + 1, close),
-          from: at,
-          to: close + 1,
-        });
-        at = close + 1;
-        text = at;
-        continue;
-      }
-    }
-    at++;
+    if (at > text) out.push({ kind: "text", text: content.slice(text, at), from: text, to: at });
+    out.push(found.inline);
+    at = found.inline.to;
+    text = at;
   }
-  flush(end);
+  if (end > text) out.push({ kind: "text", text: content.slice(text, end), from: text, to: end });
   return out;
 };
 
@@ -289,8 +276,13 @@ export const plainOf = (inlines: ReadonlyArray<Inline>): string =>
         case "image":
         case "note":
           return "";
-        default:
+        case "strong":
+        case "em":
+        case "highlight":
+        case "link":
           return plainOf(inline.children);
+        default:
+          return absurd(inline);
       }
     })
     .join("");

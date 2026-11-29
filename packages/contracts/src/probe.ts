@@ -46,75 +46,88 @@ interface Track {
   judged: number;
 }
 
+interface Tracker {
+  readonly tracks: Map<string, Track>;
+  readonly byQuestion: Map<number, Track>;
+  readonly answers: Map<number, Answer>;
+}
+
+type EntryOf<Tag extends SessionEntry["_tag"]> = Extract<SessionEntry, { _tag: Tag }>;
+
+const trackOf = ({ tracks }: Tracker, topic: string) => {
+  const key = topicKey(topic);
+  const found = tracks.get(key);
+  if (found !== undefined) return found;
+  const track: Track = {
+    topic: topic.trim(),
+    questions: [],
+    known: null,
+    taughtSince: false,
+    everTaught: false,
+    judged: 0,
+  };
+  tracks.set(key, track);
+  return track;
+};
+
+const followQuestion = (tracker: Tracker, entry: Question) => {
+  const track = trackOf(tracker, entry.topic);
+  track.questions.push(entry.number);
+  tracker.byQuestion.set(entry.number, track);
+};
+
+const followAnswer = (tracker: Tracker, entry: Answer) => {
+  tracker.answers.set(entry.question, entry);
+  const track = tracker.byQuestion.get(entry.question);
+  if (track !== undefined && entry.teachMe) {
+    track.known = "gap";
+    track.taughtSince = false;
+  }
+};
+
+const followJudgment = (tracker: Tracker, entry: Judgment) => {
+  const track = tracker.byQuestion.get(entry.question);
+  if (track === undefined || entry.question < track.judged) return;
+  track.known = answerState(entry, tracker.answers.get(entry.question));
+  track.taughtSince = false;
+  track.judged = entry.question;
+};
+
+const followHint = (tracker: Tracker, entry: EntryOf<"ProbeHint">) => {
+  const track = tracker.byQuestion.get(entry.question);
+  if (track !== undefined) track.everTaught = true;
+};
+
+const followTaught = (tracker: Tracker, entry: EntryOf<"ProbeTaught">) => {
+  if (entry.kind !== "gap") return;
+  const track =
+    (entry.question === null ? undefined : tracker.byQuestion.get(entry.question)) ??
+    tracker.tracks.get(topicKey(entry.topic));
+  if (track === undefined) return;
+  track.taughtSince = true;
+  track.everTaught = true;
+};
+
+const follow = (tracker: Tracker, entry: SessionEntry) => {
+  if (entry._tag === "ProbeQuestion") followQuestion(tracker, entry);
+  if (entry._tag === "ProbeAnswer") followAnswer(tracker, entry);
+  if (entry._tag === "ProbeJudgment") followJudgment(tracker, entry);
+  if (entry._tag === "ProbeHint") followHint(tracker, entry);
+  if (entry._tag === "ProbeTaught") followTaught(tracker, entry);
+};
+
+const stateOf = (track: Track): TopicState => {
+  if (track.known === null) return track.taughtSince ? "taught" : "asking";
+  if (track.known === "known") return track.everTaught ? "known-after-teaching" : "known";
+  return track.taughtSince ? "taught" : track.known;
+};
+
 export const probeFindings = (
   entries: ReadonlyArray<SessionEntry>,
 ): ReadonlyArray<TopicFinding> => {
-  const tracks = new Map<string, Track>();
-  const byQuestion = new Map<number, Track>();
-  const answers = new Map<number, Answer>();
-  const trackOf = (topic: string) => {
-    const key = topicKey(topic);
-    const found = tracks.get(key);
-    if (found !== undefined) return found;
-    const track: Track = {
-      topic: topic.trim(),
-      questions: [],
-      known: null,
-      taughtSince: false,
-      everTaught: false,
-      judged: 0,
-    };
-    tracks.set(key, track);
-    return track;
-  };
-  for (const entry of entries) {
-    switch (entry._tag) {
-      case "ProbeQuestion": {
-        const track = trackOf(entry.topic);
-        track.questions.push(entry.number);
-        byQuestion.set(entry.number, track);
-        break;
-      }
-      case "ProbeAnswer": {
-        answers.set(entry.question, entry);
-        const track = byQuestion.get(entry.question);
-        if (track !== undefined && entry.teachMe) {
-          track.known = "gap";
-          track.taughtSince = false;
-        }
-        break;
-      }
-      case "ProbeJudgment": {
-        const track = byQuestion.get(entry.question);
-        if (track !== undefined && entry.question >= track.judged) {
-          track.known = answerState(entry, answers.get(entry.question));
-          track.taughtSince = false;
-          track.judged = entry.question;
-        }
-        break;
-      }
-      case "ProbeHint": {
-        const track = byQuestion.get(entry.question);
-        if (track !== undefined) track.everTaught = true;
-        break;
-      }
-      case "ProbeTaught": {
-        if (entry.kind !== "gap") break;
-        const track =
-          (entry.question === null ? undefined : byQuestion.get(entry.question)) ??
-          tracks.get(topicKey(entry.topic)) ??
-          null;
-        if (track !== null) {
-          track.taughtSince = true;
-          track.everTaught = true;
-        }
-        break;
-      }
-      default:
-        break;
-    }
-  }
-  const asked = [...tracks.values()].filter((track) => track.questions.length > 0);
+  const tracker: Tracker = { tracks: new Map(), byQuestion: new Map(), answers: new Map() };
+  for (const entry of entries) follow(tracker, entry);
+  const asked = [...tracker.tracks.values()].filter((track) => track.questions.length > 0);
   const notAsked = (planOf(entries) ?? [])
     .filter((topic) => !asked.some((track) => topicKey(track.topic) === topicKey(topic)))
     .map((topic) => ({ topic, state: "not-asked" as const, questions: [] }));
@@ -122,29 +135,17 @@ export const probeFindings = (
     ...asked.map((track): TopicFinding => ({
       topic: track.topic,
       questions: track.questions,
-      state:
-        track.known === null
-          ? track.taughtSince
-            ? "taught"
-            : "asking"
-          : track.taughtSince && track.known !== "known"
-            ? "taught"
-            : track.known === "known"
-              ? track.everTaught
-                ? "known-after-teaching"
-                : "known"
-              : track.known,
+      state: stateOf(track),
     })),
     ...notAsked,
   ];
 };
 
 export const planOf = (entries: ReadonlyArray<SessionEntry>): ReadonlyArray<string> | null => {
-  for (let index = entries.length - 1; index >= 0; index--) {
-    const entry = entries[index]!;
-    if (entry._tag === "ProbePlan") return entry.topics;
-  }
-  return null;
+  const plan = entries.findLast(
+    (entry): entry is EntryOf<"ProbePlan"> => entry._tag === "ProbePlan",
+  );
+  return plan === undefined ? null : plan.topics;
 };
 
 export const probeTally = (findings: ReadonlyArray<TopicFinding>) => {
@@ -204,14 +205,11 @@ export const publicEntries = (
 export const publicSession = (session: Session): Session =>
   session.kind === "probe" ? { ...session, entries: publicEntries(session.entries) } : session;
 
-export const openQuestion = (
-  entries: ReadonlyArray<SessionEntry>,
-): Extract<SessionEntry, { _tag: "ProbeQuestion" }> | null => {
+export const openQuestion = (entries: ReadonlyArray<SessionEntry>): Question | null => {
   if (entries.some((entry) => entry._tag === "ProbeFinished")) return null;
-  for (let index = entries.length - 1; index >= 0; index--) {
-    const entry = entries[index]!;
-    if (entry._tag === "ProbeAnswer") return null;
-    if (entry._tag === "ProbeQuestion") return entry;
-  }
-  return null;
+  const last = entries.findLast(
+    (entry): entry is Question | Answer =>
+      entry._tag === "ProbeAnswer" || entry._tag === "ProbeQuestion",
+  );
+  return last?._tag === "ProbeQuestion" ? last : null;
 };

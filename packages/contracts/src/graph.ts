@@ -53,7 +53,8 @@ export const parseWikilink = (
   const [ref = "", alias] = inner.split("|", 2);
   const target = ref.split(/[#^]/, 1)[0]?.trim() ?? "";
   const name = target.replace(/\.md$/i, "").split("/").pop() ?? "";
-  return { target: name, label: alias?.trim() || ref.trim() };
+  const label = alias?.trim() ?? "";
+  return { target: name, label: label === "" ? ref.trim() : label };
 };
 
 export const linkKey = (name: string): string => name.normalize("NFC").toLowerCase();
