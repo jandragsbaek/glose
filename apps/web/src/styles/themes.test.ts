@@ -48,14 +48,18 @@ interface Declaration {
   readonly line: number;
 }
 
-const declarations = (css: string): ReadonlyArray<Declaration> =>
-  Array.from(css.matchAll(/[^{};]+/g), (match) => {
+const declarations = (css: string): ReadonlyArray<Declaration> => {
+  let line = 1;
+  let counted = 0;
+  return Array.from(css.matchAll(/[^{};]+/g), (match) => {
     const text = match[0];
     const colon = text.indexOf(":");
     const property = text.slice(0, colon).trim();
-    const line = css.slice(0, match.index + text.search(/\S|$/)).split("\n").length;
+    const start = match.index + text.search(/\S|$/);
+    for (; counted < start; counted++) if (css.charAt(counted) === "\n") line++;
     return { property, value: text.slice(colon + 1), line };
   }).filter(({ property }) => /^(?:--)?[a-z-]+$/.test(property));
+};
 
 const hasColor = (value: string) =>
   COLOR_IN_VALUE.test(value) ||
