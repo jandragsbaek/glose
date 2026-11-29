@@ -266,12 +266,17 @@ export const make = Effect.fn("Sessions.makePageDecisions")(function* ({
     (effect) => deciding.withPermit(effect),
   );
 
-  const savedNote = Effect.fn("Sessions.savedNote")(function* (name: string) {
+  const findNote = Effect.fn("Sessions.findNote")(function* (name: string) {
     const [node] = (yield* notes.named([name])).filter(
       (other) => other.kind === "note" && linkKey(other.id) === linkKey(name),
     );
-    if (node === undefined) return yield* new NoteNotFound({ id: name });
-    return node.id;
+    return node?.id ?? null;
+  });
+
+  const savedNote = Effect.fn("Sessions.savedNote")(function* (name: string) {
+    const id = yield* findNote(name);
+    if (id === null) return yield* new NoteNotFound({ id: name });
+    return id;
   });
 
   const startResearch = Effect.fn("Sessions.startResearch")(function* (asked: {
@@ -283,8 +288,12 @@ export const make = Effect.fn("Sessions.makePageDecisions")(function* ({
     readonly notes: ReadonlyArray<string>;
   }) {
     const { language } = (yield* settings.get).settings;
-    const extending = !isDraftId(asked.draft);
-    const subject = extending ? yield* savedNote(asked.draft) : asked.draft;
+    const saved = yield* findNote(asked.draft);
+    if (saved === null && !isDraftId(asked.draft)) {
+      return yield* new NoteNotFound({ id: asked.draft });
+    }
+    const extending = saved !== null;
+    const subject = saved ?? asked.draft;
     const input = extending
       ? {
           ...asked,
@@ -387,11 +396,9 @@ export const make = Effect.fn("Sessions.makePageDecisions")(function* ({
 
       if (session !== null) {
         session.decisions.push(
-          `Saved the Note [[${name}]] with the user's new words${
-            sourceIds.size === 0
-              ? ""
-              : `; the kept pages it cites are now the Sources ${[...sourceIds.values()].map((source) => `[[${source}]]`).join(", ")}`
-          }.`,
+          sourceIds.size === 0
+            ? "Saved the Note with their new words."
+            : `Saved the Note with their new words, citing ${sourceIds.size === 1 ? "1 kept page" : `${sourceIds.size} kept pages`}.`,
         );
         yield* save(session).pipe(
           Effect.catch((error) => Effect.logWarning("The research Session was not saved", error)),

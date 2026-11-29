@@ -12,6 +12,7 @@ export function SegmentRow({
   sides,
   renderLink,
   autoFocus,
+  busy,
   tail,
   field,
   onCaret,
@@ -21,6 +22,7 @@ export function SegmentRow({
   readonly edit: SegmentEdit;
   readonly sides: boolean;
   readonly autoFocus: boolean;
+  readonly busy: boolean;
   readonly tail: boolean;
   readonly field: (element: HTMLTextAreaElement | null) => void;
   readonly onCaret: (at: number) => void;
@@ -47,6 +49,7 @@ export function SegmentRow({
             className="textarea rewrite__text"
             value={edit.yours}
             placeholder={tail ? t.notePage.addPlaceholder : undefined}
+            readOnly={busy}
             onChange={(event) => onEdit({ yours: event.target.value })}
             onSelect={caretOf}
             onFocus={caretOf}
@@ -84,6 +87,7 @@ export function SegmentRow({
                   : t.aiText[segment.scope]
               }
               value={edit.corrected ?? ""}
+              readOnly={busy}
               onChange={(event) => onEdit({ corrected: event.target.value })}
               spellCheck
             />
@@ -103,6 +107,7 @@ export function SegmentRow({
               className="write__title rewrite__heading"
               value={edit.yourHeading}
               placeholder={segment.heading?.text ?? t.rewrite.headingPlaceholder}
+              readOnly={busy}
               onChange={(event) => onEdit({ yourHeading: event.target.value })}
               spellCheck
             />
@@ -117,6 +122,7 @@ export function SegmentRow({
           className="textarea rewrite__text"
           value={edit.yours}
           placeholder={t.rewrite.yoursPlaceholder}
+          readOnly={busy}
           onChange={(event) => onEdit({ yours: event.target.value })}
           onSelect={caretOf}
           onFocus={caretOf}

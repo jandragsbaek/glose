@@ -37,11 +37,8 @@ export function NewNote({
   checked,
   onCheck,
   session,
-  leaving,
-  onStay,
   onClose,
   onSaved,
-  onSaving,
 }: {
   readonly title: string;
   readonly onTitle: (title: string) => void;
@@ -50,11 +47,8 @@ export function NewNote({
   readonly checked: ReadonlySet<string>;
   readonly onCheck: (note: string, on: boolean) => void;
   readonly session: Session | null;
-  readonly leaving: boolean;
-  readonly onStay: () => void;
   readonly onClose: () => void;
   readonly onSaved: (id: string) => void | Promise<void>;
-  readonly onSaving: (saving: boolean) => void;
 }) {
   const t = useT();
   const create = useAtomSet(createNoteAtom, { mode: "promiseExit" });
@@ -90,12 +84,11 @@ export function NewNote({
     enableBeforeUnload: false,
     withResolver: true,
   });
-  const asking = discarding || leaving || blocker.status === "blocked";
+  const asking = discarding || blocker.status === "blocked";
   const discard = () => (blocker.status === "blocked" ? blocker.proceed() : onClose());
   const keepWriting = () => {
     refocusCancel.current = true;
     if (blocker.status === "blocked") blocker.reset();
-    if (leaving) onStay();
     setDiscarding(false);
   };
   const cancel = () => (changed ? setDiscarding(true) : onClose());
@@ -125,7 +118,6 @@ export function NewNote({
     }
     setProblem(null);
     setBusy(true);
-    onSaving(true);
     const exit = await create({
       payload: {
         title: finalTitle,
@@ -138,7 +130,6 @@ export function NewNote({
       reactivityKeys: [...KEYS.graph, ...KEYS.passages, ...CARD_KEYS.cards],
     });
     setBusy(false);
-    onSaving(false);
     if (Exit.isSuccess(exit)) {
       void onSaved(exit.value);
       return;

@@ -338,10 +338,7 @@ function GraphPage({
                   })
                 }
                 session={researchSession}
-                leaving={false}
-                onStay={() => {}}
                 onClose={closeDesk}
-                onSaving={() => {}}
                 onSaved={async (id) => {
                   setDesk(null);
                   await select(id);

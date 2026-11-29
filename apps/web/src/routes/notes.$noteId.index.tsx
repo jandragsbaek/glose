@@ -2,7 +2,7 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { type GraphNode, type GraphView, linkKey, type Source } from "@glose/contracts";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { linkingOf, wikilinks } from "../components/GraphNodePanel.tsx";
 import { NodeList } from "../components/GraphLists.tsx";
@@ -92,6 +92,13 @@ function NotePage({
   const [unsaved, setUnsaved] = useState(false);
   const [shown, setShown] = useState(node.body);
   if (node.body !== shown && !unsaved) setShown(node.body);
+  const beforeSave = useRef<GraphView | null>(null);
+  const [savedFrom, setSavedFrom] = useState<GraphView | null>(null);
+  const [generation, setGeneration] = useState(0);
+  if (savedFrom !== null && view !== savedFrom) {
+    setSavedFrom(null);
+    setGeneration(generation + 1);
+  }
 
   const source: Source | undefined = index.sources.get(node.sourceId ?? "");
   const linked = index.linked.get(node.id) ?? [];
@@ -142,7 +149,7 @@ function NotePage({
     >
       <div className="columns note-page">
         <RewriteNote
-          key={`${node.id}\u0000${shown}`}
+          key={`${node.id}\u0000${shown}\u0000${generation}`}
           node={node}
           source={source}
           linking={linkingOf(node, view, index)}
@@ -151,8 +158,12 @@ function NotePage({
           linked={linkedKeys}
           onChanged={setUnsaved}
           onClose={() => void toGraph()}
+          onSaving={() => {
+            beforeSave.current = view;
+          }}
           onSaved={async (id) => {
             setUnsaved(false);
+            setSavedFrom(beforeSave.current);
             if (id !== node.id) {
               await navigate({ to: "/notes/$noteId", params: { noteId: id }, replace: true });
             }

@@ -27,6 +27,7 @@ import {
 import { useT } from "../i18n/I18n.tsx";
 import { CARD_KEYS, cardsAtom } from "../state/cards.ts";
 import { extendNoteAtom } from "../state/research.ts";
+import { READING_LIST_KEYS } from "../state/readingLists.ts";
 import { KEYS, noteTextKeys, saveNoteAtom } from "../state/vault.ts";
 import { Apparatus, LinkChoices } from "./NewNote.tsx";
 import type { WikilinkPart } from "./NoteText.tsx";
@@ -58,6 +59,7 @@ export function RewriteNote({
   linked,
   onChanged,
   onClose,
+  onSaving,
   onSaved,
 }: {
   readonly node: GraphNode;
@@ -68,6 +70,7 @@ export function RewriteNote({
   readonly linked: ReadonlySet<string>;
   readonly onChanged: (changed: boolean) => void;
   readonly onClose: () => void;
+  readonly onSaving: () => void;
   readonly onSaved: (id: string) => void | Promise<void>;
 }) {
   const t = useT();
@@ -192,6 +195,7 @@ export function RewriteNote({
     setProblem(null);
     setFailed(false);
     setBusy(true);
+    onSaving();
     const note = {
       id: node.id,
       title: finalTitle,
@@ -200,7 +204,12 @@ export function RewriteNote({
       body,
       aiNote,
     };
-    const keys = [...noteTextKeys(toFileName(finalTitle) !== node.id), ...CARD_KEYS.cards];
+    const renamed = toFileName(finalTitle) !== node.id;
+    const keys = [
+      ...noteTextKeys(renamed),
+      ...CARD_KEYS.cards,
+      ...(renamed ? READING_LIST_KEYS.lists : []),
+    ];
     const exit =
       citedQuotes.length === 0 && checkedLinks.length === 0
         ? await save({ payload: note, reactivityKeys: keys })
@@ -218,12 +227,12 @@ export function RewriteNote({
             },
             reactivityKeys: [...keys, ...KEYS.sources, ...KEYS.passages],
           });
-    setBusy(false);
     if (Exit.isSuccess(exit)) {
       saved.current = true;
       void onSaved(exit.value);
       return;
     }
+    setBusy(false);
     const error = Option.getOrNull(Cause.findErrorOption(exit.cause));
     if (error?._tag === "NoteNameTaken") setProblem({ kind: "taken", name: error.fileName });
     else if (error?._tag === "PageRefused") setProblem({ kind: "page", reason: error.reason });
@@ -245,6 +254,7 @@ export function RewriteNote({
       aria-describedby={
         problem?.kind === "noTitle" || problem?.kind === "taken" ? titleErrorId : undefined
       }
+      readOnly={busy}
       onChange={(event) => {
         setTitle(event.target.value.replace(/\n/g, " "));
         setProblem(null);
@@ -342,6 +352,7 @@ export function RewriteNote({
                   className="input"
                   placeholder={source?.kind === "video" ? t.watch.timePlaceholder : undefined}
                   value={page}
+                  readOnly={busy}
                   onChange={(event) => setPage(event.target.value)}
                 />
               </label>
@@ -359,6 +370,7 @@ export function RewriteNote({
               sides={sides}
               renderLink={renderLink}
               autoFocus={index === firstAi}
+              busy={busy}
               tail={index === segments.length - 1 && segment.markdown === "" && index > 0}
               field={(element) => {
                 if (element === null) fields.current.delete(index);

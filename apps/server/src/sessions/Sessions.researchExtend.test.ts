@@ -17,7 +17,7 @@ import {
 import { PAGE_A, proposePages, searchThenRead, URL_A } from "../testkit/research.ts";
 import { Sessions } from "./Sessions.ts";
 
-const EXTENDED = "Testing beats rereading";
+const EXTENDED = "new-zealand";
 const OWN_WORDS = "My café notes say retrieval felt harder but stuck.";
 const OLD_FOOTNOTE = "[^q1]: “Old words from a book” [[Some Source]], ¶ 3";
 const BODY = `${OWN_WORDS}[^q1]\n\nRelated: [[Elsewhere]]\n\n${OLD_FOOTNOTE}\n`;
@@ -44,6 +44,7 @@ it.layer(NodeServices.layer)("Sessions: research to extend a saved Note", (it) =
           answer("One strong page."),
           toolCall("propose_links", { links: [{ note: NOTE, why: "Both are about memory." }] }),
           answer(""),
+          answer("Searched again."),
         );
 
         const saved = yield* Effect.gen(function* () {
@@ -58,7 +59,7 @@ it.layer(NodeServices.layer)("Sessions: research to extend a saved Note", (it) =
           });
           const session = yield* afterTurn(started.id);
           yield* sessions.keepPage({ id: session.id, page: "w1" });
-          return yield* sessions.extendNote({
+          const name = yield* sessions.extendNote({
             note: {
               id: EXTENDED,
               title: EXTENDED,
@@ -71,9 +72,23 @@ it.layer(NodeServices.layer)("Sessions: research to extend a saved Note", (it) =
             quotes: [{ page: "w1", paragraph: 2, text: QUOTE, label: "q2" }],
             links: [NOTE],
           });
+          yield* sessions.startResearch({
+            draft: EXTENDED,
+            ask: "learn",
+            title: "testing effect",
+            text: "",
+            question: "",
+            notes: [],
+          });
+          yield* afterTurn(session.id);
+          return name;
         }).pipe(Effect.provide(layer));
 
         const [first] = bodies();
+        const again = JSON.stringify(bodies().at(-1)!.input.slice(-2));
+        assert.include(again, "Saved the Note with their new words, citing 1 kept page.");
+        assert.notInclude(again, EXTENDED);
+        assert.notInclude(again, "Author 2024");
         const sent = JSON.stringify(first!.input);
         assert.include(sent, "testing effect");
         assert.include(sent, "Does it last?");
