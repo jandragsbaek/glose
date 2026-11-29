@@ -73,6 +73,11 @@ describe("insertionAfter", () => {
     assert.strictEqual(insertionAfter(body, "every six minutes."), body.indexOf(" I do"));
     assert.strictEqual(insertionAfter(body, "missing"), null);
   });
+
+  it("reads past the dots in a Web link's address", () => {
+    const body = "See [the post](https://x.com) today. Then more.";
+    assert.strictEqual(insertionAfter(body, "the post"), body.indexOf(" Then"));
+  });
 });
 
 describe("headings", () => {

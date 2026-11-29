@@ -85,7 +85,7 @@ export const maskMarkup = (text: string): string => {
   let out = text;
   for (const token of findReferences(text)) out = mask(out, token.start, token.end);
   for (const link of findWebLinks(text)) {
-    out = mask(out, text[link.start] === "<" ? link.start : link.textEnd, link.end);
+    out = mask(out, text[link.start] === "<" ? link.start : link.textEnd + 1, link.end);
   }
   return out;
 };

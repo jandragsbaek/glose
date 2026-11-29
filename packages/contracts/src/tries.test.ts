@@ -132,5 +132,7 @@ describe("tryPlaceOk", () => {
     assert.isTrue(tryPlaceOk(line, at("slow"), at("slow") + 4));
     assert.isFalse(tryPlaceOk(line, at("productivity"), at("today") + 5));
     assert.isFalse(tryPlaceOk(line, at("x.com"), at("x.com") + 1));
+    const auto = "See <https://x.com/slug> now.";
+    assert.isFalse(tryPlaceOk(auto, auto.indexOf("slug"), auto.indexOf("slug") + 4));
   });
 });

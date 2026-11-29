@@ -32,10 +32,12 @@ const build = (state: EditorState): DecorationSet => {
   const ranges: Array<Range<Decoration>> = [];
   for (const link of findWebLinks(state.doc.toString())) {
     const empty = link.textEnd === link.textStart;
-    const mark = empty || touches(state, link.start, link.end) ? marker : hidden;
-    if (link.textStart > link.start) ranges.push(mark.range(link.start, link.textStart));
+    const shown = empty || touches(state, link.start, link.end);
+    const mark = (from: number, to: number) =>
+      (shown || state.sliceDoc(from, to).includes("\n") ? marker : hidden).range(from, to);
+    if (link.textStart > link.start) ranges.push(mark(link.start, link.textStart));
     if (!empty) ranges.push(linkWords.range(link.textStart, link.textEnd));
-    ranges.push(mark.range(link.textEnd, link.end));
+    ranges.push(mark(link.textEnd, link.end));
   }
   return Decoration.set(ranges, true);
 };

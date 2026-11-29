@@ -88,7 +88,7 @@ const inlines = (
     for (let i = link.start; i < link.end; i++) {
       if (i < link.textStart || i >= link.textEnd) hidden[i] = 1;
       else links[i] = own;
-      if (auto || i >= link.textEnd) chars[i] = REFERENCE_MASK;
+      if (auto || i > link.textEnd) chars[i] = REFERENCE_MASK;
     }
   }
   const strong = new Uint8Array(length);
@@ -210,7 +210,7 @@ export const insertionAfter = (body: string, excerpt: string): number | null => 
   const at = body.indexOf(excerpt);
   if (at < 0) return null;
   if (/[.!?]$/.test(excerpt)) return at + excerpt.length;
-  const rest = body.slice(at + excerpt.length);
+  const rest = webLinkWords(body, "x").slice(at + excerpt.length);
   const sentence = /^[^.!?\n]*[.!?]?/.exec(rest)?.[0] ?? "";
   return at + excerpt.length + sentence.length;
 };

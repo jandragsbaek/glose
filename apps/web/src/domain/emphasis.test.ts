@@ -37,6 +37,7 @@ describe("emphasisSpans", () => {
       styled("[my *great* post](https://x.com/_drafts_/a*b*c) and <https://x.com/__init__.py>"),
       ["em:great"],
     );
+    assert.deepStrictEqual(styled("[my _post_](https://x.com)"), ["em:post"]);
   });
 });
 

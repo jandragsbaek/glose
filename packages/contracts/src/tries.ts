@@ -77,7 +77,9 @@ export const tryPlacer = (body: string) => {
     !references.some((token) => start < token.end && token.start < end) &&
     !links.some(
       (link) =>
-        start < link.end && link.start < end && (start < link.textStart || end > link.textEnd),
+        start < link.end &&
+        link.start < end &&
+        (start < link.textStart || end > link.textEnd || link.end === link.textEnd + 1),
     );
 };
 
