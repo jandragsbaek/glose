@@ -1870,11 +1870,37 @@ The AI Text mark carried onto the Graph canvas, where a node has no room for a g
   Graph holds any.
 - The canvas's accessible name adds the count: "9 Notes hold AI text."
 
+### Note Page (signature)
+
+Every Note (and Person) has its own page, `/notes/<Note>`: the place to read and write it. It
+replaces the Rewrite Desk over the canvas; the desk's leaf below is now the page's main column.
+
+- **Way in:** "Rewrite in your words" or "Edit" in the Graph's Note panel, a double-click on a Note,
+  Enter on the canvas. Under them in the panel a second button row: Extend with sources (it opens
+  the page with Research) and Start a Reading list; a Source or a Person panel has Start a Reading
+  list too.
+- **Page head:** the Note's title, a Link button "Back to the Graph" as the sub-line, and the
+  actions: Extend with sources (secondary, `aria-pressed`, gone once a research Session exists),
+  Start a Reading list, Make Cards; a Person has Open the Person's page instead of Extend.
+- **Columns:** the working columns. The main column is the Rewrite Desk leaf. The side column
+  stacks Research (Rubric Initial) while the user extends, then "Links" with the count as Meta and
+  the Graph's link list, then "Reading lists from this Note" with each list's question as a link,
+  the Initials alternating down the column.
+- **Extending:** Research has "Words for the web search" (the Note's title at first) above the
+  asks, without Bridge two Notes, and a Mute hint that only those words and the question go to the
+  web. In the leaf, under the text rows, the Commonplace Leaf's Kept quotes band (numbers after the
+  Note's own `q` footnotes; a quote the Note already holds is not offered again) and its Links
+  band (only Notes not linked yet). A quote's number goes in where the cursor was, in the last
+  field written in. The foot's count line says "1 cited page becomes a Source when you save."
+- **Add to this Note:** a Note that ends in AI text gets an empty field of the user's own after
+  its last row, labelled "Add to this Note".
+- After a save the page stays and shows the saved Note; a new title moves the page to its new
+  address.
+
 ### Rewrite Desk (signature)
 
-A Note opened over the Graph's canvas to edit, with the AI's words beside the user's, like a gloss
-in the margin of a page. The side panel stays beside it and keeps reading other nodes; for the Note
-on the desk it shows only the title, the Source and the Links.
+The leaf of the Note Page, with the AI's words beside the user's, like a gloss in the margin of a
+page.
 
 - **Way in:** in the Note panel's button row, under the title and Source and above the text (18px
   under it), "Rewrite in your words" (primary) while the Note holds AI text, else "Edit"

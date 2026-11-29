@@ -22,6 +22,7 @@ import { Route as SourcesSourceIdRouteImport } from './routes/sources.$sourceId'
 import { Route as SourcesNewRouteImport } from './routes/sources.new'
 import { Route as WritingIndexRouteImport } from './routes/writing.index'
 import { Route as WritingProjectIdRouteImport } from './routes/writing.$projectId'
+import { Route as NotesNoteIdIndexRouteImport } from './routes/notes.$noteId.index'
 import { Route as NotesNoteIdCardsRouteImport } from './routes/notes.$noteId.cards'
 
 const IndexRoute = IndexRouteImport.update({
@@ -89,6 +90,11 @@ const WritingProjectIdRoute = WritingProjectIdRouteImport.update({
   path: '/writing/$projectId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NotesNoteIdIndexRoute = NotesNoteIdIndexRouteImport.update({
+  id: '/notes/$noteId/',
+  path: '/notes/$noteId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NotesNoteIdCardsRoute = NotesNoteIdCardsRouteImport.update({
   id: '/notes/$noteId/cards',
   path: '/notes/$noteId/cards',
@@ -110,6 +116,7 @@ export interface FileRoutesByFullPath {
   '/sources/': typeof SourcesIndexRoute
   '/writing/': typeof WritingIndexRoute
   '/notes/$noteId/cards': typeof NotesNoteIdCardsRoute
+  '/notes/$noteId/': typeof NotesNoteIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -126,6 +133,7 @@ export interface FileRoutesByTo {
   '/sources': typeof SourcesIndexRoute
   '/writing': typeof WritingIndexRoute
   '/notes/$noteId/cards': typeof NotesNoteIdCardsRoute
+  '/notes/$noteId': typeof NotesNoteIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -143,6 +151,7 @@ export interface FileRoutesById {
   '/sources/': typeof SourcesIndexRoute
   '/writing/': typeof WritingIndexRoute
   '/notes/$noteId/cards': typeof NotesNoteIdCardsRoute
+  '/notes/$noteId/': typeof NotesNoteIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -161,6 +170,7 @@ export interface FileRouteTypes {
     | '/sources/'
     | '/writing/'
     | '/notes/$noteId/cards'
+    | '/notes/$noteId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -177,6 +187,7 @@ export interface FileRouteTypes {
     | '/sources'
     | '/writing'
     | '/notes/$noteId/cards'
+    | '/notes/$noteId'
   id:
     | '__root__'
     | '/'
@@ -193,6 +204,7 @@ export interface FileRouteTypes {
     | '/sources/'
     | '/writing/'
     | '/notes/$noteId/cards'
+    | '/notes/$noteId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -210,6 +222,7 @@ export interface RootRouteChildren {
   SourcesIndexRoute: typeof SourcesIndexRoute
   WritingIndexRoute: typeof WritingIndexRoute
   NotesNoteIdCardsRoute: typeof NotesNoteIdCardsRoute
+  NotesNoteIdIndexRoute: typeof NotesNoteIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -305,6 +318,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WritingProjectIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/notes/$noteId/': {
+      id: '/notes/$noteId/'
+      path: '/notes/$noteId'
+      fullPath: '/notes/$noteId/'
+      preLoaderRoute: typeof NotesNoteIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/notes/$noteId/cards': {
       id: '/notes/$noteId/cards'
       path: '/notes/$noteId/cards'
@@ -330,6 +350,7 @@ const rootRouteChildren: RootRouteChildren = {
   SourcesIndexRoute: SourcesIndexRoute,
   WritingIndexRoute: WritingIndexRoute,
   NotesNoteIdCardsRoute: NotesNoteIdCardsRoute,
+  NotesNoteIdIndexRoute: NotesNoteIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

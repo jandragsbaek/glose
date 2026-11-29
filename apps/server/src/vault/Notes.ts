@@ -1,4 +1,5 @@
 import {
+  READING_LISTS_FOLDER,
   CARDS_FOLDER,
   type CreatePerson,
   personFileTitle,
@@ -294,10 +295,11 @@ export const make = Effect.gen(function* () {
         yield* fs
           .rename(file, path.join(vaultFolder, `${name}${MARKDOWN}`))
           .pipe(Effect.mapError(storageError));
-        const cards = path.join(vaultFolder, CARDS_FOLDER);
-        const folders = (yield* fs.exists(cards).pipe(Effect.mapError(storageError)))
-          ? [vaultFolder, cards]
-          : [vaultFolder];
+        const folders = [vaultFolder];
+        for (const folder of [CARDS_FOLDER, READING_LISTS_FOLDER]) {
+          const inside = path.join(vaultFolder, folder);
+          if (yield* fs.exists(inside).pipe(Effect.mapError(storageError))) folders.push(inside);
+        }
         yield* Effect.forEach(folders, (folder) =>
           relinkFolder(folder, id, name).pipe(Effect.mapError(storageError)),
         );

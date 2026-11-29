@@ -682,8 +682,8 @@ Decided, a Vault from GitHub at first start (November 2026):
   node is in the address (`/graph?node=…`), so Back returns to the Note read before.
 - A side panel reads the selected node: its text with working wikilinks, its Source, and its
   Links. Without a selection it lists the Sources. Search fades everything except matching names.
-- Double-clicking a Source opens its Reading Stage; double-clicking a Note opens it on the rewrite
-  desk (see "Decided, the AI mark on the Graph"). A Note has no page of its own yet.
+- Double-clicking a Source opens its Reading Stage; double-clicking a Note opens its own page (see
+  "Decided, a Note's own page").
 - `pnpm dev:demo` opens Glose on the demo Vault (`demo/Vault`): thirteen Sources, two of them Danish,
   one a sample Article with Passages and one a Video with sample watch notes, with 105 linked Notes
   of clearly sample content.
@@ -1607,6 +1607,56 @@ readings in its margins). Built in November 2026.
   the Reader.
 - Not decided yet: whether Sources lists Reading lists, and the language of the search when the
   user writes in Danish (the AI now searches in the user's language and in English).
+
+## Decided, a Note's own page (November 2026)
+
+Jan asked to select an item on the Graph and either extend its Note with writing or take it as
+something to learn from. He chose "research to extend it" and "start a Reading list from it". A
+three-model council (Claude Opus, GPT Sol, Muse Wonder Full) proposed the flows; Jan settled their
+splits, then chose "The Note's own page" with impeccable over a Tray under the canvas (found pages
+under the Graph, words written in the side panel) and a Glossed Note (the Note between two
+margins). He asked for "the full writing experience whenever I access a note".
+
+- Every Note has its own page (`/notes/<Note>`). It replaces the rewrite desk over the canvas:
+  "Rewrite in your words" or "Edit" in the Graph's side panel, a double-click on a Note, and Enter
+  on the canvas open it. Back returns to the Graph with the Note selected.
+- The page writes the whole Note: the title, the page, the user's own words in place, and each run
+  of AI text beside an empty field for the user's words, as decided in "editing a Note in the
+  Graph". Leaving with unsaved words asks first.
+- The page head holds the title and the Note's actions: Extend with sources, Start a Reading list,
+  Make Cards. The main column is the Note as a leaf; the side column holds Research while the user
+  extends, the Note's Links, and the Reading lists that started from it.
+- Extend with sources opens Research in the side column, as for a new Note (Learn this, Back my
+  idea, Check this claim; Bridge is left out here). The web search gets only the words in one box,
+  "Words for the web search", which starts as the Note's title and which the user may change; a
+  line says that the Note and the Graph stay on the computer. The Note's text, its Links, its
+  Source and its other Properties never go to the web. The Links pass, with no web, may read the
+  Note and the Graph, as for a new Note.
+- Kept quotes are numbered after the Note's own `q` footnotes. A quote's number cites it where the
+  cursor was, in any field. On save each cited quote becomes a footnote after the old ones, and the
+  page it comes from becomes an Article Source (or uses the Source the user has); a kept page the
+  Note does not cite becomes nothing. Checked Links join the `Related:` line.
+- The Note's `source` stays as it is. Saving does not change Growth or Tended; `updated` changes
+  as for any edit. A Note with AI text can be extended too: the user's new words carry no AI mark.
+- Start a Reading list, on a Note, a Person or a Source, opens "Research a topic" with an empty
+  question and the node's title under "What do you already know?", which the user may change. The
+  list's file records where it started (`from: "[[…]]"`); its page says "From your Note: …" with a
+  link back, and the Note's page lists the Reading lists from it. A rename of the Note follows into
+  `Reading lists/`. Reading lists are not drawn on the Graph.
+- No new term: Extend is an action, and the list's start is a field. Never call it a "seed Note":
+  Seed is a Growth step.
+- Not in the first version: Extend on a Source or a Person, AI suggestions for the question,
+  Bridge two Notes when extending, and the Notes from a list first in Cite a Note.
+- Built in November 2026. The research is a `note-research` Session whose subject is the Note's
+  name; the server, not only the page, keeps the Note's text and other Notes out of the web pass,
+  and refuses research for a name that is not a Note. Saving with cited quotes or checked Links
+  goes through `notes.extend`, which checks every quote and page before it writes, adds the
+  footnotes after the Note's own and the Links to its `Related:` line (or a new one before the
+  footnotes). A Note the AI wrote as a whole keeps its words as an `[!ai]` callout once the user
+  adds words of their own beside it.
+- Not yet: a Note's research Session found again after a rename, the Notes from the list first in
+  Cite a Note, and a small map of the Note's Links on its page (the sketch had one; the page lists
+  the Links).
 
 ## Reasoning as part of the answer
 

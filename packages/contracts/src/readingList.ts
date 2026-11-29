@@ -19,13 +19,18 @@ export const ReadingList = Schema.Struct({
   question: Schema.String,
   known: Schema.String,
   readings: Schema.Array(Reading),
+  from: Schema.NullOr(Schema.String),
   modified: Schema.Number,
 });
 export type ReadingList = typeof ReadingList.Type;
 
 const Words = Schema.Trim.pipe(Schema.check(Schema.isNonEmpty()));
 
-export const CreateReadingList = Schema.Struct({ question: Words, known: Schema.Trim });
+export const CreateReadingList = Schema.Struct({
+  question: Words,
+  known: Schema.Trim,
+  from: Schema.optionalKey(Schema.NullOr(Schema.String)),
+});
 export type CreateReadingList = typeof CreateReadingList.Type;
 
 export const ReadingListRef = Schema.Struct({ id: Schema.String });

@@ -1,8 +1,12 @@
 import {
+  type ExtendNote,
   type FoundPage,
+  isDraftId,
+  NoteNotFound,
+  sameFileName,
+  toFileName,
   type ImportText,
   linkKey,
-  pageAuthorship,
   parseArticle,
   type Source,
   PageRefused,
@@ -28,64 +32,22 @@ import { webUrl } from "../research/WebPages.ts";
 import { findWholeQuote } from "../research/wholeQuote.ts";
 import * as Settings from "../settings/Settings.ts";
 import type { InputItem } from "./agent.ts";
+import {
+  footnoteDefined,
+  footnoteOf,
+  linkSafe,
+  sourceOfPage,
+  withResearch,
+} from "./researchFiles.ts";
 import { type Live, type Load, patch } from "./liveSession.ts";
 import { kickoff, pageLabel, pagesOf, restartMessage, setPage } from "./research.ts";
 import type { VaultError } from "./sessionRecord.ts";
 import type { SessionStore } from "./sessionStore.ts";
 
-export const linkSafe = (text: string): string =>
-  text
-    .replace(/[<>:"/\\?*\u0000-\u001F]/g, " ")
-    .replace(/\[/g, "(")
-    .replace(/\]/g, ")")
-    .replace(/\|/g, "-")
-    .replace(/[#^]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/\.md$/i, "")
-    .trim();
-
-const dateOnly = (text: string | null): string | null => {
-  const value = text?.trim() ?? "";
-  if (value === "") return null;
-  const iso = /^(\d{4}-\d{2}-\d{2})T/.exec(value);
-  return iso?.[1] ?? value.slice(0, 40);
-};
-
-export const sourceOfPage = (page: FoundPage, markdown: string, today: string): ImportText => {
-  const { familyName, givenName, firstPublished, site } = pageAuthorship(page);
-  return {
-    familyName: linkSafe(familyName).slice(0, 40).trim() || "Web",
-    givenName,
-    title: linkSafe(page.title).trim() || linkSafe(site),
-    firstPublished,
-    edition: null,
-    editionYear: null,
-    publisher: null,
-    translator: null,
-    kind: "article",
-    articleType: page.articleType,
-    otherAuthors: [],
-    container: site,
-    published: dateOnly(page.published),
-    volume: null,
-    issue: null,
-    pages: null,
-    url: page.url,
-    doi: null,
-    accessed: today,
-    part: null,
-    markdown,
-  };
-};
-
 const quoteKey = (quote: { readonly text: string; readonly paragraph: number }) =>
   `${quote.paragraph}\u0000${quote.text}`;
 
-const literal = (text: string) => text.replace(/[\\[\]]/g, (mark) => `\\${mark}`);
-
-export const footnoteOf = (text: string, source: string, paragraph: number): string =>
-  `“${literal(text)}” [[${source}]], ¶ ${paragraph}`;
+export { footnoteOf, linkSafe, sourceOfPage, withResearch } from "./researchFiles.ts";
 
 export const make = Effect.fn("Sessions.makePageDecisions")(function* ({
   load,
@@ -304,7 +266,20 @@ export const make = Effect.fn("Sessions.makePageDecisions")(function* ({
     (effect) => deciding.withPermit(effect),
   );
 
-  const startResearch = Effect.fn("Sessions.startResearch")(function* (input: {
+  const findNote = Effect.fn("Sessions.findNote")(function* (name: string) {
+    const [node] = (yield* notes.named([name])).filter(
+      (other) => other.kind === "note" && linkKey(other.id) === linkKey(name),
+    );
+    return node?.id ?? null;
+  });
+
+  const savedNote = Effect.fn("Sessions.savedNote")(function* (name: string) {
+    const id = yield* findNote(name);
+    if (id === null) return yield* new NoteNotFound({ id: name });
+    return id;
+  });
+
+  const startResearch = Effect.fn("Sessions.startResearch")(function* (asked: {
     readonly draft: string;
     readonly ask: ResearchAsk;
     readonly title: string;
@@ -313,7 +288,22 @@ export const make = Effect.fn("Sessions.makePageDecisions")(function* ({
     readonly notes: ReadonlyArray<string>;
   }) {
     const { language } = (yield* settings.get).settings;
-    const session = yield* open(input.draft);
+    const saved = yield* findNote(asked.draft);
+    if (saved === null && !isDraftId(asked.draft)) {
+      return yield* new NoteNotFound({ id: asked.draft });
+    }
+    const extending = saved !== null;
+    const subject = saved ?? asked.draft;
+    const input = extending
+      ? {
+          ...asked,
+          draft: subject,
+          ask: asked.ask === "bridge" ? "learn" : asked.ask,
+          text: "",
+          notes: [],
+        }
+      : asked;
+    const session = yield* open(subject);
     const view = yield* SubscriptionRef.get(session.view);
     const first = !view.entries.some((entry) => entry._tag === "ResearchStart");
     yield* beginTurn(
@@ -328,10 +318,96 @@ export const make = Effect.fn("Sessions.makePageDecisions")(function* ({
           notes: input.notes,
         },
       ],
-      [first ? kickoff(input, language ?? "en") : restartMessage(input)],
+      [first ? kickoff(input, language ?? "en", extending) : restartMessage(input, extending)],
     );
     return yield* SubscriptionRef.get(session.view);
   });
+
+  const extendNote = Effect.fn("Sessions.extendNote")(
+    function* (input: ExtendNote) {
+      const id = yield* savedNote(input.note.id);
+      if (!sameFileName(toFileName(input.note.title), id)) yield* notes.checkName(input.note.title);
+      const { session, kept } = yield* keptPages(input.session);
+      const byId = new Map(kept.map((page) => [page.id, page]));
+      const labels = new Set<string>();
+      for (const quote of input.quotes) {
+        const page = byId.get(quote.page);
+        if (page === undefined)
+          return yield* new PageRefused({ page: quote.page, reason: "not-kept" });
+        if (!page.quotes.some((other) => quoteKey(other) === quoteKey(quote))) {
+          return yield* new PageRefused({ page: quote.page, reason: "quote-gone" });
+        }
+        if (
+          !/^q\d+$/.test(quote.label) ||
+          labels.has(quote.label) ||
+          footnoteDefined(input.note.body, quote.label)
+        ) {
+          return yield* new StorageError({ detail: `The footnote [^${quote.label}] is taken.` });
+        }
+        labels.add(quote.label);
+      }
+
+      const used = [...new Set(input.quotes.map((quote) => quote.page))];
+      const today = new Date(yield* Clock.currentTimeMillis).toISOString().slice(0, 10);
+      const library = used.length === 0 ? [] : yield* sources.list;
+      const prepared = new Map<string, Effect.Success<ReturnType<typeof prepare>>>();
+      for (const page of used) {
+        const quotes = input.quotes.filter((quote) => quote.page === page);
+        prepared.set(page, yield* prepare(byId.get(page)!, quotes, today, library));
+      }
+      const fresh = [...prepared].filter(([, page]) => page.known === null);
+      const planned = yield* planNames(
+        toFileName(input.note.title),
+        fresh.map(([, page]) => page.details),
+      );
+      const sourceIds = new Map<string, string>();
+      for (const [page, details] of prepared)
+        if (details.known !== null) sourceIds.set(page, details.known);
+      for (const [index, [page]] of fresh.entries()) {
+        const source = yield* sources.importText(planned[index]!).pipe(
+          Effect.catchTags({
+            SourceNameTaken: (taken) =>
+              Effect.fail(new StorageError({ detail: `A Source named ${taken.fileName} exists.` })),
+          }),
+        );
+        sourceIds.set(page, source.id);
+      }
+
+      const linked = yield* notes.named(input.links);
+      const names = new Map(
+        linked.filter((node) => node.kind !== "source").map((node) => [linkKey(node.id), node.id]),
+      );
+      const related = [...new Set(input.links.flatMap((link) => names.get(linkKey(link)) ?? []))];
+      const { language } = (yield* settings.get).settings;
+      const body = withResearch(
+        input.note.body,
+        input.quotes.map((quote) => ({
+          label: quote.label,
+          text: footnoteOf(
+            quote.text,
+            sourceIds.get(quote.page)!,
+            prepared.get(quote.page)!.located.get(quoteKey(quote))!,
+          ),
+        })),
+        related,
+        language ?? "en",
+      );
+      const name = yield* notes.save({ ...input.note, id, body });
+
+      if (session !== null) {
+        session.decisions.push(
+          sourceIds.size === 0
+            ? "Saved the Note with their new words."
+            : `Saved the Note with their new words, citing ${sourceIds.size === 1 ? "1 kept page" : `${sourceIds.size} kept pages`}.`,
+        );
+        yield* save(session).pipe(
+          Effect.catch((error) => Effect.logWarning("The research Session was not saved", error)),
+        );
+      }
+      return name;
+    },
+    (effect) => deciding.withPermit(effect),
+  );
 
   const keepForList = Effect.fn("Sessions.keepForList")(
     function* <E>(
@@ -393,6 +469,7 @@ export const make = Effect.fn("Sessions.makePageDecisions")(function* ({
     dropPage: ({ id, page }: { readonly id: string; readonly page: string }) =>
       deciding.withPermit(decide(id, page, "dropped", ["open", "kept", "dropped"])),
     createNote,
+    extendNote,
   };
 });
 

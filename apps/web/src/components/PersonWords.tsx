@@ -54,7 +54,7 @@ export function PersonWords({
             <NoteText markdown={person.body} aiText={wholeAi} renderLink={renderLink} />
             <Notice tone="info" title={t.people.aiWords}>
               <p>
-                <Link to="/graph" search={{ node: person.id, rewrite: true }} className="button">
+                <Link to="/notes/$noteId" params={{ noteId: person.id }} className="button">
                   {t.people.rewrite}
                 </Link>
               </p>

@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { composeBody, noteSegments, type SegmentEdit, startEdit } from "./noteEdit.ts";
+import { composeBody, noteSegments, type SegmentEdit, startEdit, withOwnTail } from "./noteEdit.ts";
 
 const MIXED = [
   "My own opening.",
@@ -109,6 +109,19 @@ describe("noteSegments and composeBody", () => {
       composeBody(segments, [{ yours: "Mine now.", yourHeading: "", corrected: null }]),
       { body: "Mine now.", aiNote: false },
     );
+  });
+
+  it("keeps the AI's words marked, and the user's added words unmarked, on a Note the AI wrote whole", () => {
+    const body = "The AI wrote all of this.";
+    const segments = withOwnTail(noteSegments(body, true), body.length);
+    const edits = segments.map(startEdit);
+    edits[1] = { yours: "My own addition.", yourHeading: "", corrected: null };
+
+    assert.deepStrictEqual(composeBody(segments, segments.map(startEdit)), { body, aiNote: true });
+    assert.deepStrictEqual(composeBody(segments, edits), {
+      body: "> [!ai]\n> The AI wrote all of this.\n\nMy own addition.",
+      aiNote: false,
+    });
   });
 
   it("gives an empty Note one field, so its first words can be written", () => {

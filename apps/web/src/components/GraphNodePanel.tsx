@@ -9,7 +9,7 @@ import {
 import { Link } from "@tanstack/react-router";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Play, X } from "lucide-react";
-import type { ReactNode, Ref } from "react";
+import type { ReactNode } from "react";
 
 import { type GraphIndex, holdsAiText } from "../graph/graphIndex.ts";
 import { useT } from "../i18n/I18n.tsx";
@@ -26,18 +26,12 @@ import { CallNumber, Panel } from "./ui.tsx";
 export function NodePanel({
   node,
   index,
-  rewriting,
-  opener,
   onShow,
-  onRewrite,
   onClose,
 }: {
   readonly node: GraphNode;
   readonly index: GraphIndex;
-  readonly rewriting: boolean;
-  readonly opener: Ref<HTMLButtonElement>;
   readonly onShow: (id: string) => void;
-  readonly onRewrite: () => void;
   readonly onClose: () => void;
 }) {
   const t = useT();
@@ -91,7 +85,7 @@ export function NodePanel({
                   </Link>
                 )}
               </p>
-              {author === null && !rewriting ? <PersonProposal author={authorOf(source)} /> : null}
+              {author === null ? <PersonProposal author={authorOf(source)} /> : null}
             </>
           )
         ) : isPerson ? null : source === undefined ? (
@@ -115,12 +109,13 @@ export function NodePanel({
             ) : null}
           </p>
         )}
-        {rewriting ? null : <Properties node={node} index={index} onShow={onShow} />}
-        {rewriting ? null : isSource ? (
-          <p className="graph__actions">
+        <Properties node={node} index={index} onShow={onShow} />
+        {isSource ? (
+          <p className="button-row graph__actions">
             <Link to="/sources/$sourceId" params={{ sourceId: node.id }} className="button">
               {t.graph.openSource}
             </Link>
+            <StartList id={node.id} />
           </p>
         ) : isPerson ? (
           <>
@@ -134,35 +129,39 @@ export function NodePanel({
                 {t.people.openPerson(node.title)}
               </Link>
             </p>
-            <p className="graph__actions">
-              <button
-                ref={opener}
-                type="button"
+            <p className="button-row graph__actions">
+              <Link
+                to="/notes/$noteId"
+                params={{ noteId: node.id }}
                 className={holdsAiText(node) ? "button button--primary" : "button"}
-                onClick={onRewrite}
               >
                 {holdsAiText(node) ? t.graph.rewrite : t.graph.edit}
-              </button>
+              </Link>
+              <StartList id={node.id} />
             </p>
           </>
         ) : (
           <>
-            <NoteCards
-              noteId={node.id}
-              aiText={holdsAiText(node)}
-              opener={opener}
-              onRewrite={onRewrite}
-            />
+            <NoteCards noteId={node.id} aiText={holdsAiText(node)} />
+            <p className="button-row graph__actions">
+              <Link
+                to="/notes/$noteId"
+                params={{ noteId: node.id }}
+                search={{ extend: true }}
+                className="button"
+              >
+                {t.notePage.extend}
+              </Link>
+              <StartList id={node.id} />
+            </p>
             <NoteGrowth node={node} index={index} />
           </>
         )}
-        {rewriting ? null : (
-          <NoteText
-            markdown={node.body}
-            aiText={node.aiText && !node.aiTitle}
-            renderLink={wikilinks(index, onShow)}
-          />
-        )}
+        <NoteText
+          markdown={node.body}
+          aiText={node.aiText && !node.aiTitle}
+          renderLink={wikilinks(index, onShow)}
+        />
       </div>
       {isSource && fromSource.length > 0 ? (
         <div className="panel__body">
@@ -182,17 +181,16 @@ export function NodePanel({
   );
 }
 
-function NoteCards({
-  noteId,
-  aiText,
-  opener,
-  onRewrite,
-}: {
-  readonly noteId: string;
-  readonly aiText: boolean;
-  readonly opener: Ref<HTMLButtonElement>;
-  readonly onRewrite: () => void;
-}) {
+function StartList({ id }: { readonly id: string }) {
+  const t = useT();
+  return (
+    <Link to="/reading/new" search={{ from: id }} className="button">
+      {t.notePage.startList}
+    </Link>
+  );
+}
+
+function NoteCards({ noteId, aiText }: { readonly noteId: string; readonly aiText: boolean }) {
   const t = useT();
   const cards = useAtomValue(cardsAtom);
   const count = AsyncResult.getOrElse(
@@ -205,14 +203,13 @@ function NoteCards({
   );
   return (
     <p className="button-row graph__actions">
-      <button
-        ref={opener}
-        type="button"
+      <Link
+        to="/notes/$noteId"
+        params={{ noteId }}
         className={aiText ? "button button--primary" : "button"}
-        onClick={onRewrite}
       >
         {aiText ? t.graph.rewrite : t.graph.edit}
-      </button>
+      </Link>
       <Link to="/notes/$noteId/cards" params={{ noteId }} className="button">
         {t.graph.makeCards}
       </Link>

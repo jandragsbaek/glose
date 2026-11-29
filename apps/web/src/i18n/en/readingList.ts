@@ -6,6 +6,7 @@ const minutes = (n: number) => `${numbers.format(n)} min`;
 
 export const readingListMessages = {
   readingList: {
+    startedFrom: "Started from",
     researchTopic: "Research a topic",
     listsTitle: "Reading lists",
     listsEmpty:

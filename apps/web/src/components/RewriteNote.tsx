@@ -1,26 +1,37 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { type GraphNode, linkKey, type Source, toFileName } from "@glose/contracts";
+import { type GraphNode, linkKey, type Session, type Source, toFileName } from "@glose/contracts";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import { Check, CircleAlert } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { useBlocker } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import {
+  citedNumbers,
+  insertMarker,
+  type KeptQuote,
+  keptQuotes,
+  pagesOf,
+  proposedLinksOf,
+} from "../graph/newNote.ts";
+import {
   composeBody,
   isRewritten,
   noteSegments,
-  type Segment,
   type SegmentEdit,
   startEdit,
+  withOwnTail,
 } from "../graph/noteEdit.ts";
-import { type AiScope, parseNoteText } from "../graph/noteText.ts";
 import { useT } from "../i18n/I18n.tsx";
 import { CARD_KEYS, cardsAtom } from "../state/cards.ts";
-import { noteTextKeys, saveNoteAtom } from "../state/vault.ts";
-import { AiText, NoteText, type WikilinkPart } from "./NoteText.tsx";
+import { extendNoteAtom } from "../state/research.ts";
+import { READING_LIST_KEYS } from "../state/readingLists.ts";
+import { KEYS, noteTextKeys, saveNoteAtom } from "../state/vault.ts";
+import { Apparatus, LinkChoices } from "./NewNote.tsx";
+import type { WikilinkPart } from "./NoteText.tsx";
+import { AiCorrectable, SegmentRow, Yours } from "./RewriteRows.tsx";
 import { CallNumber, Panel } from "./ui.tsx";
 
 export interface Linking {
@@ -28,31 +39,43 @@ export interface Linking {
   readonly sources: number;
 }
 
-type Problem = { readonly kind: "noTitle" } | { readonly kind: "taken"; readonly name: string };
+type Problem =
+  | { readonly kind: "noTitle" }
+  | { readonly kind: "taken"; readonly name: string }
+  | { readonly kind: "missing"; readonly numbers: ReadonlyArray<number> }
+  | { readonly kind: "page"; readonly reason: "not-kept" | "unreadable" | "quote-gone" };
+
+interface Caret {
+  readonly index: number;
+  readonly at: number;
+}
 
 export function RewriteNote({
   node,
   source,
   linking,
   renderLink,
-  leaving,
-  onStay,
+  research,
+  linked,
   onChanged,
   onClose,
+  onSaving,
   onSaved,
 }: {
   readonly node: GraphNode;
   readonly source: Source | undefined;
   readonly linking: Linking;
   readonly renderLink: (part: WikilinkPart) => ReactNode;
-  readonly leaving: boolean;
-  readonly onStay: () => void;
+  readonly research: Session | null;
+  readonly linked: ReadonlySet<string>;
   readonly onChanged: (changed: boolean) => void;
   readonly onClose: () => void;
+  readonly onSaving: () => void;
   readonly onSaved: (id: string) => void | Promise<void>;
 }) {
   const t = useT();
   const save = useAtomSet(saveNoteAtom, { mode: "promiseExit" });
+  const extend = useAtomSet(extendNoteAtom, { mode: "promiseExit" });
   const cards = AsyncResult.getOrElse(
     AsyncResult.map(
       useAtomValue(cardsAtom),
@@ -65,7 +88,9 @@ export function RewriteNote({
   const titleErrorId = useId();
   const pageId = useId();
 
-  const [segments] = useState(() => noteSegments(node.body, node.aiText && !node.aiTitle));
+  const [segments] = useState(() =>
+    withOwnTail(noteSegments(node.body, node.aiText && !node.aiTitle), node.body.length),
+  );
   const [edits, setEdits] = useState<ReadonlyArray<SegmentEdit>>(() => segments.map(startEdit));
   const [title, setTitle] = useState(node.aiTitle ? "" : node.title);
   const [correctedTitle, setCorrectedTitle] = useState<string | null>(null);
@@ -74,7 +99,23 @@ export function RewriteNote({
   const [problem, setProblem] = useState<Problem | null>(null);
   const [failed, setFailed] = useState(false);
   const [discarding, setDiscarding] = useState(false);
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
   const refocusCancel = useRef(false);
+  const saved = useRef(false);
+  const caret = useRef<Caret | null>(null);
+  const fields = useRef(new Map<number, HTMLTextAreaElement>());
+
+  const base = Math.max(0, ...citedNumbers(node.body));
+  const pages = research === null ? [] : pagesOf(research.entries);
+  const quotes: ReadonlyArray<KeptQuote> = keptQuotes(pages)
+    .filter((quote) => !node.body.includes(`“${quote.text}”`))
+    .map((quote) => ({ ...quote, number: base + quote.number }));
+  const links =
+    research === null
+      ? []
+      : proposedLinksOf(research.entries).filter(
+          (link) => !linked.has(linkKey(link.note)) && linkKey(link.note) !== linkKey(node.id),
+        );
 
   const titleRewritten = node.aiTitle && title.trim() !== "";
   const finalTitle = (
@@ -90,28 +131,52 @@ export function RewriteNote({
     }).length + (titleRewritten ? 1 : 0);
   const sides = total > 0;
   const { body, aiNote } = composeBody(segments, edits);
+  const cited = new Set(citedNumbers(body).filter((number) => number > base));
+  const citedQuotes = quotes.filter((quote) => cited.has(quote.number));
+  const becoming = new Set(
+    citedQuotes
+      .filter((quote) => pages.find((other) => other.id === quote.page)?.source === null)
+      .map((quote) => quote.page),
+  ).size;
+  const checkedLinks = links.map((link) => link.note).filter((note) => checked.has(note));
   const changed =
     finalTitle !== node.title ||
     (page.trim() === "" ? null : page.trim()) !== node.page ||
     body !== composeBody(segments, segments.map(startEdit)).body ||
-    edits.some((edit) => edit.yourHeading.trim() !== "");
+    edits.some((edit) => edit.yourHeading.trim() !== "") ||
+    checkedLinks.length > 0;
 
-  // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- the page opens other Notes on the desk and must know first whether this one holds unsaved words.
+  // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- the Note's page must know whether this desk holds unsaved words before it takes in a newer copy of the Note.
   useEffect(() => onChanged(changed), [changed, onChanged]);
 
   const blocker = useBlocker({
-    shouldBlockFn: ({ next }) => changed && next.pathname !== "/graph",
+    shouldBlockFn: ({ current, next }) =>
+      changed && !saved.current && current.pathname !== next.pathname,
     enableBeforeUnload: false,
     withResolver: true,
   });
-  const asking = discarding || leaving || blocker.status === "blocked";
+  const asking = discarding || blocker.status === "blocked";
 
   const discard = () => (blocker.status === "blocked" ? blocker.proceed() : onClose());
   const keepWriting = () => {
     refocusCancel.current = true;
     if (blocker.status === "blocked") blocker.reset();
-    if (leaving) onStay();
     setDiscarding(false);
+  };
+
+  const lastOwn = segments.findLastIndex((segment) => segment.kind === "own");
+  const cite = (quote: KeptQuote) => {
+    const index = caret.current?.index ?? lastOwn;
+    const edit = edits[index];
+    if (edit === undefined) return;
+    const next = insertMarker(edit.yours, caret.current?.at ?? edit.yours.length, quote.number);
+    setEdit(index, { yours: next.text });
+    caret.current = { index, at: next.caret };
+    requestAnimationFrame(() => {
+      const field = fields.current.get(index);
+      field?.focus();
+      field?.setSelectionRange(next.caret, next.caret);
+    });
   };
 
   const setEdit = (index: number, change: Partial<SegmentEdit>) =>
@@ -122,31 +187,56 @@ export function RewriteNote({
       setProblem({ kind: "noTitle" });
       return;
     }
+    const missing = [...cited].filter((number) => !quotes.some((quote) => quote.number === number));
+    if (missing.length > 0) {
+      setProblem({ kind: "missing", numbers: missing });
+      return;
+    }
     setProblem(null);
     setFailed(false);
     setBusy(true);
-    const exit = await save({
-      payload: {
-        id: node.id,
-        title: finalTitle,
-        aiTitle: node.aiTitle && !titleRewritten,
-        page: page.trim() === "" ? null : page.trim(),
-        body,
-        aiNote,
-      },
-      reactivityKeys: [...noteTextKeys(toFileName(finalTitle) !== node.id), ...CARD_KEYS.cards],
-    });
-    setBusy(false);
+    onSaving();
+    const note = {
+      id: node.id,
+      title: finalTitle,
+      aiTitle: node.aiTitle && !titleRewritten,
+      page: page.trim() === "" ? null : page.trim(),
+      body,
+      aiNote,
+    };
+    const renamed = toFileName(finalTitle) !== node.id;
+    const keys = [
+      ...noteTextKeys(renamed),
+      ...CARD_KEYS.cards,
+      ...(renamed ? READING_LIST_KEYS.lists : []),
+    ];
+    const exit =
+      citedQuotes.length === 0 && checkedLinks.length === 0
+        ? await save({ payload: note, reactivityKeys: keys })
+        : await extend({
+            payload: {
+              note,
+              session: research?.id ?? null,
+              quotes: citedQuotes.map(({ page: from, paragraph, text, number }) => ({
+                page: from,
+                paragraph,
+                text,
+                label: `q${number}`,
+              })),
+              links: checkedLinks,
+            },
+            reactivityKeys: [...keys, ...KEYS.sources, ...KEYS.passages],
+          });
     if (Exit.isSuccess(exit)) {
+      saved.current = true;
       void onSaved(exit.value);
       return;
     }
-    const error = Cause.findErrorOption(exit.cause);
-    if (Option.isSome(error) && error.value._tag === "NoteNameTaken") {
-      setProblem({ kind: "taken", name: error.value.fileName });
-    } else {
-      setFailed(true);
-    }
+    setBusy(false);
+    const error = Option.getOrNull(Cause.findErrorOption(exit.cause));
+    if (error?._tag === "NoteNameTaken") setProblem({ kind: "taken", name: error.fileName });
+    else if (error?._tag === "PageRefused") setProblem({ kind: "page", reason: error.reason });
+    else setFailed(true);
   };
 
   const cancel = () => (changed ? setDiscarding(true) : onClose());
@@ -160,8 +250,11 @@ export function RewriteNote({
       rows={1}
       value={title}
       placeholder={node.aiTitle ? t.rewrite.titlePlaceholder : undefined}
-      aria-invalid={problem === null ? undefined : true}
-      aria-describedby={problem === null ? undefined : titleErrorId}
+      aria-invalid={problem?.kind === "noTitle" || problem?.kind === "taken" || undefined}
+      aria-describedby={
+        problem?.kind === "noTitle" || problem?.kind === "taken" ? titleErrorId : undefined
+      }
+      readOnly={busy}
       onChange={(event) => {
         setTitle(event.target.value.replace(/\n/g, " "));
         setProblem(null);
@@ -212,6 +305,7 @@ export function RewriteNote({
             >
               {node.aiTitle ? (
                 <AiCorrectable
+                  busy={busy}
                   scope="title"
                   corrected={correctedTitle}
                   onCorrect={() => setCorrectedTitle(node.title)}
@@ -222,6 +316,7 @@ export function RewriteNote({
                       rows={1}
                       aria-label={t.aiText.title}
                       value={correctedTitle ?? ""}
+                      readOnly={busy}
                       onChange={(event) =>
                         setCorrectedTitle(event.target.value.replace(/\n/g, " "))
                       }
@@ -239,12 +334,12 @@ export function RewriteNote({
               {node.aiTitle ? t.rewrite.titleYours : t.rewrite.titleLabel}
             </label>
             {titleField}
-            {problem === null ? null : (
+            {problem?.kind === "noTitle" || problem?.kind === "taken" ? (
               <p className="field__error" id={titleErrorId} role="alert">
                 <CircleAlert className="call__icon" aria-hidden="true" />
                 {problem.kind === "noTitle" ? t.rewrite.noTitle : t.rewrite.nameTaken(problem.name)}
               </p>
-            )}
+            ) : null}
             {titleRewritten ? <Yours /> : null}
             {finalTitle !== node.title && finalTitle !== "" ? (
               <p className="field__hint">
@@ -259,6 +354,7 @@ export function RewriteNote({
                   className="input"
                   placeholder={source?.kind === "video" ? t.watch.timePlaceholder : undefined}
                   value={page}
+                  readOnly={busy}
                   onChange={(event) => setPage(event.target.value)}
                 />
               </label>
@@ -276,10 +372,38 @@ export function RewriteNote({
               sides={sides}
               renderLink={renderLink}
               autoFocus={index === firstAi}
+              busy={busy}
+              tail={index === segments.length - 1 && segment.markdown === "" && index > 0}
+              field={(element) => {
+                if (element === null) fields.current.delete(index);
+                else fields.current.set(index, element);
+              }}
+              onCaret={(at) => {
+                caret.current = { index, at };
+              }}
               onEdit={(change) => setEdit(index, change)}
             />
           );
         })}
+
+        {research === null ? null : (
+          <Apparatus quotes={quotes} cited={cited} busy={busy} onCite={cite} />
+        )}
+        {links.length === 0 ? null : (
+          <LinkChoices
+            links={links}
+            checked={checked}
+            busy={busy}
+            onCheck={(note, on) =>
+              setChecked((now) => {
+                const next = new Set(now);
+                if (on) next.add(note);
+                else next.delete(note);
+                return next;
+              })
+            }
+          />
+        )}
 
         <div className="rewrite__foot">
           {asking ? (
@@ -323,9 +447,21 @@ export function RewriteNote({
                 <span className="rewrite__progress" aria-live="polite">
                   {t.rewrite.progress(done, total)}
                 </span>
+              ) : becoming > 0 ? (
+                <span className="rewrite__progress" aria-live="polite">
+                  {t.notePage.citedBecome(becoming)}
+                </span>
               ) : null}
             </>
           )}
+          {problem?.kind === "missing" || problem?.kind === "page" ? (
+            <p className="field__error rewrite__failed" role="alert">
+              <CircleAlert className="call__icon" aria-hidden="true" />
+              {problem.kind === "missing"
+                ? t.newNote.citesMissing(problem.numbers)
+                : t.newNote.pageProblems[problem.reason]}
+            </p>
+          ) : null}
           {failed ? (
             <p className="field__error rewrite__failed" role="alert">
               <CircleAlert className="call__icon" aria-hidden="true" />
@@ -335,165 +471,5 @@ export function RewriteNote({
         </div>
       </form>
     </Panel>
-  );
-}
-
-function SegmentRow({
-  segment,
-  edit,
-  sides,
-  renderLink,
-  autoFocus,
-  onEdit,
-}: {
-  readonly segment: Segment;
-  readonly edit: SegmentEdit;
-  readonly sides: boolean;
-  readonly autoFocus: boolean;
-  readonly renderLink: (part: WikilinkPart) => ReactNode;
-  readonly onEdit: (change: Partial<SegmentEdit>) => void;
-}) {
-  const t = useT();
-  const yoursId = useId();
-  const headingId = useId();
-
-  if (segment.kind === "own") {
-    return (
-      <div className="rewrite__row">
-        {sides ? <div className="rewrite__cell rewrite__cell--ai" /> : null}
-        <div className="rewrite__cell">
-          <label className={sides ? "sr-only" : "field__label"} htmlFor={yoursId}>
-            {t.rewrite.textLabel}
-          </label>
-          <textarea
-            id={yoursId}
-            className="textarea rewrite__text"
-            value={edit.yours}
-            onChange={(event) => onEdit({ yours: event.target.value })}
-            spellCheck
-          />
-        </div>
-      </div>
-    );
-  }
-
-  const rewritten = isRewritten(edit);
-  const count = Math.max(1, parseNoteText(segment.text).length);
-  return (
-    <div className="rewrite__row">
-      <div className="rewrite__cell rewrite__cell--ai" data-replaced={rewritten || undefined}>
-        <AiCorrectable
-          scope={segment.scope}
-          count={count}
-          corrected={edit.corrected}
-          onCorrect={() => onEdit({ corrected: segment.text })}
-          onUndo={() => onEdit({ corrected: null })}
-          lead={
-            segment.heading === null ? null : (
-              <p className="graph__heading" role="heading" aria-level={4}>
-                {segment.heading.text}
-              </p>
-            )
-          }
-          field={
-            <textarea
-              className="textarea rewrite__text"
-              aria-label={
-                segment.scope === "paragraphs"
-                  ? t.aiText.paragraphs(count)
-                  : t.aiText[segment.scope]
-              }
-              value={edit.corrected ?? ""}
-              onChange={(event) => onEdit({ corrected: event.target.value })}
-              spellCheck
-            />
-          }
-        >
-          <NoteText markdown={segment.text} aiText={false} renderLink={renderLink} />
-        </AiCorrectable>
-      </div>
-      <div className="rewrite__cell">
-        {segment.scope === "part" ? (
-          <>
-            <label className="sr-only" htmlFor={headingId}>
-              {t.rewrite.headingLabel}
-            </label>
-            <input
-              id={headingId}
-              className="write__title rewrite__heading"
-              value={edit.yourHeading}
-              placeholder={segment.heading?.text ?? t.rewrite.headingPlaceholder}
-              onChange={(event) => onEdit({ yourHeading: event.target.value })}
-              spellCheck
-            />
-          </>
-        ) : null}
-        <label className="sr-only" htmlFor={yoursId}>
-          {t.rewrite.yoursLabel}
-        </label>
-        <textarea
-          id={yoursId}
-          className="textarea rewrite__text"
-          value={edit.yours}
-          placeholder={t.rewrite.yoursPlaceholder}
-          onChange={(event) => onEdit({ yours: event.target.value })}
-          spellCheck
-          autoFocus={autoFocus}
-        />
-        {rewritten ? <Yours /> : null}
-      </div>
-    </div>
-  );
-}
-
-function AiCorrectable({
-  scope,
-  count = 1,
-  corrected,
-  onCorrect,
-  onUndo,
-  lead = null,
-  field,
-  children,
-}: {
-  readonly scope: AiScope | "title";
-  readonly lead?: ReactNode;
-  readonly count?: number;
-  readonly corrected: string | null;
-  readonly onCorrect: () => void;
-  readonly onUndo: () => void;
-  readonly field: ReactNode;
-  readonly children: ReactNode;
-}) {
-  const t = useT();
-  const correcting = corrected !== null;
-  return (
-    <AiText
-      scope={scope}
-      count={count}
-      {...(correcting ? { note: t.rewrite.stillMarked } : {})}
-      action={
-        <button
-          type="button"
-          className="button button--quiet button--small"
-          onClick={correcting ? onUndo : onCorrect}
-        >
-          {correcting ? t.rewrite.undoCorrect : t.rewrite.correct}
-        </button>
-      }
-    >
-      {lead}
-      {correcting ? field : children}
-    </AiText>
-  );
-}
-
-function Yours() {
-  const t = useT();
-  return (
-    <p className="rewrite__yours">
-      <Check className="rewrite__yours-icon" aria-hidden="true" />
-      {t.rewrite.replaces}
-    </p>
   );
 }

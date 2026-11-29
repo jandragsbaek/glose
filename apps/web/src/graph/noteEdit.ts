@@ -70,6 +70,14 @@ export const noteSegments = (body: string, wholeNoteAi: boolean): ReadonlyArray<
   return segments.length === 0 ? [{ kind: "own", at: 0, markdown: "" }] : segments;
 };
 
+export const withOwnTail = (
+  segments: ReadonlyArray<Segment>,
+  end: number,
+): ReadonlyArray<Segment> =>
+  segments.at(-1)?.kind === "own"
+    ? segments
+    : [...segments, { kind: "own", at: end + 1, markdown: "" }];
+
 export interface SegmentEdit {
   readonly yours: string;
   readonly yourHeading: string;
@@ -86,7 +94,7 @@ export const isRewritten = (edit: SegmentEdit): boolean => edit.yours.trim() !==
 
 const headingLine = (level: number, text: string) => `${"#".repeat(level)} ${text.trim()}`;
 
-const composeSegment = (segment: Segment, edit: SegmentEdit): string => {
+const composeSegment = (segment: Segment, edit: SegmentEdit, ownWords: boolean): string => {
   if (segment.kind === "own") return trimLines(edit.yours);
   const yours = edit.yours.trim();
   if (yours !== "") {
@@ -95,7 +103,9 @@ const composeSegment = (segment: Segment, edit: SegmentEdit): string => {
       ? `${headingLine(segment.heading?.level ?? 2, heading)}\n\n${yours}`
       : yours;
   }
-  if (edit.corrected === null) return segment.markdown;
+  if (edit.corrected === null) {
+    return segment.scope === "note" && ownWords ? aiCallout(segment.text) : segment.markdown;
+  }
   const corrected = edit.corrected.trim();
   if (corrected === "") return "";
   switch (segment.scope) {
@@ -109,7 +119,7 @@ const composeSegment = (segment: Segment, edit: SegmentEdit): string => {
         aiCallout(corrected, true),
       ].join("\n");
     case "note":
-      return corrected;
+      return ownWords ? aiCallout(corrected) : corrected;
   }
 };
 
@@ -117,15 +127,21 @@ export const composeBody = (
   segments: ReadonlyArray<Segment>,
   edits: ReadonlyArray<SegmentEdit>,
 ): { readonly body: string; readonly aiNote: boolean } => {
-  const parts = segments.map((segment, index) =>
-    composeSegment(segment, edits[index] ?? startEdit(segment)),
-  );
-  const aiNote = segments.some(
+  const ownWords = segments.some(
     (segment, index) =>
-      segment.kind === "ai" &&
-      segment.scope === "note" &&
-      !isRewritten(edits[index] ?? startEdit(segment)) &&
-      (parts[index] ?? "") !== "",
+      segment.kind === "own" && trimLines((edits[index] ?? startEdit(segment)).yours) !== "",
   );
+  const parts = segments.map((segment, index) =>
+    composeSegment(segment, edits[index] ?? startEdit(segment), ownWords),
+  );
+  const aiNote =
+    !ownWords &&
+    segments.some(
+      (segment, index) =>
+        segment.kind === "ai" &&
+        segment.scope === "note" &&
+        !isRewritten(edits[index] ?? startEdit(segment)) &&
+        (parts[index] ?? "") !== "",
+    );
   return { body: parts.filter((part) => part !== "").join("\n\n"), aiNote };
 };

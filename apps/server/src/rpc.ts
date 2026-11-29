@@ -75,6 +75,7 @@ export const layer = GloseRpcGroup.toLayer(
       [RPC_METHODS.peopleCreate]: (person) => notes.createPerson(person),
       [RPC_METHODS.graphSetProperty]: (input) => notes.setProperty(input),
       [RPC_METHODS.notesCreate]: (input) => sessions.createNote(input),
+      [RPC_METHODS.notesExtend]: (input) => sessions.extendNote(input),
       [RPC_METHODS.researchStart]: (input) =>
         sessions.startResearch(input).pipe(Effect.map(publicSession)),
       [RPC_METHODS.researchKeepPage]: (input) => sessions.keepPage(input),

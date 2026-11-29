@@ -19,6 +19,7 @@ const ReadingListFrontmatter = Schema.Struct({
   question: Text,
   known: Schema.optionalKey(Schema.NullOr(Text)),
   reading: Schema.optionalKey(Schema.NullOr(Schema.Array(Schema.Unknown))),
+  from: Schema.optionalKey(Schema.NullOr(Text)),
 });
 const decodeFrontmatter = Schema.decodeUnknownOption(ReadingListFrontmatter);
 
@@ -27,6 +28,13 @@ export const READING_LIST_FIELDS: ReadonlySet<string> = new Set(
 );
 
 export type ReadingListContent = Omit<ReadingList, "id" | "modified">;
+
+const linkTarget = (text: string): string =>
+  text
+    .trim()
+    .replace(/^\[\[(.*)\]\]$/u, "$1")
+    .replace(/[|#].*$/u, "")
+    .trim();
 
 const readingsOf = (items: ReadonlyArray<unknown>): ReadonlyArray<Reading> => {
   const seen = new Set<string>();
@@ -61,6 +69,10 @@ export const parseReadingListFile = (markdown: string): Option.Option<ReadingLis
       question: String(data.question).trim(),
       known: data.known === undefined || data.known === null ? "" : String(data.known).trim(),
       readings: readingsOf(data.reading ?? []),
+      from:
+        data.from === undefined || data.from === null || linkTarget(String(data.from)) === ""
+          ? null
+          : linkTarget(String(data.from)),
     })),
   );
 };
@@ -84,6 +96,7 @@ export const renderReadingListFile = (content: ReadingListContent, body: string)
     glose: "reading-list",
     question: content.question,
     ...(content.known === "" ? {} : { known: content.known }),
+    ...(content.from === null ? {} : { from: `[[${content.from}]]` }),
     reading: content.readings.map(({ source, place, minutes }) => ({
       source: `[[${source}]]`,
       place,

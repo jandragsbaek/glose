@@ -8,8 +8,7 @@ import { flushSync } from "react-dom";
 
 import { NewNote } from "../components/NewNote.tsx";
 import { Research } from "../components/Research.tsx";
-import { RewriteNote } from "../components/RewriteNote.tsx";
-import { linkingOf, NodePanel, wikilinks } from "../components/GraphNodePanel.tsx";
+import { NodePanel } from "../components/GraphNodePanel.tsx";
 import { GraphStage } from "../components/GraphStage.tsx";
 import { AiKey, SourceList } from "../components/GraphLists.tsx";
 import { Page, Panel, SkeletonPanel, StorageProblem } from "../components/ui.tsx";
@@ -21,19 +20,15 @@ import {
   labelOf,
   narrowToAiText,
 } from "../graph/graphIndex.ts";
-import { DRAFT_NODE, newDraftId, pagesOf, proposedLinksOf, withDraft } from "../graph/newNote.ts";
+import { DRAFT_NODE, newDraftId, proposedLinksOf, withDraft } from "../graph/newNote.ts";
 import { useT } from "../i18n/I18n.tsx";
 import { graphAtom, sourcesAtom } from "../state/vault.ts";
 import { noSessionAtom, sessionAtom } from "../state/sessions.ts";
 
 export const Route = createFileRoute("/graph")({
   component: GraphSection,
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { readonly node?: string; readonly rewrite?: true } =>
-    typeof search.node === "string"
-      ? { node: search.node, ...(search.rewrite === true ? { rewrite: true as const } : {}) }
-      : {},
+  validateSearch: (search: Record<string, unknown>): { readonly node?: string } =>
+    typeof search.node === "string" ? { node: search.node } : {},
 });
 
 function GraphSection() {
@@ -124,13 +119,7 @@ function GraphProblem({ onRetry }: { readonly onRetry: () => void }) {
   );
 }
 
-type Desk =
-  | { readonly kind: "rewrite"; readonly id: string }
-  | { readonly kind: "new"; readonly draft: string };
-
-type Wanted =
-  | { readonly kind: "rewrite"; readonly id: string; readonly onCanvas: boolean }
-  | { readonly kind: "new" };
+type Desk = { readonly kind: "new"; readonly draft: string };
 
 const NO_LINKS: ReadonlySet<string> = new Set();
 
@@ -147,28 +136,19 @@ function GraphPage({
 }) {
   const t = useT();
   const navigate = useNavigate();
-  const { node: selectedId, rewrite: rewriteAtOpen } = Route.useSearch();
+  const { node: selectedId } = Route.useSearch();
   const [canvas, setCanvas] = useState<GraphCanvas | null>(null);
   const [query, setQuery] = useState("");
   const [desk, setDesk] = useState<Desk | null>(() =>
-    startNew
-      ? { kind: "new", draft: newDraftId() }
-      : rewriteAtOpen === true && selectedId !== undefined
-        ? { kind: "rewrite", id: selectedId }
-        : null,
+    startNew ? { kind: "new", draft: newDraftId() } : null,
   );
-  const [unsaved, setUnsaved] = useState(false);
-  const [requested, setRequested] = useState<Wanted | null>(null);
   const [aiOnly, setAiOnly] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newText, setNewText] = useState("");
   const [linked, setLinked] = useState<ReadonlySet<string>>(NO_LINKS);
   const [leafWidth, setLeafWidth] = useState(0);
-  const [saving, setSaving] = useState(false);
   const [research, setResearch] = useState<ReadonlyMap<string, string>>(new Map());
-  const opener = useRef<HTMLButtonElement>(null);
   const newOpener = useRef<HTMLButtonElement>(null);
-  const openedOnCanvas = useRef(false);
   const findId = useId();
 
   const researchId = desk?.kind === "new" ? (research.get(desk.draft) ?? null) : null;
@@ -176,10 +156,6 @@ function GraphPage({
     useAtomValue(researchId === null ? noSessionAtom : sessionAtom(researchId)),
     () => null,
   );
-  const keptPages =
-    researchSession === null
-      ? 0
-      : pagesOf(researchSession.entries).filter((page) => page.state === "kept").length;
   const proposed =
     researchSession === null
       ? []
@@ -188,9 +164,7 @@ function GraphPage({
   const index = indexGraph(view, sources);
   const labels = new Map(view.nodes.map((node) => [node.id, labelOf(node, index)]));
   const selected = selectedId === undefined ? undefined : index.byId.get(selectedId);
-  const rewriting = desk?.kind === "rewrite" ? desk.id : null;
-  const rewritten = rewriting === null ? undefined : index.byId.get(rewriting);
-  const drafting = desk?.kind === "new" ? desk : null;
+  const drafting = desk;
   const stageView = drafting === null ? view : withDraft(view);
   const stageLabels =
     drafting === null
@@ -210,59 +184,18 @@ function GraphPage({
 
   const select = (id: string | null) =>
     navigate({ to: "/graph", search: id === null ? {} : { node: id } });
-  const newChanged = newTitle.trim() !== "" || newText.trim() !== "" || keptPages > 0;
-  const dirty = desk?.kind === "rewrite" ? unsaved : desk?.kind === "new" ? newChanged : false;
-
-  const apply = (wanted: Wanted) => {
-    setRequested(null);
-    setUnsaved(false);
-    if (wanted.kind === "rewrite") {
-      openedOnCanvas.current = wanted.onCanvas;
-      setDesk({ kind: "rewrite", id: wanted.id });
-      return;
-    }
+  const startNewNote = () => {
+    if (desk !== null) return;
     setNewTitle("");
     setNewText("");
     setLinked(NO_LINKS);
     setDesk({ kind: "new", draft: newDraftId() });
   };
-  const want = (wanted: Wanted) => {
-    if (desk?.kind === "new" && saving) return;
-    const same =
-      (wanted.kind === "new" && desk?.kind === "new") ||
-      (wanted.kind === "rewrite" && desk?.kind === "rewrite" && desk.id === wanted.id);
-    if (same) return;
-    if (desk !== null && dirty) {
-      setRequested(wanted);
-      return;
-    }
-    apply(wanted);
-  };
-  const rewrite = (id: string, onCanvas = false) => want({ kind: "rewrite", id, onCanvas });
+  const openNote = (id: string) => void navigate({ to: "/notes/$noteId", params: { noteId: id } });
   const closeDesk = () => {
-    if (requested !== null) {
-      apply(requested);
-      return;
-    }
-    const was = desk?.kind;
-    flushSync(() => {
-      setDesk(null);
-      setUnsaved(false);
-    });
-    if (rewriteAtOpen === true) {
-      void navigate({
-        to: "/graph",
-        search: selectedId === undefined ? {} : { node: selectedId },
-        replace: true,
-      });
-    }
+    flushSync(() => setDesk(null));
     if (view.nodes.length === 0) onEmpty();
-    else returnFocus(was);
-  };
-  const returnFocus = (was: Desk["kind"] | undefined) => {
-    if (was === "new") newOpener.current?.focus();
-    else if (openedOnCanvas.current) canvas?.focus();
-    else opener.current?.focus();
+    else newOpener.current?.focus();
   };
   const show = (id: string) => canvas?.centerOn(id);
   const events: GraphCanvasEvents = {
@@ -275,8 +208,7 @@ function GraphPage({
         void navigate({ to: "/sources/$sourceId", params: { sourceId: id } });
         return;
       }
-      if (id !== selected?.id) void select(id);
-      rewrite(id, true);
+      openNote(id);
     },
   };
 
@@ -333,7 +265,7 @@ function GraphPage({
             type="button"
             className="button button--primary"
             aria-keyshortcuts="N"
-            onClick={() => want({ kind: "new" })}
+            onClick={startNewNote}
           >
             <Plus size={16} aria-hidden="true" />
             {t.newNote.open}
@@ -356,7 +288,7 @@ function GraphPage({
               event.target instanceof HTMLCanvasElement
             ) {
               event.preventDefault();
-              want({ kind: "new" });
+              startNewNote();
             }
           }}
         >
@@ -368,7 +300,7 @@ function GraphPage({
             events={events}
             canvas={canvas}
             onCanvas={setCanvas}
-            covered={rewritten !== undefined}
+            covered={false}
             draft={drafting === null ? null : { id: DRAFT_NODE, targets: proposed, linked }}
             insetLeft={drafting === null ? 0 : leafWidth}
             label={t.graph.canvasLabel(view.nodes.length, view.links.length, unwritten.length)}
@@ -380,27 +312,6 @@ function GraphPage({
               onPress={() => setAiOnly(!showAi)}
             />
           </GraphStage>
-          {rewritten === undefined ? null : (
-            <div className="graph__desk">
-              <RewriteNote
-                key={rewritten.id}
-                node={rewritten}
-                source={index.sources.get(rewritten.sourceId ?? "")}
-                linking={linkingOf(rewritten, view, index)}
-                renderLink={wikilinks(index, show)}
-                leaving={requested !== null}
-                onStay={() => setRequested(null)}
-                onChanged={setUnsaved}
-                onClose={closeDesk}
-                onSaved={async (id) => {
-                  setDesk(null);
-                  setUnsaved(false);
-                  await select(id);
-                  requestAnimationFrame(() => returnFocus("rewrite"));
-                }}
-              />
-            </div>
-          )}
           {drafting === null ? null : (
             <div
               className="graph__desk graph__desk--leaf"
@@ -427,10 +338,7 @@ function GraphPage({
                   })
                 }
                 session={researchSession}
-                leaving={requested !== null}
-                onStay={() => setRequested(null)}
                 onClose={closeDesk}
-                onSaving={setSaving}
                 onSaved={async (id) => {
                   setDesk(null);
                   await select(id);
@@ -460,10 +368,7 @@ function GraphPage({
               key={selected.id}
               node={selected}
               index={index}
-              rewriting={selected.id === rewritten?.id}
               onShow={show}
-              opener={opener}
-              onRewrite={() => rewrite(selected.id)}
               onClose={() => void select(null)}
             />
           )}
