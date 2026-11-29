@@ -1,5 +1,6 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
 import {
+  findReferences,
   resolveReferences,
   webLinkCount,
   type WritingProject,
@@ -205,16 +206,10 @@ function Pieces({ projects }: { readonly projects: ReadonlyArray<WritingProject>
                     <td>{t.writing.types[project.type]}</td>
                     <td className="register__num">{proseWords(project.body)}</td>
                     <td className="register__num">
-                      {references === null ? null : (
-                        <>
-                          {references.length}
-                          {webLinks > 0 ? (
-                            <span className="register__web-links">
-                              {t.writing.webLinks(webLinks)}
-                            </span>
-                          ) : null}
-                        </>
-                      )}
+                      {findReferences(project.body).length}
+                      {webLinks > 0 ? (
+                        <span className="register__web-links">{t.writing.webLinks(webLinks)}</span>
+                      ) : null}
                     </td>
                     <td>
                       {references === null ? null : toFix > 0 ? (
