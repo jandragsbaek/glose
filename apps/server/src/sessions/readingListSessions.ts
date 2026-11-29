@@ -62,8 +62,10 @@ export const make = ({
       readonly page: string;
     }) {
       const { id, session } = yield* listSession(list);
-      const reading = yield* pageDecisions.keepForList(session, page);
-      return yield* readingLists.addReading(id, reading);
+      yield* pageDecisions.keepForList(session, page, (reading) =>
+        readingLists.addReading(id, reading),
+      );
+      return yield* readingLists.get(id);
     }),
 
     dropReadingPage: Effect.fn("Sessions.dropReadingPage")(function* ({

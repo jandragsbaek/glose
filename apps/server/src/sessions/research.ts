@@ -425,7 +425,7 @@ export const tools = ({
             ...(forList
               ? {
                   place: (asked.place ?? "core") satisfies ReadingPlace,
-                  minutes: readingMinutes(articleForAi(parseArticle(page.markdown))),
+                  minutes: readingMinutes(page.markdown),
                 }
               : {}),
           });

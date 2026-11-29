@@ -106,8 +106,6 @@ function SourcesInProgress() {
   });
 }
 
-const LISTS_SHOWN = 4;
-
 function ReadingListsToday() {
   const t = useT();
   const lists = useAtomValue(readingListsAtom);
@@ -136,7 +134,7 @@ function ReadingListsToday() {
             </div>
           ) : (
             <ul className="rows">
-              {value.slice(0, LISTS_SHOWN).map((list) => {
+              {value.map((list) => {
                 const stops = routeOf(list, sources, []);
                 const read = stops.filter((stop) => stop.state === "done").length;
                 const { total } = minutesOf(stops);

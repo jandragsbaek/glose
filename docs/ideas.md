@@ -1591,8 +1591,9 @@ readings in its margins). Built in November 2026.
 - Built: "Research a topic" in Today's page head and in a Reading lists panel on Today (each list
   with Continue) opens a page that asks the question and what the user knows. A Reading list is a
   file in `Reading lists/` with frontmatter `glose: reading-list`, `question`, `known` and
-  `reading` (each kept Article's `source`, `place`: `start`, `core` or `deeper`, and `minutes`),
-  and under it the list as Markdown with wikilinks, so other editors can read it. Its page is
+  `reading` (each kept Article's `source` as a wikilink, `place`: `start`, `core` or `deeper`,
+  and `minutes`). Glose writes the question under it once; the rest of the text is the user's and
+  Glose leaves it as it is. Its page is
   `/reading/<list>`; Today stays lit in the rail. The Session is of kind `reading-list`, its
   subject the list. Find more pages asks the same Session again. Start writing makes a Blog post
   titled with the question.

@@ -10,7 +10,6 @@ import {
   type NoteQuote,
   type Reading,
   readingMinutes,
-  articleForAi,
   type ResearchAsk,
   type SessionBusy,
   type SessionEntry,
@@ -119,9 +118,8 @@ export const make = Effect.fn("Sessions.makePageDecisions")(function* ({
       return yield* new ProposalNotOpen({ id, proposal: pageId });
     }
     if (page.state === state) return;
-    session.decisions.push(
-      state === "kept" ? `Kept ${pageLabel(page)}.` : `Dropped ${pageLabel(page)}.`,
-    );
+    const label = view.kind === "reading-list" ? `page ${page.id.slice(1)}` : pageLabel(page);
+    session.decisions.push(state === "kept" ? `Kept ${label}.` : `Dropped ${label}.`);
     yield* patch(session, (now) => ({ ...now, entries: setPage(now.entries, pageId, { state }) }));
     yield* save(session);
   });
@@ -336,7 +334,11 @@ export const make = Effect.fn("Sessions.makePageDecisions")(function* ({
   });
 
   const keepForList = Effect.fn("Sessions.keepForList")(
-    function* (session: Live, pageId: string) {
+    function* <E>(
+      session: Live,
+      pageId: string,
+      addReading: (reading: Reading) => Effect.Effect<unknown, E>,
+    ) {
       const view = yield* SubscriptionRef.get(session.view);
       const page = pagesOf(view.entries).find((other) => other.id === pageId);
       if (view.kind !== "reading-list" || page === undefined) {
@@ -344,7 +346,9 @@ export const make = Effect.fn("Sessions.makePageDecisions")(function* ({
       }
       const place = page.place ?? "core";
       const today = new Date(yield* Clock.currentTimeMillis).toISOString().slice(0, 10);
-      const library = yield* sources.list;
+      const library = (yield* sources.list).filter(
+        (other) => other.kind === "article" && other.hasText,
+      );
       const prepared = yield* prepare(page, [], today, library);
       let source = prepared.known;
       if (source === null) {
@@ -359,20 +363,20 @@ export const make = Effect.fn("Sessions.makePageDecisions")(function* ({
       }
       const minutes =
         page.minutes ??
-        (prepared.details.markdown === ""
-          ? readingMinutes(yield* sources.articleText(source).pipe(Effect.orElseSucceed(() => "")))
-          : readingMinutes(articleForAi(parseArticle(prepared.details.markdown))));
-      if (page.state !== "kept") {
-        session.decisions.push(
-          `Kept ${pageLabel(page)}; it is on the reading list now as the Source [[${source}]].`,
+        readingMinutes(
+          prepared.details.markdown === ""
+            ? yield* sources.articleText(source).pipe(Effect.orElseSucceed(() => ""))
+            : prepared.details.markdown,
         );
-      }
+      const reading: Reading = { source, place, minutes };
+      yield* addReading(reading);
+      if (page.state !== "kept") session.decisions.push(`Kept page ${page.id.slice(1)}.`);
       yield* patch(session, (now) => ({
         ...now,
         entries: setPage(now.entries, pageId, { state: "kept", source }),
       }));
       yield* save(session);
-      return { source, place, minutes } satisfies Reading;
+      return reading;
     },
     (effect) => deciding.withPermit(effect),
   );

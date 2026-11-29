@@ -10,6 +10,7 @@ import { useState } from "react";
 
 import { ListFoundPages } from "../components/ReadingListPages.tsx";
 import {
+  Composer,
   Live,
   MessageText,
   NeedsChatGpt,
@@ -316,6 +317,14 @@ function FoundPanel({
               </div>
             ) : null}
             <SessionProblem session={session} />
+            {session.entries.some((entry) => entry._tag === "WebSearchOff") ? (
+              <>
+                <Notice tone="info">
+                  <p>{t.research.webSearchOff}</p>
+                </Notice>
+                <Composer session={session} placeholder={t.research.placeholder} />
+              </>
+            ) : null}
             {open.length === 0 ? (
               session.working ? null : (
                 <p className="empty">{t.readingList.noneWaiting}</p>

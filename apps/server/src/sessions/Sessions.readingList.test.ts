@@ -66,6 +66,10 @@ it.layer(NodeServices.layer)("Sessions: a Reading list", (it) => {
         const list = yield* lists.create({ question: QUESTION, known: "I reread my notes." });
         const started = yield* sessions.startReadingList(list);
         yield* afterTurn(started.id);
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const file = path.join(vaultFolder, READING_LISTS_FOLDER, `${list.id}.md`);
+        yield* fs.writeFileString(file, `${yield* fs.readFileString(file)}\nMy own line.\n`);
         const kept = yield* sessions.keepReadingPage({ list: list.id, page: "w1" });
         const again = yield* sessions.keepReadingPage({ list: list.id, page: "w1" });
         yield* sessions.dropReadingPage({ list: list.id, page: "w2" });
@@ -84,7 +88,11 @@ it.layer(NodeServices.layer)("Sessions: a Reading list", (it) => {
       assert.include(kickoff, `My question: ${QUESTION}`);
       assert.include(kickoff, "What I already know: I reread my notes.");
       assert.include(JSON.stringify(more!.input), "Find more pages for my reading list. On exams.");
-      assert.include(JSON.stringify(more!.input), "it is on the reading list now");
+      const decided = more!.input.find((item) => item["role"] === "developer");
+      assert.strictEqual(
+        String(decided?.["content"]),
+        "Since your last answer, the user decided on the pages you proposed:\n- Kept page 1.\n- Dropped page 2.",
+      );
 
       const pages = session.entries.flatMap((entry) =>
         entry._tag === "FoundPages" ? entry.pages : [],
@@ -117,7 +125,11 @@ it.layer(NodeServices.layer)("Sessions: a Reading list", (it) => {
       );
       assert.include(file, "glose: reading-list");
       assert.include(file, `question: ${QUESTION}`);
-      assert.include(file, `## Start here\n\n- [[${source!.id}]] (1 min)`);
+      assert.include(file, `- source: "[[${source!.id}]]"\n    place: start\n    minutes: 1`);
+      assert.include(
+        file,
+        `# ${QUESTION}\n\nWhat I already know: I reread my notes.\n\nMy own line.`,
+      );
     }),
   );
 });

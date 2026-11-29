@@ -21,6 +21,8 @@ import * as Semaphore from "effect/Semaphore";
 import * as Settings from "../settings/Settings.ts";
 import { writeKeepingFields } from "./frontmatter.ts";
 import {
+  bodyOf,
+  firstBody,
   parseReadingListFile,
   READING_LIST_FIELDS,
   type ReadingListContent,
@@ -92,12 +94,15 @@ export const make = Effect.gen(function* () {
     id: string,
     content: ReadingListContent,
   ) {
-    const { language } = (yield* settings.get).settings;
+    const file = fileOf(folder, id);
+    const body = (yield* fs.exists(file))
+      ? bodyOf(yield* fs.readFileString(file))
+      : firstBody(content, (yield* settings.get).settings.language ?? "en");
     yield* fs.makeDirectory(folder, { recursive: true });
     yield* writeKeepingFields(
       fs,
-      fileOf(folder, id),
-      renderReadingListFile(content, language ?? "en"),
+      file,
+      renderReadingListFile(content, body),
       READING_LIST_FIELDS,
       true,
     );

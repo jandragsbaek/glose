@@ -1,11 +1,4 @@
-import {
-  inRouteOrder,
-  type Language,
-  type Reading,
-  type ReadingList,
-  ReadingPlace,
-  READING_PLACES,
-} from "@glose/contracts";
+import { type Language, type Reading, type ReadingList, ReadingPlace } from "@glose/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Yaml from "yaml";
@@ -41,7 +34,10 @@ const readingsOf = (items: ReadonlyArray<unknown>): ReadonlyArray<Reading> => {
     Option.toArray(
       decodeReading(item).pipe(
         Option.map((saved) => ({
-          source: String(saved.source).trim(),
+          source: String(saved.source)
+            .trim()
+            .replace(/^\[\[(.*)\]\]$/u, "$1")
+            .trim(),
           place: saved.place ?? "core",
           minutes: Math.max(1, Math.round(saved.minutes ?? 1)),
         })),
@@ -69,44 +65,30 @@ export const parseReadingListFile = (markdown: string): Option.Option<ReadingLis
   );
 };
 
-const HEADINGS: Record<Language, Record<ReadingList["readings"][number]["place"], string>> = {
-  en: { start: "Start here", core: "Then", deeper: "Deeper" },
-  da: { start: "Start her", core: "Derefter", deeper: "Dybere" },
-};
-
 const KNOWN: Record<Language, string> = {
   en: "What I already know",
   da: "Det ved jeg allerede",
 };
 
-const MINUTES: Record<Language, (minutes: number) => string> = {
-  en: (minutes) => `${minutes} min`,
-  da: (minutes) => `${minutes} min.`,
-};
+export const bodyOf = (markdown: string): string =>
+  FRONTMATTER.exec(markdown.replace(/\r\n?/g, "\n"))?.[2] ?? "";
 
-export const renderReadingListFile = (content: ReadingListContent, language: Language): string => {
+export const firstBody = (
+  content: Pick<ReadingListContent, "question" | "known">,
+  language: Language,
+): string =>
+  `\n${[`# ${content.question}`, ...(content.known === "" ? [] : [`${KNOWN[language]}: ${content.known}`])].join("\n\n")}\n`;
+
+export const renderReadingListFile = (content: ReadingListContent, body: string): string => {
   const frontmatter = {
     glose: "reading-list",
     question: content.question,
     ...(content.known === "" ? {} : { known: content.known }),
-    reading: content.readings.map(({ source, place, minutes }) => ({ source, place, minutes })),
+    reading: content.readings.map(({ source, place, minutes }) => ({
+      source: `[[${source}]]`,
+      place,
+      minutes,
+    })),
   };
-  const ordered = inRouteOrder(content.readings);
-  const sections = READING_PLACES.flatMap((place) => {
-    const here = ordered.filter((reading) => reading.place === place);
-    return here.length === 0
-      ? []
-      : [
-          `## ${HEADINGS[language][place]}`,
-          here
-            .map((reading) => `- [[${reading.source}]] (${MINUTES[language](reading.minutes)})`)
-            .join("\n"),
-        ];
-  });
-  const body = [
-    `# ${content.question}`,
-    ...(content.known === "" ? [] : [`${KNOWN[language]}: ${content.known}`]),
-    ...sections,
-  ].join("\n\n");
-  return `---\n${Yaml.stringify(frontmatter)}---\n\n${body}\n`;
+  return `---\n${Yaml.stringify(frontmatter)}---\n${body}`;
 };
