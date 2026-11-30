@@ -227,7 +227,7 @@ it.layer(NodeServices.layer)("Sessions", (it) => {
           subject: sourceId,
           model: "gpt-test",
           created: 1,
-          entries: [question(1), choice(1, [-66]), question(2), choice(2, [1, 2_000_000])],
+          entries: [question(1), choice(1, [-66]), question(2), choice(2, [1.75, 2_000_000])],
           items: [],
         }),
       );
