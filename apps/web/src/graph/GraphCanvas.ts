@@ -1,4 +1,4 @@
-/* oxlint-disable jandragsbaek/max-file-lines -- one canvas renderer whose drawing, hit-testing and camera share one mutable scene; split next */
+/* oxlint-disable jandragsbaek/max-file-lines -- one canvas whose input, camera and frame loop share one mutable scene; drawing lives in canvasScene.ts */
 import type { GraphView } from "@glose/contracts";
 import { select, type Selection } from "d3-selection";
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from "d3-zoom";
@@ -6,41 +6,19 @@ import { constVoid } from "effect/Function";
 
 import {
   type GraphSimulation,
-  labelAlpha,
   type LayoutLink,
   type LayoutNode,
   layoutData,
   makeSimulation,
   settle,
 } from "./layout.ts";
-import { type Box, frameTarget, labelCenter } from "./canvasGeometry.ts";
-import {
-  CALL_FONT,
-  drawLabelLines,
-  type LabelItem,
-  type LabelScene,
-  LabelText,
-  labelTop,
-  LABEL_WIDTH,
-  liftOf,
-  LINE_HEIGHT,
-  NOTE_FONT,
-  placeLabels,
-  SOURCE_FONT,
-} from "./canvasLabel.ts";
+import { type Box, frameTarget } from "./canvasGeometry.ts";
+import { LabelText, LABEL_WIDTH, LINE_HEIGHT } from "./canvasLabel.ts";
 import { subscribePaint } from "../theme/appearance.ts";
 import { type Palette, readPalette } from "./canvasPalette.ts";
-import { drawCallLabel, drawNode, namedAlways } from "./canvasNode.ts";
-import { type DraftMark, drawDraft } from "./canvasDraft.ts";
+import type { DraftMark } from "./canvasDraft.ts";
 import { holdsAiText } from "./graphIndex.ts";
-import {
-  drawStopTabs,
-  drawTrailLine,
-  layoutStopTabs,
-  STOP_HEIGHT,
-  type StopTab,
-} from "./canvasTrail.ts";
-import { strokeLinks } from "./canvasLink.ts";
+import { CALL_HEIGHT, drawScene } from "./canvasScene.ts";
 
 export interface NodeLabel {
   readonly text: string;
@@ -53,13 +31,6 @@ export interface GraphCanvasEvents {
   readonly onFit?: () => void;
 }
 
-const CALL_HEIGHT = 17;
-const FADED = 0.14;
-const MARKED = 0.6;
-const GHOST = 0.5;
-
-const STOP_FONT = '700 11px "Courier Prime", ui-monospace, monospace';
-const STOP_LOOK = { height: STOP_HEIGHT, font: STOP_FONT } as const;
 const SCALE_EXTENT: [number, number] = [0.12, 6];
 const CLICK_SLOP = 4;
 const FADE_MS = 160;
@@ -525,219 +496,29 @@ export class GraphCanvas {
     else if (!busy) this.#lastFrame = 0;
   };
 
-  #alpha(node: LayoutNode): number {
-    let alpha = 1;
-    if (this.#matches !== null && !this.#matches.has(node.id)) alpha = FADED;
-    if (this.#focus !== null && this.#dim > 0 && !this.#inFocus(node.id)) {
-      alpha *= 1 - (1 - FADED) * this.#dim;
-    }
-    const kept = this.#marked(node.id) || this.#matches?.has(node.id) === true;
-    return kept ? Math.max(alpha, MARKED) : alpha;
-  }
-
-  #marked(id: string): boolean {
-    return this.#cited.has(id) || this.#trail.includes(id);
-  }
-
-  #inFocus(id: string): boolean {
-    return id === this.#focus || (this.#neighbours.get(this.#focus ?? "")?.has(id) ?? false);
-  }
-
   #draw(): void {
-    const context = this.#context;
-    const palette = this.#palette;
-    const pen = { context, palette };
-    const { k, x, y } = this.#transform;
-    const ratio = this.#ratio;
-
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    context.globalAlpha = 1;
-    context.fillStyle = palette.ground;
-    context.fillRect(0, 0, this.#width, this.#height);
-
-    context.setTransform(ratio * k, 0, 0, ratio * k, ratio * x, ratio * y);
-
-    const focused = this.#focus !== null && this.#dim > 0;
-    this.#drawLinks(focused);
-    this.#drawTrail();
-    this.#drawNodes(focused);
-
-    drawDraft(pen, this.#byId, { draft: this.#draft, zoom: k });
-    this.#context.setTransform(this.#ratio, 0, 0, this.#ratio, 0, 0);
-    const tabs = this.#stopTabs();
-    this.#drawLabels(tabs);
-    drawStopTabs(pen, tabs, STOP_LOOK);
-  }
-
-  #drawLinks(focused: boolean): void {
-    const { k } = this.#transform;
-    const quiet = this.#trail.length > 0 || this.#cited.size > 0 ? 0.55 : 1;
-    strokeLinks(this.#context, this.#links, {
-      alpha:
-        quiet * (this.#matches === null ? 1 : 0.35) * (focused ? 1 - (1 - FADED) * this.#dim : 1),
-      color: this.#palette.lineStrong,
-      width: 1 / k,
+    drawScene({
+      context: this.#context,
+      palette: this.#palette,
+      transform: this.#transform,
+      ratio: this.#ratio,
+      width: this.#width,
+      height: this.#height,
+      nodes: this.#nodes,
+      links: this.#links,
+      byId: this.#byId,
+      neighbours: this.#neighbours,
+      labels: this.#labels,
+      text: this.#text,
+      selected: this.#selected,
+      matches: this.#matches,
+      trail: this.#trail,
+      cited: this.#cited,
+      ai: this.#ai,
+      focus: this.#focus,
+      dim: this.#dim,
+      keepClear: this.#keepClear,
+      draft: this.#draft,
     });
-    if (!focused) return;
-    const touching = this.#links.filter(
-      (link) => link.source.id === this.#focus || link.target.id === this.#focus,
-    );
-    strokeLinks(this.#context, touching, {
-      alpha: this.#dim * (this.#trail.length > 0 ? 0.6 : 1),
-      color: this.#trail.length > 0 ? this.#palette.ink : this.#palette.accent,
-      width: 1.4 / k,
-    });
-  }
-
-  #drawNodes(focused: boolean): void {
-    const context = this.#context;
-    const palette = this.#palette;
-    const pen = { context, palette };
-    const { k } = this.#transform;
-    for (const node of this.#nodes) {
-      context.globalAlpha = this.#alpha(node);
-      const lit = node.kind !== "note" || (focused && node.id === this.#focus);
-      drawNode(pen, node, { lit, holdsAiText: this.#ai.has(node.id), zoom: k });
-      const cited = this.#cited.has(node.id);
-      if (cited) {
-        context.strokeStyle = palette.accent;
-        context.lineWidth = 1.5 / k;
-        context.beginPath();
-        context.arc(node.x ?? 0, node.y ?? 0, node.radius + 3.5 / k, 0, Math.PI * 2);
-        context.stroke();
-      }
-      if (node.id === this.#selected) {
-        context.globalAlpha = 1;
-        context.strokeStyle = palette.gold;
-        context.lineWidth = 2.5 / k;
-        context.beginPath();
-        context.arc(node.x ?? 0, node.y ?? 0, node.radius + (cited ? 7 : 3.5) / k, 0, Math.PI * 2);
-        context.stroke();
-      }
-    }
-  }
-
-  #drawTrail(): void {
-    const stops = this.#trail.flatMap((id) => this.#byId.get(id) ?? []);
-    const points = stops.map((node): [number, number] => [node.x ?? 0, node.y ?? 0]);
-    const stroke = { lineWidth: 3 / this.#transform.k, color: this.#palette.accent };
-    drawTrailLine(this.#context, points, stroke);
-  }
-
-  #stopTabs(): ReadonlyArray<StopTab> {
-    const { k, x, y } = this.#transform;
-    this.#context.font = STOP_FONT;
-    const stops = this.#trail.flatMap((id, index) => {
-      const node = this.#byId.get(id);
-      if (node === undefined) return [];
-      const number = index + 1;
-      const width = Math.max(STOP_HEIGHT, this.#context.measureText(String(number)).width + 10);
-      const nodeTop = (node.y ?? 0) * k + y - node.radius * k;
-      return [{ cx: (node.x ?? 0) * k + x, nodeTop, width, number, here: id === this.#selected }];
-    });
-    return layoutStopTabs(stops, STOP_HEIGHT, this.#height);
-  }
-
-  #drawLabels(tabs: ReadonlyArray<StopTab>): void {
-    const context = this.#context;
-    context.setTransform(this.#ratio, 0, 0, this.#ratio, 0, 0);
-    context.textAlign = "center";
-    context.textBaseline = "top";
-    context.lineJoin = "round";
-
-    const scene: LabelScene = {
-      fade: labelAlpha(this.#transform.k),
-      focused: this.#focus !== null && this.#dim > 0,
-      showMatches: this.#matches !== null && this.#matches.size <= 40,
-      taken: [...this.#keepClear, ...tabs.map((tab) => tab.box)],
-    };
-    const open = this.#byId.get(this.#selected ?? "");
-    const ring = open === undefined ? 0 : open.radius * this.#transform.k + 8;
-    const [ox, oy] =
-      open === undefined ? [0, 0] : this.#transform.apply([open.x ?? 0, open.y ?? 0]);
-    const placed: Array<Box> = [...scene.taken];
-    if (open !== undefined) {
-      placed.push({ left: ox - ring, right: ox + ring, top: oy - ring, bottom: oy + ring });
-    }
-    const items: Array<LabelItem> = [];
-    for (const node of this.#nodes) {
-      const item = this.#labelItem(node, scene);
-      if (item !== null) items.push(item);
-    }
-    placeLabels(items, placed, this.#height);
-  }
-
-  #offScreen(sx: number, sy: number): boolean {
-    const margin = 220;
-    return sx < -margin || sy < -margin || sx > this.#width + margin || sy > this.#height + margin;
-  }
-
-  #strong(node: LayoutNode, scene: LabelScene): boolean {
-    return (
-      namedAlways(node, this.#selected) ||
-      this.#marked(node.id) ||
-      (scene.focused && this.#inFocus(node.id)) ||
-      (scene.showMatches && this.#matches?.has(node.id) === true)
-    );
-  }
-
-  #rank(node: LayoutNode, strong: boolean): number {
-    const order = [
-      node.id === this.#selected,
-      this.#trail.includes(node.id),
-      this.#cited.has(node.id),
-      strong,
-    ].indexOf(true);
-    return order === -1 ? 4 : order;
-  }
-
-  #labelItem(node: LayoutNode, scene: LabelScene): LabelItem | null {
-    const context = this.#context;
-    const pen = { context, palette: this.#palette };
-    const { k, x, y } = this.#transform;
-    const sx = (node.x ?? 0) * k + x;
-    const sy = (node.y ?? 0) * k + y;
-    if (this.#offScreen(sx, sy)) return null;
-    const label = this.#labels.get(node.id);
-    if (label === undefined) return null;
-    const { focused } = scene;
-    const strong = this.#strong(node, scene);
-    const base = this.#alpha(node);
-    const textAlpha = Math.max(scene.fade, liftOf(strong, focused, this.#dim)) * base;
-    const showText = textAlpha >= 0.02 && (strong || base >= GHOST);
-    const call = strong || base >= GHOST ? label.call : null;
-    if (!showText && call === null) return null;
-    const font = node.kind === "note" ? NOTE_FONT : SOURCE_FONT;
-    const lines = showText ? this.#text.lines(node.id, label.text, font) : [];
-    const callWidth = call === null ? 0 : this.#text.callWidth(call);
-    const width = Math.max(callWidth, showText ? this.#text.textWidth(node.id, lines, font) : 0);
-    const callSpace = call === null ? 0 : CALL_HEIGHT + 3;
-    const height = callSpace + lines.length * LINE_HEIGHT;
-    const top = labelTop(
-      { sx, sy, radius: node.radius * k, mayFlip: node.id === this.#selected },
-      { width, height },
-      { keepClear: this.#keepClear, taken: scene.taken, width: this.#width, height: this.#height },
-    );
-    const bottom = top + height;
-    const cx = labelCenter({ sx, width, top, bottom }, this.#keepClear, this.#width);
-    const box: Box = { left: cx - width / 2 - 2, right: cx + width / 2 + 2, top, bottom };
-    return {
-      rank: this.#rank(node, strong),
-      box,
-      draw: () => {
-        if (call !== null) {
-          context.globalAlpha = base;
-          drawCallLabel(pen, call, {
-            cx,
-            top,
-            height: CALL_HEIGHT,
-            font: CALL_FONT,
-          });
-        }
-        if (!showText) return;
-        context.globalAlpha = textAlpha;
-        drawLabelLines(pen, node, { lines, cx, top: top + callSpace, strong });
-      },
-    };
   }
 }
