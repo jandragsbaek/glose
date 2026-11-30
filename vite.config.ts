@@ -24,7 +24,7 @@ const GENERATED_AND_BUILD_OUTPUT = [
 
 const REACT_SOURCES = ["apps/web/src/**"];
 
-const BEFORE_TIGER_STYLE = ["apps/**"];
+const BEFORE_TIGER_STYLE = ["apps/server/**", "apps/web/**"];
 const TIGER_STYLE_RULES_NOT_YET_MET = [
   "eslint/curly",
   "eslint/max-depth",

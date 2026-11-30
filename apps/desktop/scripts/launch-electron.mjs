@@ -30,7 +30,7 @@ const child = NodeChildProcess.spawn(require("electron"), [".", ...electronArgs]
 });
 
 child.on("exit", (code, signal) => {
-  if (signal) {
+  if (signal !== null) {
     process.kill(process.pid, signal);
     return;
   }
