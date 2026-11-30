@@ -191,6 +191,8 @@ export const settingsMessages: Pick<
     backingUp: "Tager backup…",
     done: "Backup taget. Alle versioner er på GitHub nu, og Glose holder dem opdateret efter hvert gem.",
     close: "Færdig",
+    reconnected:
+      "Forbundet til GitHub igen. Glose synkroniserer dine versioner nu; panelet Versioner viser, hvordan det går.",
     remoteIntro:
       "Glose pusher til et git-remote, du allerede har, med dit eget git-login: en SSH-nøgle eller en credential helper.",
     remoteUrl: "Adresse på remote",

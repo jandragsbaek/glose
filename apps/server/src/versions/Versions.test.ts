@@ -249,7 +249,7 @@ it.layer(NodeServices.layer)("Versions", (it) => {
   );
 
   it.effect("says why a sync failed, and syncs at once when asked after the fix", () =>
-    withVault(({ folder, remote, git, start, status }) =>
+    withVault(({ folder, remote, git, write, start, status }) =>
       Effect.gen(function* () {
         yield* git(folder, "init", "--quiet", "--initial-branch=main");
         yield* git(folder, "remote", "add", "origin", remote);
@@ -265,11 +265,12 @@ it.layer(NodeServices.layer)("Versions", (it) => {
         assert.include(failed.syncFailure?.report, "Cause: not-found");
 
         yield* git(folder, "init", "--quiet", "--bare", "--initial-branch=main", remote);
+        yield* write("Written just now.md", "Not seen by a tick yet.\n");
         assert.strictEqual(yield* versions.syncNow, "synced");
         const synced = on(yield* status(versions));
         assert.isNull(synced.problem);
         assert.isNull(synced.syncFailure);
-        assert.strictEqual(yield* git(remote, "rev-list", "--count", "main"), "1");
+        assert.include(yield* git(remote, "ls-tree", "--name-only", "main"), "Written just now.md");
       }),
     ),
   );
@@ -335,6 +336,11 @@ it.layer(NodeServices.layer)("Versions", (it) => {
         assert.strictEqual(on(yield* status(versions)).syncFailure?.cause, "stuck");
         assert.strictEqual(yield* versions.syncNow, "failed");
         assert.include(yield* git(folder, "status"), "rebase in progress");
+        assert.strictEqual(
+          yield* git(folder, "diff", "--name-only", "--diff-filter=U"),
+          "A Note.md",
+          "the conflict stays the user's to resolve, not saved as a Version",
+        );
       }),
     ),
   );

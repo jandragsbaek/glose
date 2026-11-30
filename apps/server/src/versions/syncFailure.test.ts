@@ -6,12 +6,12 @@ describe("cleanGitMessage", () => {
   it("removes every form of a sign-in git or a helper may print", () => {
     const said = [
       "fatal: unable to access 'https://jan:hunter2@example.com/vault.git/': 403",
-      "> Authorization: Basic amFuOnRva2Vu",
+      "> Authorization: Negotiate YIIGzgYGKwYBBQUCoIIGwjCCBr6g",
       "remote: token ghp_abcdefghijklmnopqrstuvwxyz0123456789 is invalid",
-      "\u001B[31merror:\u001B[0m in /home/jan/Glose\r",
+      "\u001B[31merror:\u001B[0m in C:/Users/jan/Glose\r",
     ].join("\n");
 
-    const clean = cleanGitMessage(said, "/home/jan");
+    const clean = cleanGitMessage(said, "C:\\Users\\jan");
 
     assert.strictEqual(
       clean,

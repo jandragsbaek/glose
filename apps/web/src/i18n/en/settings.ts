@@ -203,6 +203,8 @@ export const settingsMessages = {
     backingUp: "Backing up…",
     done: "Backed up. Every version is on GitHub now, and Glose keeps it up to date after each save.",
     close: "Done",
+    reconnected:
+      "Connected to GitHub again. Glose syncs your versions now; the Versions panel shows how it goes.",
     remoteIntro:
       "Glose pushes to a git remote you already have, with your own git sign-in: an SSH key or a credential helper.",
     remoteUrl: "Remote address",

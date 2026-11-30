@@ -159,6 +159,7 @@ const commitAll = Effect.fnUntraced(function* (
   folder: string,
   { summary, always }: SaveRequest,
 ) {
+  if ((yield* unfinished(repo, folder)) !== null) return;
   yield* repo.git.run(folder, ["add", "--all"]);
   const files = (yield* repo.git.run(folder, ["diff", "--cached", "--name-only", "-z"]))
     .split("\0")
@@ -263,9 +264,15 @@ const sync = Effect.fn("Versions.sync")(function* (repo: Repo, folder: string) {
         );
   const outcome = yield* attempt.pipe(
     Effect.catchIf(isRejectedPush, () => attempt),
-    Effect.tapError((error) => Effect.logWarning("Glose could not sync its Versions", error)),
     Effect.catch((failed) =>
       failureOf({ repo, folder, remote }, failed).pipe(
+        Effect.tap((failure) =>
+          Effect.logWarning("Glose could not sync its Versions", {
+            cause: failure.cause,
+            step: failure.step,
+            gitMessage: failure.gitMessage,
+          }),
+        ),
         Effect.map((failure) => {
           state.syncFailure = failure;
           return "sync-failed" as const;
@@ -461,7 +468,8 @@ export const make = Effect.gen(function* () {
     syncNow: Effect.fn("Versions.syncNow")(function* () {
       if (state.opened === null || !state.opened.usable) return "off" as const;
       const folder = state.opened.folder;
-      if (state.fingerprint !== "") yield* save(repo, folder, AUTO);
+      const changes = yield* fingerprintOf(repo, folder).pipe(Effect.orElseSucceed(() => "?"));
+      if (changes !== "" && !(yield* save(repo, folder, AUTO))) return "failed" as const;
       const outcome = yield* sync(repo, folder);
       if (outcome === undefined) return "no-remote" as const;
       return outcome === null ? ("synced" as const) : SYNC_NOW[outcome];

@@ -101,4 +101,4 @@ export const failureOf = Effect.fnUntraced(function* (
 });
 
 export const isRejectedPush = (failed: SyncStepFailed) =>
-  failed.step === "push" && classify(failed.message, failed.timedOut).cause === "rejected";
+  failed.step === "push" && /non-fast-forward|fetch first/iu.test(failed.message);

@@ -10,9 +10,13 @@ export const cleanGitMessage = (text: string, homeDir: string) => {
     .replaceAll(/\r\n?/gu, "\n")
     .replaceAll(/[\u0000-\u0008\u000B-\u001F\u007F]/gu, "")
     .replaceAll(/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/giu, "$1")
-    .replaceAll(/(authorization:\s*)(?:(?:basic|bearer|token)\s+)?\S+/giu, `$1${HIDDEN}`)
+    .replaceAll(/(authorization:[ \t]*)[^\n]*/giu, `$1${HIDDEN}`)
     .replaceAll(/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/gu, HIDDEN);
-  if (homeDir.length > 1) clean = clean.replaceAll(homeDir, "~");
+  if (homeDir.length > 1) {
+    for (const home of new Set([homeDir, homeDir.replaceAll("\\", "/")])) {
+      clean = clean.replaceAll(home, "~");
+    }
+  }
   clean = clean
     .split("\n")
     .map((line) => line.trimEnd())
