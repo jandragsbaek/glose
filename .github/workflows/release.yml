@@ -24,6 +24,7 @@ on:
     paths:
       - .github/workflows/release.yml
       - apps/desktop/electron-builder.yml
+      - apps/desktop/build/**
 
 permissions:
   contents: read

@@ -1719,6 +1719,22 @@ margins). He asked for "the full writing experience whenever I access a note".
   Cite a Note, and a small map of the Note's Links on its page (the sketch had one; the page lists
   the Links).
 
+## Decided, the app icon (November 2026)
+
+- Jan chose "The Gloss" from four icons made with Codex image generation, in the structure of
+  T3 Code's icon (one letter on a deep field with a drawn scene): a white paper leaf, a little
+  rotated, on a Lapis tile with paler page edges at its foot. On the leaf, a large Ink "G"; in
+  its margin, a Rubric pilcrow (¶) beside a thin Rubric rule, a gloss in the margin, the root of
+  the name; a Gilt ribbon hangs from the top of the leaf.
+- Not chosen: "Night Stacks" (a white G over hills of book spines, closest to T3), "Illuminated
+  G" (the Cinzel Initial with a Rubric flourish and Gilt bands) and "The Spine" (one Lapis spine
+  with Gilt bands and a typed G label).
+- The shipping icon is drawn again as SVG from the chosen image, not the image itself:
+  `assets/icon.svg`, and `assets/icon-small.svg` for 16–32px, where the pilcrow, the ribbon and
+  the page edges would not show. The G is Source Serif 4 Bold, the Book writing face. The
+  pilcrow has two stems, so it does not read as a "q" when small. `pnpm icons` renders the
+  macOS, Windows and Linux icons and the web favicon from them; see App Icon in DESIGN.md.
+
 ## Reasoning as part of the answer
 
 Taken from learnharness: the user thinks out loud, by typing or by dictation, and the reasoning is recorded and transcribed.

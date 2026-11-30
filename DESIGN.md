@@ -2565,6 +2565,25 @@ outline at 2px offset around the slip. The answer follows 4px below in Mute 14px
 Skeleton bars (14px, 2px corners) shimmer Tint to Ground over 1.4s inside a panel, with a hidden
 "Loading" label. Reduced motion stops all animation and transitions.
 
+### App Icon (signature: The Gloss)
+
+A gloss is a note in a book's margin, and the name comes from it. The icon is a white leaf on a
+Lapis tile (a gradient from Raised Lapis at the top to Lapis), turned 5° to the left, lifted
+on a soft shadow, with its lower right corner turned. On the leaf an Ink "G" in Source Serif 4
+Bold (the Book writing face); in its margin a 9px Rubric rule and a Rubric pilcrow with two
+stems. A Gilt ribbon hangs over the leaf's top edge, and three paler Lapis bands at the tile's
+foot are the edges of the pages under it. The tile is square with 228/1024 corners and no
+border.
+
+- `assets/icon.svg` is the master; `assets/icon-small.svg` is the cut for 16–32px: the leaf
+  larger, the G larger, the Rubric rule wider, and no pilcrow, ribbon or page edges.
+- `pnpm icons [path to Chromium]` renders both (without a path it takes the newest
+  chrome-headless-shell in Playwright's cache, `~/.cache/ms-playwright`) into `apps/desktop/build/` (`icon.icns` for macOS, with the tile at
+  824 of 1024 pixels and its shadow; `icon.ico` for Windows, 16 to 256 pixels; `icon.png`, 512
+  pixels, for Linux) and copies the small cut to `apps/web/public/favicon.svg`.
+- The icon keeps Lapis light colors in every theme and mode: it is the binding, not the
+  interface.
+
 ## Do's and Don'ts
 
 ### Do:

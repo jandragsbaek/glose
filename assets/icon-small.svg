@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- The Gloss for 16 to 32 pixels: the leaf, a larger G and the Rubric rule, without the
+       pilcrow, the ribbon and the page edges. See icon.svg. -->
+  <defs>
+    <linearGradient id="field" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b3e92"/>
+      <stop offset="1" stop-color="#1e2f7a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="228" fill="url(#field)"/>
+  <g transform="rotate(-5 512 512)">
+    <path d="M176 152 H848 V752 L736 864 H176 Z" fill="#ffffff"/>
+    <path d="M848 752 L736 864 C 742 806 772 768 848 752 Z" fill="#d9d7e3"/>
+    <!-- G, Source Serif 4 Bold, scale 0.66. -->
+    <path transform="translate(220 735) scale(0.66 -0.66)" fill="#141414"
+      d="M405 -17Q326 -17 259.0 4.0Q192 25 142.5 68.0Q93 111 66.0 175.0Q39 239 39.0 325.0Q39 411 67.0 476.0Q95 541 145.0 585.5Q195 630 264.0 652.5Q333 675 415 675Q458 675 497.0 669.0Q536 663 569.0 652.5Q602 642 626 628L631 472H552L520 594Q517 596 514 597Q478 609 436 609Q378 609 329.5 578.5Q281 548 252.0 486.5Q223 425 223 330Q223 236 250.5 173.5Q278 111 325.5 80.0Q373 49 433 49Q458 49 479 53V87Q479 146 479 205Q478 230 478 255L385 261V325H703V261L647 257Q647 231 647 205Q646 145 646 85V39Q597 13 538.0 -2.0Q479 -17 405 -17Z"/>
+    <rect x="718" y="290" width="40" height="440" fill="#b3261e"/>
+  </g>
+</svg>

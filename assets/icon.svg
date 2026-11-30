@@ -1,4 +1,54 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#db2777"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="32" font-weight="600" fill="#ffffff">G</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- The Gloss: a leaf with an Ink G and a Rubric pilcrow in its margin, on a Lapis tile.
+       The G is Source Serif 4 Bold. Colors are the Lapis light tokens. -->
+  <defs>
+    <linearGradient id="field" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b3e92"/>
+      <stop offset="1" stop-color="#1e2f7a"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#f1f0f5"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#b88f32"/>
+      <stop offset="0.45" stop-color="#d8b55e"/>
+      <stop offset="1" stop-color="#c8a040"/>
+    </linearGradient>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="22" stdDeviation="22" flood-color="#0a1140" flood-opacity="0.45"/>
+    </filter>
+    <clipPath id="tile">
+      <rect width="1024" height="1024" rx="228"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="url(#field)"/>
+    <!-- Page edges at the foot of the tile. -->
+    <path d="M0 790 C 180 740 330 820 520 790 S 860 730 1024 770 V 1024 H 0 Z" fill="#2b3e92"/>
+    <path d="M0 860 C 200 810 360 890 560 860 S 880 810 1024 845 V 1024 H 0 Z" fill="#3a4c9c"/>
+    <path d="M0 935 C 220 890 400 965 600 935 S 900 895 1024 925 V 1024 H 0 Z" fill="#4f62b5"/>
+  </g>
+
+  <g transform="rotate(-5 512 470)">
+    <g filter="url(#lift)">
+      <path d="M212 150 H812 V700 L722 790 H212 Z" fill="url(#leaf)"/>
+      <!-- The turned corner. -->
+      <path d="M812 700 L722 790 C 728 742 752 712 812 700 Z" fill="#d9d7e3"/>
+    </g>
+
+    <!-- G, Source Serif 4 Bold, scale 0.48. -->
+    <path transform="translate(249 628) scale(0.48 -0.48)" fill="#141414"
+      d="M405 -17Q326 -17 259.0 4.0Q192 25 142.5 68.0Q93 111 66.0 175.0Q39 239 39.0 325.0Q39 411 67.0 476.0Q95 541 145.0 585.5Q195 630 264.0 652.5Q333 675 415 675Q458 675 497.0 669.0Q536 663 569.0 652.5Q602 642 626 628L631 472H552L520 594Q517 596 514 597Q478 609 436 609Q378 609 329.5 578.5Q281 548 252.0 486.5Q223 425 223 330Q223 236 250.5 173.5Q278 111 325.5 80.0Q373 49 433 49Q458 49 479 53V87Q479 146 479 205Q478 230 478 255L385 261V325H703V261L647 257Q647 231 647 205Q646 145 646 85V39Q597 13 538.0 -2.0Q479 -17 405 -17Z"/>
+
+    <!-- The margin: a Rubric rule and pilcrow. -->
+    <rect x="632" y="330" width="9" height="300" fill="#b3261e"/>
+    <path transform="translate(664 385) scale(0.85)" fill="#b3261e"
+      d="M60 0 H116 V14 H108 V200 H94 V14 H74 V200 H60 V104 A52 52 0 0 1 60 0 Z"/>
+
+    <!-- Gilt ribbon over the top edge. -->
+    <path d="M286 150 V118 Q286 108 296 108 H340 Q350 108 350 118 V150 Z" fill="#a8842e"/>
+    <path d="M286 150 H350 V318 L318 292 L286 318 Z" fill="url(#ribbon)"/>
+  </g>
 </svg>
