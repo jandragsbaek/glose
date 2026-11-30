@@ -58,10 +58,25 @@ describe("Stamping the time", () => {
   it("puts a timestamp at the cursor with a space on each side where it needs one", () => {
     const link = LINK("0:42", 42);
 
-    assert.strictEqual(stampInsert("", 0, 0, "u4ZoJKF_VuA", 42.8), `${link} `);
-    assert.strictEqual(stampInsert("He said", 7, 7, "u4ZoJKF_VuA", 42), ` ${link} `);
-    assert.strictEqual(stampInsert("He said.", 7, 7, "u4ZoJKF_VuA", 42), ` ${link}`);
-    assert.strictEqual(stampInsert("He said this", 3, 7, "u4ZoJKF_VuA", 42), link);
-    assert.strictEqual(stampInsert("", 0, 0, null, 3723), "[1:02:03] ");
+    assert.strictEqual(
+      stampInsert("", { from: 0, to: 0 }, { videoId: "u4ZoJKF_VuA", seconds: 42.8 }),
+      `${link} `,
+    );
+    assert.strictEqual(
+      stampInsert("He said", { from: 7, to: 7 }, { videoId: "u4ZoJKF_VuA", seconds: 42 }),
+      ` ${link} `,
+    );
+    assert.strictEqual(
+      stampInsert("He said.", { from: 7, to: 7 }, { videoId: "u4ZoJKF_VuA", seconds: 42 }),
+      ` ${link}`,
+    );
+    assert.strictEqual(
+      stampInsert("He said this", { from: 3, to: 7 }, { videoId: "u4ZoJKF_VuA", seconds: 42 }),
+      link,
+    );
+    assert.strictEqual(
+      stampInsert("", { from: 0, to: 0 }, { videoId: null, seconds: 3723 }),
+      "[1:02:03] ",
+    );
   });
 });

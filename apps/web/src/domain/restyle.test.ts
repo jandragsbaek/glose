@@ -9,7 +9,7 @@ const toggle = (
 ) => {
   const from = text.indexOf(word);
   const to = text.indexOf(end, from) + end.length;
-  return restyle(text, from, to, kind)?.text;
+  return restyle(text, { from, to }, { kind })?.text;
 };
 
 describe("restyle", () => {
@@ -40,9 +40,9 @@ describe("restyle", () => {
   });
 
   it("returns where the chosen words now are", () => {
-    const result = restyle("a word here", 2, 6, "strong");
+    const result = restyle("a word here", { from: 2, to: 6 }, { kind: "strong" });
     assert.strictEqual(result?.text.slice(result.from, result.to), "word");
-    assert.isTrue(hasStyle("**one** two", 2, 5, "strong"));
-    assert.isFalse(hasStyle("**one** two", 2, 11, "strong"));
+    assert.isTrue(hasStyle("**one** two", { from: 2, to: 5 }, "strong"));
+    assert.isFalse(hasStyle("**one** two", { from: 2, to: 11 }, "strong"));
   });
 });

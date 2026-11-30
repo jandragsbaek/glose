@@ -1,5 +1,6 @@
 import { numbers, count, list, shortDate, longDate } from "./format.ts";
 import type { Messages } from "../en.ts";
+import type { FormatKeys } from "../en/writing.ts";
 
 export const writingMessages: Pick<Messages, "writing"> = {
   writing: {
@@ -112,8 +113,7 @@ export const writingMessages: Pick<Messages, "writing"> = {
     referenceMarkLabel: (n: number, flagged: boolean) =>
       flagged ? `Henvisning ${n}, skal rettes` : `Henvisning ${n}`,
     editReference: (n: number) => `Ret eller fjern henvisning ${n}`,
-    // oxlint-disable-next-line eslint/max-params -- components/WritingDesk.tsx calls it with the four shortcuts, and the catalog keeps that signature while it does
-    formatHint: (bold: string, italic: string, heading: string, link: string) =>
+    formatHint: ({ bold, italic, heading, link }: FormatKeys) =>
       `Formatér: ${bold} fed · ${italic} kursiv · ${heading} overskrift · ${link} link`,
     formatLabel: "Formatér teksten",
     format: { h2: "Overskrift", h3: "Underoverskrift", strong: "Fed", em: "Kursiv" },

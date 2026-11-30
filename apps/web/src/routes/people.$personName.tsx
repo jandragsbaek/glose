@@ -87,7 +87,7 @@ function PersonView({
   const search = Route.useSearch();
   const index = indexGraph(view, sources);
   const works = worksOf(person, sources, view);
-  const people = linkedPeople(person, works, sources, view);
+  const people = linkedPeople(person, { works, sources, view });
   const chosen = works.find((work) => work.source.id === search.work) ?? firstChoice(works);
   const notes = works.reduce((sum, work) => sum + work.notes.length, 0);
   const showNode = (id: string) => void navigate({ to: "/graph", search: { node: id } });

@@ -215,7 +215,12 @@ function GraphPage(props: GraphPageProps) {
   return (
     <Page
       title={t.graph.title}
-      sub={t.graph.counts(counts.notes, counts.sources, view.links.length, counts.people)}
+      sub={t.graph.counts({
+        notes: counts.notes,
+        sources: counts.sources,
+        links: view.links.length,
+        people: counts.people,
+      })}
       fill
       actions={
         <GraphActions

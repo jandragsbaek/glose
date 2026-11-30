@@ -166,7 +166,7 @@ describe("worksOf", () => {
 describe("linkedPeople", () => {
   it("finds where linked People meet the person's works, and the sentence that links them", () => {
     const works = worksOf(NEWPORT, SOURCES, VIEW);
-    const people = linkedPeople(NEWPORT, works, SOURCES, VIEW);
+    const people = linkedPeople(NEWPORT, { works, sources: SOURCES, view: VIEW });
 
     assert.deepStrictEqual(
       people.map(({ node, reason, works, meetings }) => ({
@@ -217,7 +217,7 @@ describe("linkedPeople", () => {
       ],
     };
     const sources = [DEEP_WORK, anns, FLOW];
-    const people = linkedPeople(NEWPORT, worksOf(NEWPORT, sources, view), sources, view);
+    const people = linkedPeople(NEWPORT, { works: worksOf(NEWPORT, sources, view), sources, view });
 
     assert.deepStrictEqual(
       people.map(({ node, works, meetings }) => ({

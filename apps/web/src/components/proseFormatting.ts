@@ -137,7 +137,11 @@ export const toggleEmphasis =
     const on = !blocks.every(
       (block) =>
         !hasAnyText(block.text, target.from - block.start, target.to - block.start) ||
-        hasStyle(block.text, target.from - block.start, target.to - block.start, kind),
+        hasStyle(
+          block.text,
+          { from: target.from - block.start, to: target.to - block.start },
+          kind,
+        ),
     );
     const changes: Array<ChangeSpec> = [];
     let shift = 0;
@@ -146,10 +150,8 @@ export const toggleEmphasis =
     for (const block of blocks) {
       const result = restyle(
         block.text,
-        target.from - block.start,
-        target.to - block.start,
-        kind,
-        on,
+        { from: target.from - block.start, to: target.to - block.start },
+        { kind, turnOn: on },
       );
       if (result === null) continue;
       changes.push(...markChanges(block.start, block.text, result.text));
@@ -258,7 +260,9 @@ export const activeStyles = (state: EditorState) => {
   );
   const has = (kind: Emphasis) =>
     blocks.length > 0 &&
-    blocks.every((block) => hasStyle(block.text, from - block.start, to - block.start, kind));
+    blocks.every((block) =>
+      hasStyle(block.text, { from: from - block.start, to: to - block.start }, kind),
+    );
   const levels = new Set<number>();
   const last =
     !range.empty && state.doc.lineAt(range.to).from === range.to ? range.to - 1 : range.to;

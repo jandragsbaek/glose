@@ -28,7 +28,7 @@ export const styleMap = (text: string): StyleMap => {
   return { marker, strong, em };
 };
 
-interface Chosen {
+export interface Chosen {
   readonly from: number;
   readonly to: number;
 }
@@ -44,10 +44,9 @@ const selectedIn = (text: string, map: StyleMap, chosen: Chosen) => {
 export const hasAnyText = (text: string, from: number, to: number): boolean =>
   selectedIn(text, styleMap(text), { from, to }).length > 0;
 
-// oxlint-disable-next-line eslint/max-params -- components/proseFormatting.ts calls it with these four arguments, and its signature stays while that caller does
-export const hasStyle = (text: string, from: number, to: number, kind: Emphasis): boolean => {
+export const hasStyle = (text: string, range: Chosen, kind: Emphasis): boolean => {
   const map = styleMap(text);
-  const chosen = selectedIn(text, map, { from, to });
+  const chosen = selectedIn(text, map, range);
   return chosen.length > 0 && chosen.every((i) => map[kind][i] === 1);
 };
 
@@ -109,16 +108,13 @@ const marked = (
   return { out, placed };
 };
 
-// oxlint-disable-next-line eslint/max-params -- components/proseFormatting.ts calls it with these five arguments, and its signature stays while that caller does
 export const restyle = (
   text: string,
-  from: number,
-  to: number,
-  kind: Emphasis,
-  turnOn?: boolean,
+  range: Chosen,
+  { kind, turnOn }: { readonly kind: Emphasis; readonly turnOn?: boolean },
 ): { readonly text: string; readonly from: number; readonly to: number } | null => {
   const map = styleMap(text);
-  const chosen = selectedIn(text, map, { from, to });
+  const chosen = selectedIn(text, map, range);
   const first = chosen[0];
   const last = chosen.at(-1);
   if (first === undefined || last === undefined) return null;

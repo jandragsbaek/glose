@@ -97,6 +97,16 @@ function SpinePieces({ empty, video }: { readonly empty: boolean; readonly video
   );
 }
 
+const spineLabelOf = (t: ReturnType<typeof useT>, slot: Slot, next: boolean) => {
+  const { lesson } = slot;
+  if (lesson === null) return t.course.emptyLabel(slot.part, next);
+  return t.course.spineLabel(slot.part, {
+    title: lesson.title,
+    video: lesson.videoLink !== null || lesson.videoFile !== null,
+    read: lesson.readingStep === "done",
+  });
+};
+
 function DaySpine({
   slot,
   chosen,
@@ -123,11 +133,7 @@ function DaySpine({
         data-state={spineState(lesson, next)}
         data-over={over ? "" : undefined}
         aria-current={chosen ? "true" : undefined}
-        aria-label={
-          empty
-            ? t.course.emptyLabel(slot.part, next)
-            : t.course.spineLabel(slot.part, lesson.title, video, lesson.readingStep === "done")
-        }
+        aria-label={spineLabelOf(t, slot, next)}
         title={empty ? undefined : lesson.title}
         onClick={() => onChoose(slot.part)}
         {...(empty

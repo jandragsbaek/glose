@@ -42,8 +42,7 @@ import {
 } from "./proseTriesHandle.ts";
 
 export interface ProseHandle {
-  // oxlint-disable-next-line eslint/max-params -- ProseHandle.replace keeps its four parameters: WritingDesk and WritingWebLink call it.
-  readonly replace: (from: number, to: number, text: string, focus?: boolean) => void;
+  readonly replace: (from: number, to: number, text: string) => void;
   readonly select: (from: number, to: number) => void;
   readonly citePoint: () => number;
   readonly topOf: (pos: number) => number | null;
@@ -283,16 +282,15 @@ const proseHandle = (
   { view, host, touched }: ProseRefs,
   format: (command: FormatCommand) => void,
 ): ProseHandle => ({
-  // oxlint-disable-next-line eslint/max-params -- ProseHandle.replace keeps its four parameters: WritingDesk and WritingWebLink call it.
-  replace: (from, to, text, focus = true) => {
+  replace: (from, to, text) => {
     const editor = view.current;
     if (editor === null) return;
     editor.dispatch({
       changes: { from, to, insert: text },
-      selection: focus ? EditorSelection.cursor(from + text.length) : undefined,
-      scrollIntoView: focus,
+      selection: EditorSelection.cursor(from + text.length),
+      scrollIntoView: true,
     });
-    if (focus) editor.focus();
+    editor.focus();
   },
   select: (from, to) => {
     const editor = view.current;

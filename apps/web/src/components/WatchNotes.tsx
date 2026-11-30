@@ -83,13 +83,10 @@ const wording = (text: {
   placeholderText(text.placeholder),
 ];
 
-// oxlint-disable-next-line eslint/max-params -- domain/video.test.ts calls it with five positional arguments, and that file is outside this change.
 export const stampInsert = (
   doc: string,
-  from: number,
-  to: number,
-  videoId: string | null,
-  seconds: number,
+  { from, to }: { readonly from: number; readonly to: number },
+  { videoId, seconds }: { readonly videoId: string | null; readonly seconds: number },
 ): string => {
   const mark = videoId === null ? `[${timestampText(seconds)}]` : stampLink(videoId, seconds);
   const before = from === 0 || /\s/.test(doc[from - 1] ?? "") ? "" : " ";
@@ -171,7 +168,7 @@ const notesListeners = (latest: { readonly current: NotesCallbacks }) => [
 
 const stampInto = (editor: EditorView, videoId: string | null, seconds: number) => {
   const { from, to } = editor.state.selection.main;
-  const insert = stampInsert(editor.state.doc.toString(), from, to, videoId, seconds);
+  const insert = stampInsert(editor.state.doc.toString(), { from, to }, { videoId, seconds });
   editor.dispatch({
     changes: { from, to, insert },
     selection: EditorSelection.cursor(from + insert.length),

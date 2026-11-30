@@ -239,12 +239,17 @@ const meetingsOf = (
     ];
   });
 
-// oxlint-disable-next-line eslint/max-params -- routes/people.$personName.tsx calls it with these four arguments, and its signature stays while that caller does
 export const linkedPeople = (
   person: GraphNode,
-  works: ReadonlyArray<Work>,
-  sources: ReadonlyArray<Source>,
-  view: GraphView,
+  {
+    works,
+    sources,
+    view,
+  }: {
+    readonly works: ReadonlyArray<Work>;
+    readonly sources: ReadonlyArray<Source>;
+    readonly view: GraphView;
+  },
 ): ReadonlyArray<LinkedPerson> => {
   const titles = new Map(sources.map((source) => [source.id, source.title]));
   const others = othersOf(person, sources, view);

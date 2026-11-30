@@ -113,8 +113,13 @@ function LeafMeta({ desk }: { readonly desk: DeskState }) {
       </span>
       <span className="leaf__hint">
         {isMac()
-          ? t.writing.formatHint("⌘B", "⌘I", "⌥⌘2", "⇧⌘K")
-          : t.writing.formatHint("Ctrl+B", "Ctrl+I", "Ctrl+Shift+2", "Ctrl+Shift+K")}
+          ? t.writing.formatHint({ bold: "⌘B", italic: "⌘I", heading: "⌥⌘2", link: "⇧⌘K" })
+          : t.writing.formatHint({
+              bold: "Ctrl+B",
+              italic: "Ctrl+I",
+              heading: "Ctrl+Shift+2",
+              link: "Ctrl+Shift+K",
+            })}
       </span>
     </p>
   );
