@@ -19,10 +19,10 @@ export const Route = createFileRoute("/courses/$courseName")({
   validateSearch: (
     search: Record<string, unknown>,
   ): { readonly day?: string; readonly course?: true } => {
-    if (search.course === true || search.course === "true" || search.course === 1) {
+    if (search["course"] === true || search["course"] === "true" || search["course"] === 1) {
       return { course: true };
     }
-    const at = typeof search.day === "string" ? weekDay(search.day) : null;
+    const at = typeof search["day"] === "string" ? weekDay(search["day"]) : null;
     return at === null ? {} : { day: `${at.week}.${at.day}` };
   },
 });
@@ -70,8 +70,7 @@ function CoursePage() {
   return <CourseView course={course} />;
 }
 
-function CourseView({ course }: { readonly course: Course }) {
-  const t = useT();
+function useCourseDesk(course: Course) {
   const navigate = useNavigate({ from: Route.fullPath });
   const search = Route.useSearch();
   const [preview, setPreview] = useState<number | null>(null);
@@ -102,6 +101,29 @@ function CourseView({ course }: { readonly course: Course }) {
     setPreview(null);
     void navigate({ search: { course: true }, replace: true });
   };
+  return {
+    open,
+    saved,
+    shelf,
+    chosen,
+    lesson,
+    draft,
+    setDraft,
+    setPreview,
+    notice,
+    read,
+    show,
+    choose,
+    openCourse,
+  };
+}
+
+type CourseDesk = ReturnType<typeof useCourseDesk>;
+
+function CourseView({ course }: { readonly course: Course }) {
+  const t = useT();
+  const desk = useCourseDesk(course);
+  const { open, saved, shelf, chosen, read, show, choose, openCourse } = desk;
   const teacher = [course.givenName, course.familyName].filter(Boolean).join(" ");
 
   return (
@@ -146,36 +168,46 @@ function CourseView({ course }: { readonly course: Course }) {
           onChoose={choose}
           onDrop={(part, file) => {
             const onShelf = choose(part);
-            if (!isMarkdownName(file.name)) show(onShelf, t.course.dropOnlyText);
-            else void textOfFile(file).then((read) => setDraft({ ...NO_DRAFT, ...read }));
+            if (isMarkdownName(file.name)) {
+              void textOfFile(file).then((read) => desk.setDraft({ ...NO_DRAFT, ...read }));
+            } else show(onShelf, t.course.dropOnlyText);
           }}
         />
-        {open ? (
-          <CourseLeaf
-            key={course.key}
-            course={course}
-            onPreview={setPreview}
-            onClose={() => choose(saved.next)}
-          />
-        ) : lesson === null ? (
-          <AddCourseDay
-            key={chosen}
-            course={course}
-            shelf={shelf}
-            part={chosen}
-            draft={draft}
-            notice={notice}
-            onDraft={setDraft}
-            onMove={show}
-            onAdded={(part, words) => {
-              setDraft(NO_DRAFT);
-              show(part, words);
-            }}
-          />
-        ) : (
-          <CourseDay key={lesson.id} lesson={lesson} notice={notice} />
-        )}
+        <CourseStage course={course} desk={desk} />
       </div>
     </Page>
   );
+}
+
+function CourseStage({ course, desk }: { readonly course: Course; readonly desk: CourseDesk }) {
+  const { saved, shelf, chosen, lesson, draft, notice, show, choose } = desk;
+  if (desk.open) {
+    return (
+      <CourseLeaf
+        key={course.key}
+        course={course}
+        onPreview={desk.setPreview}
+        onClose={() => choose(saved.next)}
+      />
+    );
+  }
+  if (lesson === null) {
+    return (
+      <AddCourseDay
+        key={chosen}
+        course={course}
+        shelf={shelf}
+        part={chosen}
+        draft={draft}
+        notice={notice}
+        onDraft={desk.setDraft}
+        onMove={show}
+        onAdded={(part, words) => {
+          desk.setDraft(NO_DRAFT);
+          show(part, words);
+        }}
+      />
+    );
+  }
+  return <CourseDay key={lesson.id} lesson={lesson} notice={notice} />;
 }

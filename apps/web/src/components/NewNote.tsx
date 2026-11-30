@@ -1,11 +1,11 @@
 import { useAtomSet } from "@effect/atom-react";
-import { type FoundPage, pageAuthorship, type ResearchLink, type Session } from "@glose/contracts";
+import { type FoundPage, type ResearchLink, type Session } from "@glose/contracts";
 import { useBlocker } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import { Check, ChevronDown, CircleAlert, TriangleAlert } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { Check } from "lucide-react";
+import { type Ref, type SyntheticEvent, useId, useRef, useState } from "react";
 
 import {
   citedNumbers,
@@ -20,26 +20,10 @@ import { useT } from "../i18n/I18n.tsx";
 import { CARD_KEYS } from "../state/cards.ts";
 import { KEYS } from "../state/vault.ts";
 import { createNoteAtom } from "../state/research.ts";
-import { CallNumber, Panel } from "./ui.tsx";
+import { NoteFoot, type Problem, RestsOn, TitleField } from "./NewNoteParts.tsx";
+import { Panel } from "./ui.tsx";
 
-type Problem =
-  | { readonly kind: "noTitle" }
-  | { readonly kind: "taken"; readonly name: string }
-  | { readonly kind: "missing"; readonly numbers: ReadonlyArray<number> }
-  | { readonly kind: "page"; readonly reason: "not-kept" | "unreadable" | "quote-gone" }
-  | { readonly kind: "failed" };
-
-export function NewNote({
-  title,
-  onTitle,
-  text,
-  onText,
-  checked,
-  onCheck,
-  session,
-  onClose,
-  onSaved,
-}: {
+type NewNoteProps = {
   readonly title: string;
   readonly onTitle: (title: string) => void;
   readonly text: string;
@@ -49,50 +33,84 @@ export function NewNote({
   readonly session: Session | null;
   readonly onClose: () => void;
   readonly onSaved: (id: string) => void | Promise<void>;
-}) {
-  const t = useT();
-  const create = useAtomSet(createNoteAtom, { mode: "promiseExit" });
-  const titleId = useId();
-  const textId = useId();
-  const restsId = useId();
-  const errorId = useId();
-  const textRef = useRef<HTMLTextAreaElement>(null);
-  const caret = useRef<number | null>(null);
-  const refocusCancel = useRef(false);
+};
 
-  const [restsOn, setRestsOn] = useState<string | null | undefined>(undefined);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<Problem | null>(null);
-  const [discarding, setDiscarding] = useState(false);
+const useCreateNote = () => useAtomSet(createNoteAtom, { mode: "promiseExit" });
 
+type NoteDraft = {
+  readonly title: string;
+  readonly text: string;
+  readonly session: Session | null;
+  readonly source: FoundPage | null;
+  readonly quotes: ReadonlyArray<KeptQuote>;
+  readonly links: ReadonlyArray<ResearchLink>;
+  readonly checked: ReadonlySet<string>;
+};
+
+type NoteSaving = {
+  readonly create: ReturnType<typeof useCreateNote>;
+  readonly setProblem: (problem: Problem | null) => void;
+  readonly setBusy: (busy: boolean) => void;
+  readonly onSaved: (id: string) => void | Promise<void>;
+};
+
+const submitNote = async (draft: NoteDraft, saving: NoteSaving) => {
+  const finalTitle = draft.title.trim();
+  if (finalTitle === "") {
+    saving.setProblem({ kind: "noTitle" });
+    return;
+  }
+  const notes = footnotesFor(draft.text, draft.quotes);
+  if (notes.missing.length > 0) {
+    saving.setProblem({ kind: "missing", numbers: notes.missing });
+    return;
+  }
+  saving.setProblem(null);
+  saving.setBusy(true);
+  const exit = await saving.create({
+    payload: {
+      title: finalTitle,
+      text: notes.text,
+      session: draft.session?.id ?? null,
+      restsOn: draft.source?.id ?? null,
+      quotes: notes.quotes,
+      links: draft.links.map((link) => link.note).filter((note) => draft.checked.has(note)),
+    },
+    reactivityKeys: [...KEYS.graph, ...KEYS.passages, ...CARD_KEYS.cards],
+  });
+  saving.setBusy(false);
+  if (Exit.isSuccess(exit)) {
+    void saving.onSaved(exit.value);
+    return;
+  }
+  const error = Option.getOrNull(Cause.findErrorOption(exit.cause));
+  if (error?._tag === "NoteNameTaken") {
+    saving.setProblem({ kind: "taken", name: error.fileName });
+    return;
+  }
+  saving.setProblem(
+    error?._tag === "PageRefused" ? { kind: "page", reason: error.reason } : { kind: "failed" },
+  );
+};
+
+const draftParts = (session: Session | null, restsOn: string | null | undefined) => {
   const pages = session === null ? [] : pagesOf(session.entries);
   const kept = pages.filter((page) => page.state === "kept");
   const quotes = keptQuotes(pages);
   const links = session === null ? [] : proposedLinksOf(session.entries);
   const source =
     restsOn === null ? null : (kept.find((page) => page.id === restsOn) ?? kept[0] ?? null);
-  const cited = new Set(citedNumbers(text));
   const used = new Set([
     ...(source === null ? [] : [source.id]),
     ...quotes.map((quote) => quote.page),
   ]);
   const becoming = kept.filter((page) => used.has(page.id) && page.source === null).length;
+  return { kept, quotes, links, source, becoming };
+};
 
-  const changed = title.trim() !== "" || text.trim() !== "" || kept.length > 0;
-  const blocker = useBlocker({
-    shouldBlockFn: ({ next }) => (changed || busy) && next.pathname !== "/graph",
-    enableBeforeUnload: false,
-    withResolver: true,
-  });
-  const asking = discarding || blocker.status === "blocked";
-  const discard = () => (blocker.status === "blocked" ? blocker.proceed() : onClose());
-  const keepWriting = () => {
-    refocusCancel.current = true;
-    if (blocker.status === "blocked") blocker.reset();
-    setDiscarding(false);
-  };
-  const cancel = () => (changed ? setDiscarding(true) : onClose());
-
+function useCiting(text: string, onText: (text: string) => void) {
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const caret = useRef<number | null>(null);
   const cite = (quote: KeptQuote) => {
     const field = textRef.current;
     const at = caret.current ?? text.length;
@@ -104,45 +122,77 @@ export function NewNote({
       field?.setSelectionRange(next.caret, next.caret);
     });
   };
-
-  const submit = async () => {
-    const finalTitle = title.trim();
-    if (finalTitle === "") {
-      setProblem({ kind: "noTitle" });
-      return;
-    }
-    const notes = footnotesFor(text, quotes);
-    if (notes.missing.length > 0) {
-      setProblem({ kind: "missing", numbers: notes.missing });
-      return;
-    }
-    setProblem(null);
-    setBusy(true);
-    const exit = await create({
-      payload: {
-        title: finalTitle,
-        text: notes.text,
-        session: session?.id ?? null,
-        restsOn: source?.id ?? null,
-        quotes: notes.quotes,
-        links: links.map((link) => link.note).filter((note) => checked.has(note)),
-      },
-      reactivityKeys: [...KEYS.graph, ...KEYS.passages, ...CARD_KEYS.cards],
-    });
-    setBusy(false);
-    if (Exit.isSuccess(exit)) {
-      void onSaved(exit.value);
-      return;
-    }
-    const error = Option.getOrNull(Cause.findErrorOption(exit.cause));
-    setProblem(
-      error?._tag === "NoteNameTaken"
-        ? { kind: "taken", name: error.fileName }
-        : error?._tag === "PageRefused"
-          ? { kind: "page", reason: error.reason }
-          : { kind: "failed" },
-    );
+  const keepCaret = (event: SyntheticEvent<HTMLTextAreaElement>) => {
+    caret.current = event.currentTarget.selectionStart;
   };
+  return { textRef, cite, keepCaret };
+}
+
+function useDiscardGuard(guard: {
+  readonly changed: boolean;
+  readonly busy: boolean;
+  readonly onClose: () => void;
+  readonly onKeepWriting: () => void;
+}) {
+  const { changed, busy, onClose, onKeepWriting } = guard;
+  const [discarding, setDiscarding] = useState(false);
+  const blocker = useBlocker({
+    shouldBlockFn: ({ next }) => (changed || busy) && next.pathname !== "/graph",
+    enableBeforeUnload: false,
+    withResolver: true,
+  });
+  const asking = discarding || blocker.status === "blocked";
+  const discard = () => (blocker.status === "blocked" ? blocker.proceed() : onClose());
+  const keepWriting = () => {
+    onKeepWriting();
+    if (blocker.status === "blocked") blocker.reset();
+    setDiscarding(false);
+  };
+  const cancel = () => (changed ? setDiscarding(true) : onClose());
+  return { asking, discard, keepWriting, cancel };
+}
+
+function useNoteForm(props: NewNoteProps) {
+  const { title, text, session, checked, onSaved } = props;
+  const create = useCreateNote();
+  const titleId = useId();
+  const textId = useId();
+  const restsId = useId();
+  const errorId = useId();
+  const citing = useCiting(text, props.onText);
+  const refocusCancel = useRef(false);
+  const [restsOn, setRestsOn] = useState<string | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const parts = draftParts(session, restsOn);
+  const changed = title.trim() !== "" || text.trim() !== "" || parts.kept.length > 0;
+  const guard = useDiscardGuard({
+    changed,
+    busy,
+    onClose: props.onClose,
+    onKeepWriting: () => {
+      refocusCancel.current = true;
+    },
+  });
+  const refocus = (button: HTMLButtonElement | null) => {
+    if (button === null || !refocusCancel.current) return;
+    refocusCancel.current = false;
+    button.focus();
+  };
+  const { source, quotes, links } = parts;
+  const draft = { title, text, session, source, quotes, links, checked };
+  const submit = () => submitNote(draft, { create, setProblem, setBusy, onSaved });
+  const ids = { title: titleId, text: textId, rests: restsId, error: errorId };
+  return { ids, citing, setRestsOn, busy, problem, setProblem, parts, guard, refocus, submit };
+}
+
+export function NewNote(props: NewNoteProps) {
+  const { title, text, checked } = props;
+  const t = useT();
+  const form = useNoteForm(props);
+  const { ids, citing, busy, problem, parts, guard } = form;
+  const { textRef } = citing;
+  const cited = new Set(citedNumbers(text));
 
   return (
     <Panel title={t.newNote.title} initial="accent" meta={t.newNote.meta}>
@@ -150,192 +200,93 @@ export function NewNote({
         className="note-leaf"
         onSubmit={(event) => {
           event.preventDefault();
-          void submit();
+          void form.submit();
         }}
         onKeyDown={(event) => {
           if (event.key !== "Escape" || busy) return;
           event.preventDefault();
-          if (asking) keepWriting();
-          else cancel();
+          if (guard.asking) guard.keepWriting();
+          else guard.cancel();
         }}
       >
         <div className="note-leaf__top">
-          <label className="sr-only" htmlFor={titleId}>
-            {t.newNote.titleLabel}
-          </label>
-          <textarea
-            id={titleId}
-            className="write__title note-leaf__title"
-            rows={1}
-            value={title}
-            placeholder={t.newNote.titlePlaceholder}
-            aria-invalid={problem?.kind === "noTitle" || problem?.kind === "taken" || undefined}
-            aria-describedby={problem === null ? undefined : errorId}
-            readOnly={busy}
-            onChange={(event) => {
-              onTitle(event.target.value.replace(/\n/g, " "));
-              if (problem?.kind === "noTitle" || problem?.kind === "taken") setProblem(null);
-            }}
-            spellCheck
-            autoFocus
+          <TitleField
+            id={ids.title}
+            errorId={ids.error}
+            title={title}
+            busy={busy}
+            problem={problem}
+            onTitle={props.onTitle}
+            onProblem={form.setProblem}
           />
           <RestsOn
-            id={restsId}
+            id={ids.rests}
             busy={busy}
-            kept={kept}
-            source={source}
-            onChoose={(id) => setRestsOn(id)}
+            kept={parts.kept}
+            source={parts.source}
+            onChoose={(id) => form.setRestsOn(id)}
           />
         </div>
-
-        <div className="note-leaf__text">
-          <label className="field__label" htmlFor={textId}>
-            {t.newNote.textLabel}
-          </label>
-          <textarea
-            ref={textRef}
-            id={textId}
-            className="textarea note-leaf__words"
-            value={text}
-            placeholder={t.newNote.textPlaceholder}
-            readOnly={busy}
-            onChange={(event) => onText(event.target.value)}
-            onSelect={(event) => {
-              caret.current = event.currentTarget.selectionStart;
-            }}
-            spellCheck
-          />
-        </div>
-
-        <Apparatus quotes={quotes} cited={cited} busy={busy} onCite={cite} />
-
-        {links.length === 0 ? null : (
-          <LinkChoices links={links} checked={checked} busy={busy} onCheck={onCheck} />
+        <WordsField
+          ref={textRef}
+          id={ids.text}
+          text={text}
+          busy={busy}
+          onText={props.onText}
+          onSelect={citing.keepCaret}
+        />
+        <Apparatus quotes={parts.quotes} cited={cited} busy={busy} onCite={citing.cite} />
+        {parts.links.length === 0 ? null : (
+          <LinkChoices links={parts.links} checked={checked} busy={busy} onCheck={props.onCheck} />
         )}
-
-        <div className="note-leaf__foot">
-          {asking ? (
-            <div
-              className="rewrite__discard"
-              role="alertdialog"
-              aria-label={t.rewrite.discardQuestion}
-            >
-              <p>{t.rewrite.discardQuestion}</p>
-              <button type="button" className="button" disabled={busy} onClick={discard}>
-                {t.rewrite.discard}
-              </button>
-              <button
-                type="button"
-                className="button button--quiet"
-                autoFocus
-                onClick={keepWriting}
-              >
-                {t.rewrite.keepWriting}
-              </button>
-            </div>
-          ) : (
-            <>
-              <button type="submit" className="button button--primary" disabled={busy}>
-                {busy ? t.newNote.saving : t.newNote.save}
-              </button>
-              <button
-                ref={(button) => {
-                  if (button === null || !refocusCancel.current) return;
-                  refocusCancel.current = false;
-                  button.focus();
-                }}
-                type="button"
-                className="button button--quiet"
-                disabled={busy}
-                onClick={cancel}
-              >
-                {t.rewrite.cancel}
-              </button>
-              <span className="note-leaf__count" aria-live="polite">
-                {t.newNote.becomesSources(becoming)}
-              </span>
-            </>
-          )}
-          {problem === null ? null : (
-            <p className="field__error note-leaf__error" id={errorId} role="alert">
-              <CircleAlert className="call__icon" aria-hidden="true" />
-              {problemText(problem, t)}
-            </p>
-          )}
-        </div>
+        <NoteFoot
+          asking={guard.asking}
+          busy={busy}
+          becoming={parts.becoming}
+          problem={problem}
+          errorId={ids.error}
+          onDiscard={guard.discard}
+          onKeepWriting={guard.keepWriting}
+          onCancel={guard.cancel}
+          cancelRef={form.refocus}
+        />
       </form>
     </Panel>
   );
 }
 
-const problemText = (problem: Problem, t: ReturnType<typeof useT>): string => {
-  switch (problem.kind) {
-    case "noTitle":
-      return t.rewrite.noTitle;
-    case "taken":
-      return t.rewrite.nameTaken(problem.name);
-    case "missing":
-      return t.newNote.citesMissing(problem.numbers);
-    case "page":
-      return t.newNote.pageProblems[problem.reason];
-    case "failed":
-      return t.rewrite.saveFailed;
-  }
-};
-
-function RestsOn({
+function WordsField({
+  ref,
   id,
+  text,
   busy,
-  kept,
-  source,
-  onChoose,
+  onText,
+  onSelect,
 }: {
+  readonly ref: Ref<HTMLTextAreaElement>;
   readonly id: string;
+  readonly text: string;
   readonly busy: boolean;
-  readonly kept: ReadonlyArray<FoundPage>;
-  readonly source: FoundPage | null;
-  readonly onChoose: (id: string | null) => void;
+  readonly onText: (text: string) => void;
+  readonly onSelect: (event: SyntheticEvent<HTMLTextAreaElement>) => void;
 }) {
   const t = useT();
   return (
-    <div className="note-leaf__rests">
-      {kept.length === 0 ? (
-        <span className="note-leaf__rests-label">{t.newNote.restsOn}</span>
-      ) : (
-        <label className="note-leaf__rests-label" htmlFor={id}>
-          {t.newNote.restsOn}
-        </label>
-      )}
-      {source === null ? (
-        <span className="note-leaf__none">
-          <TriangleAlert className="call__icon" aria-hidden="true" />
-          {t.newNote.noSource}
-        </span>
-      ) : (
-        <CallNumber source={pageAuthorship(source)} />
-      )}
-      {kept.length === 0 ? (
-        <span className="note-leaf__hint">{t.newNote.noSourceHint}</span>
-      ) : (
-        <span className="select note-leaf__select">
-          <select
-            id={id}
-            className="input"
-            disabled={busy}
-            aria-label={t.newNote.restsOnLabel}
-            value={source?.id ?? ""}
-            onChange={(event) => onChoose(event.target.value === "" ? null : event.target.value)}
-          >
-            {kept.map((page) => (
-              <option key={page.id} value={page.id}>
-                {page.title}
-              </option>
-            ))}
-            <option value="">{t.newNote.noSource}</option>
-          </select>
-          <ChevronDown className="select__icon" aria-hidden="true" />
-        </span>
-      )}
+    <div className="note-leaf__text">
+      <label className="field__label" htmlFor={id}>
+        {t.newNote.textLabel}
+      </label>
+      <textarea
+        ref={ref}
+        id={id}
+        className="textarea note-leaf__words"
+        value={text}
+        placeholder={t.newNote.textPlaceholder}
+        readOnly={busy}
+        onChange={(event) => onText(event.target.value)}
+        onSelect={onSelect}
+        spellCheck
+      />
     </div>
   );
 }

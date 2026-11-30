@@ -14,11 +14,11 @@ const KINDS = ["book", "article", "lesson", "video"] as const satisfies Readonly
 export const Route = createFileRoute("/sources/new")({
   component: AddSource,
   validateSearch: (search: Record<string, unknown>): AddSearch => ({
-    ...(search.kind === "article" || search.kind === "lesson" || search.kind === "video"
-      ? { kind: search.kind }
+    ...(search["kind"] === "article" || search["kind"] === "lesson" || search["kind"] === "video"
+      ? { kind: search["kind"] }
       : {}),
-    ...(typeof search.family === "string" ? { family: search.family } : {}),
-    ...(typeof search.given === "string" ? { given: search.given } : {}),
+    ...(typeof search["family"] === "string" ? { family: search["family"] } : {}),
+    ...(typeof search["given"] === "string" ? { given: search["given"] } : {}),
   }),
 });
 

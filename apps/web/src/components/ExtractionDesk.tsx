@@ -100,7 +100,7 @@ export function StartGroup({ source }: { readonly source: Source }) {
               type="button"
               className="button button--primary"
               disabled={busy}
-              onClick={begin}
+              onClick={() => void begin()}
             >
               {t.extraction.start}
             </button>

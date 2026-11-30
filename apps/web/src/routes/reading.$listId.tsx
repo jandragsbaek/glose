@@ -1,5 +1,5 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
-import { linkKey, type ReadingList, type Session } from "@glose/contracts";
+import { type FoundPage, linkKey, type ReadingList, type Session } from "@glose/contracts";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
@@ -40,6 +40,18 @@ import { createWritingAtom, WRITING_KEYS } from "../state/writing.ts";
 export const Route = createFileRoute("/reading/$listId")({ component: ReadingListPage });
 
 const MAX_TITLES = 50;
+
+const firstFreeTitle = async <A, E extends { readonly _tag: string }>(
+  n: number,
+  attempt: (n: number) => Promise<Exit.Exit<A, E>>,
+): Promise<A | null> => {
+  if (n > MAX_TITLES) return null;
+  const exit = await attempt(n);
+  if (Exit.isSuccess(exit)) return exit.value;
+  const error = Cause.findErrorOption(exit.cause);
+  if (Option.isNone(error) || error.value._tag !== "WritingProjectNameTaken") return null;
+  return firstFreeTitle(n + 1, attempt);
+};
 
 function ReadingListPage() {
   const t = useT();
@@ -147,21 +159,12 @@ function RouteStops({
 
 function RouteStop({ stop }: { readonly stop: Stop }) {
   const t = useT();
-  const { reading, source, notes, state } = stop;
+  const { reading, source, state } = stop;
   const kind =
     source?.articleType === null || source?.articleType === undefined
       ? null
       : t.research.kinds[source.articleType];
   const meta = [kind, source?.container ?? null].filter((part) => part !== null).join(" · ");
-  const open = (label: string, primary: boolean) => (
-    <Link
-      to="/sources/$sourceId"
-      params={{ sourceId: reading.source }}
-      className={primary ? "button button--primary" : "button button--quiet button--small"}
-    >
-      {label}
-    </Link>
-  );
   return (
     <li className="route__stop" data-state={state}>
       <span className="route__place">{t.readingList.places[reading.place]}</span>
@@ -174,50 +177,89 @@ function RouteStop({ stop }: { readonly stop: Stop }) {
           </Link>
         </p>
         {meta === "" ? null : <p className="route__meta">{meta}</p>}
-        {state === "done" ? (
-          <>
-            <p className="route__done">
-              <Check className="route__check" aria-hidden="true" />
-              {t.readingList.readWithNotes(notes.length)}
-            </p>
-            {notes.length === 0 ? null : (
-              <ul className="route__notes">
-                {notes.map((note) => (
-                  <li key={note.id}>
-                    <Link to="/graph" search={{ node: note.id }}>
-                      {note.title}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        ) : state === "here" ? (
-          <div className="route__next">
-            <p>
-              <strong>{t.readingList.nextLabel}</strong>{" "}
-              {source?.readingPlace === null || source?.readingPlace === undefined
-                ? t.readingList.nextStart
-                : t.readingList.next(source.readingPlace)}
-            </p>
-            {open(
-              source?.readingPlace === null || source?.readingPlace === undefined
-                ? t.readingList.startReading
-                : t.readingList.goOn,
-              true,
-            )}
-          </div>
-        ) : (
-          <p className="route__later">
-            {state === "at" && source?.readingPlace !== null && source?.readingPlace !== undefined
-              ? t.readingList.next(source.readingPlace)
-              : null}
-            {open(state === "at" ? t.readingList.goOn : t.readingList.open, false)}
-          </p>
-        )}
+        <StopState stop={stop} />
       </div>
       <span className="route__minutes">{t.readingList.minutes(reading.minutes)}</span>
     </li>
+  );
+}
+
+function StopState({ stop }: { readonly stop: Stop }) {
+  const t = useT();
+  const { reading, source, notes, state } = stop;
+  if (state === "done") {
+    return (
+      <>
+        <p className="route__done">
+          <Check className="route__check" aria-hidden="true" />
+          {t.readingList.readWithNotes(notes.length)}
+        </p>
+        {notes.length === 0 ? null : (
+          <ul className="route__notes">
+            {notes.map((note) => (
+              <li key={note.id}>
+                <Link to="/graph" search={{ node: note.id }}>
+                  {note.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </>
+    );
+  }
+  if (state === "here") {
+    return (
+      <div className="route__next">
+        <p>
+          <strong>{t.readingList.nextLabel}</strong>{" "}
+          {source?.readingPlace === null || source?.readingPlace === undefined
+            ? t.readingList.nextStart
+            : t.readingList.next(source.readingPlace)}
+        </p>
+        <StopLink
+          sourceId={reading.source}
+          label={
+            source?.readingPlace === null || source?.readingPlace === undefined
+              ? t.readingList.startReading
+              : t.readingList.goOn
+          }
+          primary
+        />
+      </div>
+    );
+  }
+  return (
+    <p className="route__later">
+      {state === "at" && source?.readingPlace !== null && source?.readingPlace !== undefined
+        ? t.readingList.next(source.readingPlace)
+        : null}
+      <StopLink
+        sourceId={reading.source}
+        label={state === "at" ? t.readingList.goOn : t.readingList.open}
+        primary={false}
+      />
+    </p>
+  );
+}
+
+function StopLink({
+  sourceId,
+  label,
+  primary,
+}: {
+  readonly sourceId: string;
+  readonly label: string;
+  readonly primary: boolean;
+}) {
+  return (
+    <Link
+      to="/sources/$sourceId"
+      params={{ sourceId }}
+      className={primary ? "button button--primary" : "button button--quiet button--small"}
+    >
+      {label}
+    </Link>
   );
 }
 
@@ -231,8 +273,8 @@ function WriteStop({ list }: { readonly list: ReadingList }) {
   const start = async () => {
     setStarting(true);
     setFailed(false);
-    for (let n = 1; n <= MAX_TITLES; n += 1) {
-      const exit = await create({
+    const made = await firstFreeTitle(1, (n) =>
+      create({
         payload: {
           title: n === 1 ? list.question : `${list.question} ${n}`,
           type: "blog-post",
@@ -243,13 +285,11 @@ function WriteStop({ list }: { readonly list: ReadingList }) {
           body: "",
         },
         reactivityKeys: WRITING_KEYS.list,
-      });
-      if (Exit.isSuccess(exit)) {
-        await navigate({ to: "/writing/$projectId", params: { projectId: exit.value.id } });
-        return;
-      }
-      const error = Cause.findErrorOption(exit.cause);
-      if (Option.isNone(error) || error.value._tag !== "WritingProjectNameTaken") break;
+      }),
+    );
+    if (made !== null) {
+      await navigate({ to: "/writing/$projectId", params: { projectId: made.id } });
+      return;
     }
     setStarting(false);
     setFailed(true);
@@ -315,7 +355,6 @@ function FoundPanel({
   );
   const open = pages.filter((page) => page.state === "open");
   const dropped = pages.filter((page) => page.state === "dropped").length;
-  const said = session?.entries.findLast((entry) => entry._tag === "AiMessage");
   return (
     <Panel title={t.readingList.found} initial="rubric" meta={t.readingList.foundMeta(open.length)}>
       <div className="panel__body stack reading-found">
@@ -323,14 +362,7 @@ function FoundPanel({
           <NeedsChatGpt title={t.readingList.needsChatGpt} body={t.readingList.needsChatGptBody} />
         ) : (
           <>
-            {session.working ? (
-              <Live session={session} points={[]} onPoint={undefined} />
-            ) : said?._tag === "AiMessage" ? (
-              <div className="reading-found__said">
-                <p className="turn__who">{t.session.ai}</p>
-                <MessageText text={said.text} points={[]} onPoint={undefined} />
-              </div>
-            ) : null}
+            <FoundSaid session={session} />
             <SessionProblem session={session} />
             {session.entries.some((entry) => entry._tag === "WebSearchOff") ? (
               <>
@@ -340,16 +372,7 @@ function FoundPanel({
                 <Composer session={session} placeholder={t.research.placeholder} />
               </>
             ) : null}
-            {open.length === 0 ? (
-              session.working ? null : (
-                <p className="empty">{t.readingList.noneWaiting}</p>
-              )
-            ) : (
-              <>
-                <p className="field__hint">{t.readingList.foundHint}</p>
-                <ListFoundPages list={list} pages={open} />
-              </>
-            )}
+            <FoundOpen list={list} open={open} working={session.working} />
           </>
         )}
       </div>
@@ -362,4 +385,39 @@ function FoundPanel({
       )}
     </Panel>
   );
+}
+
+function FoundSaid({ session }: { readonly session: Session }) {
+  const t = useT();
+  if (session.working) return <Live session={session} points={[]} onPoint={undefined} />;
+  const said = session.entries.findLast((entry) => entry._tag === "AiMessage");
+  if (said?._tag !== "AiMessage") return null;
+  return (
+    <div className="reading-found__said">
+      <p className="turn__who">{t.session.ai}</p>
+      <MessageText text={said.text} points={[]} onPoint={undefined} />
+    </div>
+  );
+}
+
+function FoundOpen({
+  list,
+  open,
+  working,
+}: {
+  readonly list: ReadingList;
+  readonly open: ReadonlyArray<FoundPage>;
+  readonly working: boolean;
+}) {
+  const t = useT();
+  if (open.length > 0) {
+    return (
+      <>
+        <p className="field__hint">{t.readingList.foundHint}</p>
+        <ListFoundPages list={list} pages={open} />
+      </>
+    );
+  }
+  if (working) return null;
+  return <p className="empty">{t.readingList.noneWaiting}</p>;
 }

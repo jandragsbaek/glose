@@ -64,56 +64,79 @@ export function LessonTable({
             const settled: LessonState =
               lesson.state === "named" && !held(lesson) ? "new" : lesson.state;
             const state: LessonState = settled === "new" && taken(lesson.part) ? "taken" : settled;
-            const wrong = !PART.test(lesson.part) || clashes.has(lesson.part);
             return (
-              <tr
+              <LessonRow
                 key={lesson.key}
-                data-state={state}
-                data-clash={clashes.has(lesson.part) ? "" : undefined}
-              >
-                <td>
-                  <input
-                    className="input add-lessons__part"
-                    value={lesson.part}
-                    aria-label={t.lessons.partLabel(
-                      twice.has(lesson.name) ? lesson.path : lesson.name,
-                    )}
-                    aria-invalid={wrong ? true : undefined}
-                    aria-describedby={wrong ? problemId : undefined}
-                    inputMode="decimal"
-                    disabled={state === "added" || busy}
-                    onChange={(event) =>
-                      onChange(lesson.key, { part: event.target.value, partByName: true })
-                    }
-                  />
-                </td>
-                <td>
-                  <input
-                    className="input add-lessons__title"
-                    value={lesson.title}
-                    aria-label={t.lessons.titleLabel(
-                      twice.has(lesson.name) ? lesson.path : lesson.name,
-                    )}
-                    aria-invalid={state === "named" ? true : undefined}
-                    data-held={state === "named" ? "" : undefined}
-                    aria-describedby={state === "named" ? `${baseId}-${index}-state` : undefined}
-                    disabled={state === "added" || busy}
-                    onChange={(event) => onChange(lesson.key, { title: event.target.value })}
-                  />
-                  <span className="add-lessons__file">
-                    {twice.has(lesson.name) ? lesson.path : lesson.name}
-                  </span>
-                </td>
-                <td className="num">{lesson.words}</td>
-                <td className="add-lessons__state" id={`${baseId}-${index}-state`}>
-                  {state === "new" ? null : <LessonStateMark state={state} />}
-                </td>
-              </tr>
+                lesson={lesson}
+                state={state}
+                clash={clashes.has(lesson.part)}
+                file={twice.has(lesson.name) ? lesson.path : lesson.name}
+                stateId={`${baseId}-${index}-state`}
+                problemId={problemId}
+                busy={busy}
+                onChange={onChange}
+              />
             );
           })}
         </tbody>
       </table>
     </div>
+  );
+}
+
+function LessonRow({
+  lesson,
+  state,
+  clash,
+  file,
+  stateId,
+  problemId,
+  busy,
+  onChange,
+}: {
+  readonly lesson: Lesson;
+  readonly state: LessonState;
+  readonly clash: boolean;
+  readonly file: string;
+  readonly stateId: string;
+  readonly problemId: string;
+  readonly busy: boolean;
+  readonly onChange: (name: string, patch: Partial<Lesson>) => void;
+}) {
+  const t = useT();
+  const wrong = !PART.test(lesson.part) || clash;
+  return (
+    <tr data-state={state} data-clash={clash ? "" : undefined}>
+      <td>
+        <input
+          className="input add-lessons__part"
+          value={lesson.part}
+          aria-label={t.lessons.partLabel(file)}
+          aria-invalid={wrong ? true : undefined}
+          aria-describedby={wrong ? problemId : undefined}
+          inputMode="decimal"
+          disabled={state === "added" || busy}
+          onChange={(event) => onChange(lesson.key, { part: event.target.value, partByName: true })}
+        />
+      </td>
+      <td>
+        <input
+          className="input add-lessons__title"
+          value={lesson.title}
+          aria-label={t.lessons.titleLabel(file)}
+          aria-invalid={state === "named" ? true : undefined}
+          data-held={state === "named" ? "" : undefined}
+          aria-describedby={state === "named" ? stateId : undefined}
+          disabled={state === "added" || busy}
+          onChange={(event) => onChange(lesson.key, { title: event.target.value })}
+        />
+        <span className="add-lessons__file">{file}</span>
+      </td>
+      <td className="num">{lesson.words}</td>
+      <td className="add-lessons__state" id={stateId}>
+        {state === "new" ? null : <LessonStateMark state={state} />}
+      </td>
+    </tr>
   );
 }
 

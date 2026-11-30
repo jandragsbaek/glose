@@ -1,6 +1,7 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
 import {
   findReferences,
+  type ResolvedReference,
   resolveReferences,
   webLinkCount,
   type WritingProject,
@@ -25,6 +26,18 @@ export const Route = createFileRoute("/writing/")({ component: WritingProjectsPa
 const TYPES: ReadonlyArray<WritingProjectType> = ["blog-post", "assignment"];
 
 const MAX_UNTITLED = 50;
+
+const firstFreeTitle = async <A, E extends { readonly _tag: string }>(
+  n: number,
+  attempt: (n: number) => Promise<Exit.Exit<A, E>>,
+): Promise<A | null> => {
+  if (n > MAX_UNTITLED) return null;
+  const exit = await attempt(n);
+  if (Exit.isSuccess(exit)) return exit.value;
+  const error = Cause.findErrorOption(exit.cause);
+  if (Option.isNone(error) || error.value._tag !== "WritingProjectNameTaken") return null;
+  return firstFreeTitle(n + 1, attempt);
+};
 
 function WritingProjectsPage() {
   const t = useT();
@@ -66,8 +79,8 @@ function StartPiece() {
   const start = async (type: WritingProjectType) => {
     setStarting(type);
     setFailed(false);
-    for (let n = 1; n <= MAX_UNTITLED; n += 1) {
-      const exit = await create({
+    const made = await firstFreeTitle(1, (n) =>
+      create({
         payload: {
           title: n === 1 ? t.writing.untitled[type] : `${t.writing.untitled[type]} ${n}`,
           type,
@@ -78,17 +91,15 @@ function StartPiece() {
           body: "",
         },
         reactivityKeys: WRITING_KEYS.list,
+      }),
+    );
+    if (made !== null) {
+      await navigate({
+        to: "/writing/$projectId",
+        params: { projectId: made.id },
+        search: { fresh: true },
       });
-      if (Exit.isSuccess(exit)) {
-        await navigate({
-          to: "/writing/$projectId",
-          params: { projectId: exit.value.id },
-          search: { fresh: true },
-        });
-        return;
-      }
-      const error = Cause.findErrorOption(exit.cause);
-      if (Option.isNone(error) || error.value._tag !== "WritingProjectNameTaken") break;
+      return;
     }
     setStarting(null);
     setFailed(true);
@@ -100,32 +111,47 @@ function StartPiece() {
         {failed ? <Notice tone="error">{t.writing.startFailed}</Notice> : null}
         <div className="specimens">
           {TYPES.map((type) => (
-            <section key={type} className="specimen" aria-labelledby={`specimen-${type}`}>
-              <Miniature type={type} />
-              <div className="specimen__text">
-                <h3 className="specimen__title" id={`specimen-${type}`}>
-                  {t.writing.types[type]}
-                </h3>
-                <p className="specimen__lead">{t.writing.typeLead[type]}</p>
-                <ul className="specimen__points">
-                  {t.writing.typePoints[type].map((point) => (
-                    <li key={point}>{point}</li>
-                  ))}
-                </ul>
-                <button
-                  type="button"
-                  className={type === "blog-post" ? "button button--primary" : "button"}
-                  disabled={starting !== null}
-                  onClick={() => void start(type)}
-                >
-                  {starting === type ? t.writing.starting : t.writing.startType[type]}
-                </button>
-              </div>
-            </section>
+            <Specimen key={type} type={type} starting={starting} start={start} />
           ))}
         </div>
       </div>
     </Panel>
+  );
+}
+
+function Specimen({
+  type,
+  starting,
+  start,
+}: {
+  readonly type: WritingProjectType;
+  readonly starting: WritingProjectType | null;
+  readonly start: (type: WritingProjectType) => Promise<void>;
+}) {
+  const t = useT();
+  return (
+    <section className="specimen" aria-labelledby={`specimen-${type}`}>
+      <Miniature type={type} />
+      <div className="specimen__text">
+        <h3 className="specimen__title" id={`specimen-${type}`}>
+          {t.writing.types[type]}
+        </h3>
+        <p className="specimen__lead">{t.writing.typeLead[type]}</p>
+        <ul className="specimen__points">
+          {t.writing.typePoints[type].map((point) => (
+            <li key={point}>{point}</li>
+          ))}
+        </ul>
+        <button
+          type="button"
+          className={type === "blog-post" ? "button button--primary" : "button"}
+          disabled={starting !== null}
+          onClick={() => void start(type)}
+        >
+          {starting === type ? t.writing.starting : t.writing.startType[type]}
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -188,57 +214,89 @@ function Pieces({ projects }: { readonly projects: ReadonlyArray<WritingProject>
               </tr>
             </thead>
             <tbody>
-              {projects.map((project) => {
-                const references =
-                  graph === null || sources === null
-                    ? null
-                    : resolveReferences(project.body, graph.nodes, sources);
-                const webLinks = webLinkCount(project.body);
-                const toFix =
-                  references?.filter((reference) => reference.problems.length > 0).length ?? 0;
-                return (
-                  <tr key={project.id} className="register__row">
-                    <th scope="row" className="register__title">
-                      <Link to="/writing/$projectId" params={{ projectId: project.id }}>
-                        {project.title}
-                      </Link>
-                    </th>
-                    <td>{t.writing.types[project.type]}</td>
-                    <td className="register__num">{proseWords(project.body)}</td>
-                    <td className="register__num">
-                      {findReferences(project.body).length}
-                      {webLinks > 0 ? (
-                        <span className="register__web-links">{t.writing.webLinks(webLinks)}</span>
-                      ) : null}
-                    </td>
-                    <td>
-                      {references === null ? null : toFix > 0 ? (
-                        <span className="register__missing">
-                          <TriangleAlert className="register__cite-icon" aria-hidden="true" />
-                          {t.writing.toFix(toFix)}
-                        </span>
-                      ) : project.published !== null ? (
-                        <span className="register__ready">
-                          <Check className="register__cite-icon" aria-hidden="true" />
-                          {t.writing.publishedOn(new Date(`${project.published.date}T12:00:00`))}
-                        </span>
-                      ) : references.length === 0 ? (
-                        <span className="register__none">{t.writing.noReferences}</span>
-                      ) : (
-                        <span className="register__ready">
-                          <Check className="register__cite-icon" aria-hidden="true" />
-                          {t.writing.ready}
-                        </span>
-                      )}
-                    </td>
-                    <td>{t.writing.changed(new Date(project.modified))}</td>
-                  </tr>
-                );
-              })}
+              {projects.map((project) => (
+                <PieceRow
+                  key={project.id}
+                  project={project}
+                  references={
+                    graph === null || sources === null
+                      ? null
+                      : resolveReferences(project.body, graph.nodes, sources)
+                  }
+                />
+              ))}
             </tbody>
           </table>
         </div>
       )}
     </Panel>
+  );
+}
+
+function PieceRow({
+  project,
+  references,
+}: {
+  readonly project: WritingProject;
+  readonly references: ReadonlyArray<ResolvedReference> | null;
+}) {
+  const t = useT();
+  const webLinks = webLinkCount(project.body);
+  return (
+    <tr className="register__row">
+      <th scope="row" className="register__title">
+        <Link to="/writing/$projectId" params={{ projectId: project.id }}>
+          {project.title}
+        </Link>
+      </th>
+      <td>{t.writing.types[project.type]}</td>
+      <td className="register__num">{proseWords(project.body)}</td>
+      <td className="register__num">
+        {findReferences(project.body).length}
+        {webLinks > 0 ? (
+          <span className="register__web-links">{t.writing.webLinks(webLinks)}</span>
+        ) : null}
+      </td>
+      <td>
+        {references === null ? null : <PieceCitations project={project} references={references} />}
+      </td>
+      <td>{t.writing.changed(new Date(project.modified))}</td>
+    </tr>
+  );
+}
+
+function PieceCitations({
+  project,
+  references,
+}: {
+  readonly project: WritingProject;
+  readonly references: ReadonlyArray<ResolvedReference>;
+}) {
+  const t = useT();
+  const toFix = references.filter((reference) => reference.problems.length > 0).length;
+  if (toFix > 0) {
+    return (
+      <span className="register__missing">
+        <TriangleAlert className="register__cite-icon" aria-hidden="true" />
+        {t.writing.toFix(toFix)}
+      </span>
+    );
+  }
+  if (project.published !== null) {
+    return (
+      <span className="register__ready">
+        <Check className="register__cite-icon" aria-hidden="true" />
+        {t.writing.publishedOn(new Date(`${project.published.date}T12:00:00`))}
+      </span>
+    );
+  }
+  if (references.length === 0) {
+    return <span className="register__none">{t.writing.noReferences}</span>;
+  }
+  return (
+    <span className="register__ready">
+      <Check className="register__cite-icon" aria-hidden="true" />
+      {t.writing.ready}
+    </span>
   );
 }

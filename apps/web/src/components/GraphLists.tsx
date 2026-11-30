@@ -78,11 +78,10 @@ function ToRewrite({
   readonly onShow: (id: string) => void;
 }) {
   const t = useT();
-  const ordered = [...notes].sort(
-    (a, b) =>
-      (a.sourceId ?? "\uffff").localeCompare(b.sourceId ?? "\uffff") ||
-      a.title.localeCompare(b.title),
-  );
+  const ordered = [...notes].sort((a, b) => {
+    const bySource = (a.sourceId ?? "\uffff").localeCompare(b.sourceId ?? "\uffff");
+    return bySource === 0 ? a.title.localeCompare(b.title) : bySource;
+  });
   return (
     <Panel title={t.graph.toRewrite} initial="rubric" meta={t.graph.noteCount(notes.length)}>
       <div className="panel__body">

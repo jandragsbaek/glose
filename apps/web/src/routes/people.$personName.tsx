@@ -9,7 +9,13 @@ import { MissingLink, type WikilinkPart } from "../components/NoteText.tsx";
 import { PersonWords } from "../components/PersonWords.tsx";
 import { Properties } from "../components/Properties.tsx";
 import { CallNumber, Page, Panel, SkeletonPanel, StorageProblem } from "../components/ui.tsx";
-import { firstChoice, type LinkedPerson, linkedPeople, worksOf } from "../domain/person.ts";
+import {
+  firstChoice,
+  type LinkedPerson,
+  linkedPeople,
+  type Work,
+  worksOf,
+} from "../domain/person.ts";
 import { type GraphIndex, holdsAiText, indexGraph } from "../graph/graphIndex.ts";
 import { useT } from "../i18n/I18n.tsx";
 import { graphAtom, sourcesAtom } from "../state/vault.ts";
@@ -17,7 +23,7 @@ import { graphAtom, sourcesAtom } from "../state/vault.ts";
 export const Route = createFileRoute("/people/$personName")({
   component: PersonPage,
   validateSearch: (search: Record<string, unknown>): { readonly work?: string } =>
-    typeof search.work === "string" ? { work: search.work } : {},
+    typeof search["work"] === "string" ? { work: search["work"] } : {},
 });
 
 function PersonPage() {
@@ -84,32 +90,13 @@ function PersonView({
   const people = linkedPeople(person, works, sources, view);
   const chosen = works.find((work) => work.source.id === search.work) ?? firstChoice(works);
   const notes = works.reduce((sum, work) => sum + work.notes.length, 0);
-  const year = (key: string) => {
-    const value = person.properties.find((property) => property.key === key)?.value;
-    return typeof value === "number" || typeof value === "string" ? String(value) : null;
-  };
-  const born = year("born");
-  const died = year("died");
   const showNode = (id: string) => void navigate({ to: "/graph", search: { node: id } });
   const renderLink = personLinks(index);
 
   return (
     <Page
       title={person.title}
-      sub={
-        <span className="button-row">
-          <Link to="/graph" search={{ node: person.id }} className="page-head__crumb">
-            {t.people.crumb}
-          </Link>
-          <span>{t.people.kind}</span>
-          {born === null ? null : (
-            <span>{died === null ? t.people.born(born) : t.people.lived(born, died)}</span>
-          )}
-          <span className="page-head__where">
-            {t.people.sub(works.length, notes, people.length)}
-          </span>
-        </span>
-      }
+      sub={<PersonSub person={person} counts={t.people.sub(works.length, notes, people.length)} />}
       actions={
         <Link to="/sources/new" search={nameSearch(person)} className="button button--primary">
           {t.people.addSource}
@@ -140,79 +127,109 @@ function PersonView({
             sources={sources}
             renderLink={renderLink}
           />
-          {chosen === null ? null : (
-            <Panel
-              title={t.people.from(chosen.source.title)}
-              initial="rubric"
-              meta={
-                <Link
-                  to="/sources/$sourceId"
-                  params={{ sourceId: chosen.source.id }}
-                  className="person__open"
-                >
-                  {t.people.openSource}
-                </Link>
-              }
-            >
-              <div className="panel__body">
-                {chosen.notes.length === 0 ? (
-                  <p className="empty">{t.people.noNotes(chosen.source.title)}</p>
-                ) : (
-                  <ul className="person__notes">
-                    {chosen.notes.map((note) => (
-                      <li key={note.id}>
-                        <Link
-                          to="/graph"
-                          search={{ node: note.id }}
-                          className="person__note"
-                          data-kind="note"
-                        >
-                          {note.title}
-                          {holdsAiText(note) ? (
-                            <>
-                              <span
-                                className="graph__ring"
-                                aria-hidden="true"
-                                title={t.graph.holdsAi}
-                              />
-                              <span className="sr-only">{` (${t.graph.holdsAi})`}</span>
-                            </>
-                          ) : null}
-                        </Link>
-                        <span className="person__growth">
-                          {t.graph.growth.names[note.growth ?? "seed"]}
-                        </span>
-                        {note.page === null ? (
-                          <span />
-                        ) : (
-                          <CallNumber source={chosen.source} page={note.page} />
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </Panel>
-          )}
+          {chosen === null ? null : <ChosenWork work={chosen} />}
         </div>
         <aside className="stack">
-          <Panel title={t.people.people} initial="accent" meta={people.length}>
-            <div className="panel__body">
-              {people.length === 0 ? (
-                <p className="empty">{t.people.noPeople}</p>
-              ) : (
-                <ul className="person__people">
-                  {people.map((linked) => (
-                    <LinkedPersonRow key={linked.node.id} linked={linked} />
-                  ))}
-                </ul>
-              )}
-            </div>
-          </Panel>
+          <PeoplePanel people={people} />
           <Properties key={person.id} node={person} index={index} onShow={showNode} />
         </aside>
       </div>
     </Page>
+  );
+}
+
+function PersonSub({ person, counts }: { readonly person: GraphNode; readonly counts: string }) {
+  const t = useT();
+  const year = (key: string) => {
+    const value = person.properties.find((property) => property.key === key)?.value;
+    return typeof value === "number" || typeof value === "string" ? String(value) : null;
+  };
+  const born = year("born");
+  const died = year("died");
+  return (
+    <span className="button-row">
+      <Link to="/graph" search={{ node: person.id }} className="page-head__crumb">
+        {t.people.crumb}
+      </Link>
+      <span>{t.people.kind}</span>
+      {born === null ? null : (
+        <span>{died === null ? t.people.born(born) : t.people.lived(born, died)}</span>
+      )}
+      <span className="page-head__where">{counts}</span>
+    </span>
+  );
+}
+
+function ChosenWork({ work }: { readonly work: Work }) {
+  const t = useT();
+  return (
+    <Panel
+      title={t.people.from(work.source.title)}
+      initial="rubric"
+      meta={
+        <Link
+          to="/sources/$sourceId"
+          params={{ sourceId: work.source.id }}
+          className="person__open"
+        >
+          {t.people.openSource}
+        </Link>
+      }
+    >
+      <div className="panel__body">
+        {work.notes.length === 0 ? (
+          <p className="empty">{t.people.noNotes(work.source.title)}</p>
+        ) : (
+          <ul className="person__notes">
+            {work.notes.map((note) => (
+              <li key={note.id}>
+                <Link
+                  to="/graph"
+                  search={{ node: note.id }}
+                  className="person__note"
+                  data-kind="note"
+                >
+                  {note.title}
+                  {holdsAiText(note) ? (
+                    <>
+                      <span className="graph__ring" aria-hidden="true" title={t.graph.holdsAi} />
+                      <span className="sr-only">{` (${t.graph.holdsAi})`}</span>
+                    </>
+                  ) : null}
+                </Link>
+                <span className="person__growth">
+                  {t.graph.growth.names[note.growth ?? "seed"]}
+                </span>
+                {note.page === null ? (
+                  <span />
+                ) : (
+                  <CallNumber source={work.source} page={note.page} />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+function PeoplePanel({ people }: { readonly people: ReadonlyArray<LinkedPerson> }) {
+  const t = useT();
+  return (
+    <Panel title={t.people.people} initial="accent" meta={people.length}>
+      <div className="panel__body">
+        {people.length === 0 ? (
+          <p className="empty">{t.people.noPeople}</p>
+        ) : (
+          <ul className="person__people">
+            {people.map((linked) => (
+              <LinkedPersonRow key={linked.node.id} linked={linked} />
+            ))}
+          </ul>
+        )}
+      </div>
+    </Panel>
   );
 }
 

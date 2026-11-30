@@ -43,82 +43,155 @@ export function PointsFoot({
   return (
     <>
       {showDropped && dropped.length > 0 ? (
-        <div className="points__group">
-          <p className="points__head">{t.extraction.dropped}</p>
-          <ol className="point-rows point-rows--dropped">
-            {dropped.map((point) => (
-              <PointRow key={point.id} point={point} video={video} about={false}>
-                <button
-                  type="button"
-                  className="button button--quiet button--small"
-                  onClick={() => void restore({ payload: { id: session.id, point: point.id } })}
-                >
-                  {t.extraction.bringBack}
-                </button>
-              </PointRow>
-            ))}
-          </ol>
-        </div>
+        <DroppedPoints
+          dropped={dropped}
+          video={video}
+          onRestore={(point) => void restore({ payload: { id: session.id, point: point.id } })}
+        />
       ) : null}
       {adding ? (
-        <form className="points__group points__add" onSubmit={submit}>
-          <label className="field__label" htmlFor={inputId}>
-            {t.extraction.addOwnLabel}
-          </label>
-          <p className="field__hint" id={hintId}>
-            {t.extraction.addOwnHint}
-          </p>
-          <input
-            id={inputId}
-            className="input"
-            aria-describedby={hintId}
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            spellCheck
-          />
-          {failed ? (
-            <Notice tone="error">
-              <p>{t.extraction.actionFailed}</p>
-            </Notice>
-          ) : null}
-          <div className="button-row">
-            <button type="submit" className="button button--primary" disabled={title.trim() === ""}>
-              {t.extraction.add}
-            </button>
-            <button type="button" className="button button--quiet" onClick={() => setAdding(false)}>
-              {t.extraction.cancel}
-            </button>
-          </div>
-        </form>
+        <AddPointForm
+          ids={{ input: inputId, hint: hintId }}
+          title={title}
+          failed={failed}
+          onTitle={setTitle}
+          onSubmit={(event) => void submit(event)}
+          onCancel={() => setAdding(false)}
+        />
       ) : null}
-      <div className="points__foot">
-        {adding ? null : (
-          <button type="button" className="button" onClick={() => setAdding(true)}>
-            <Plus size={16} aria-hidden="true" />
-            {t.extraction.addOwn}
-          </button>
-        )}
+      <FootButtons
+        adding={adding}
+        working={session.working}
+        dropped={dropped.length}
+        showDropped={showDropped}
+        onAdd={() => setAdding(true)}
+        onProposeMore={() =>
+          void send({ payload: { id: session.id, text: t.extraction.proposeMoreRequest } })
+        }
+        onShowDropped={() => setShowDropped(!showDropped)}
+      />
+    </>
+  );
+}
+
+function DroppedPoints({
+  dropped,
+  video,
+  onRestore,
+}: {
+  readonly dropped: ReadonlyArray<Point>;
+  readonly video: boolean;
+  readonly onRestore: (point: Point) => void;
+}) {
+  const t = useT();
+  return (
+    <div className="points__group">
+      <p className="points__head">{t.extraction.dropped}</p>
+      <ol className="point-rows point-rows--dropped">
+        {dropped.map((point) => (
+          <PointRow key={point.id} point={point} video={video} about={false}>
+            <button
+              type="button"
+              className="button button--quiet button--small"
+              onClick={() => onRestore(point)}
+            >
+              {t.extraction.bringBack}
+            </button>
+          </PointRow>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function AddPointForm({
+  ids,
+  title,
+  failed,
+  onTitle,
+  onSubmit,
+  onCancel,
+}: {
+  readonly ids: { readonly input: string; readonly hint: string };
+  readonly title: string;
+  readonly failed: boolean;
+  readonly onTitle: (title: string) => void;
+  readonly onSubmit: (event: FormEvent) => void;
+  readonly onCancel: () => void;
+}) {
+  const t = useT();
+  return (
+    <form className="points__group points__add" onSubmit={onSubmit}>
+      <label className="field__label" htmlFor={ids.input}>
+        {t.extraction.addOwnLabel}
+      </label>
+      <p className="field__hint" id={ids.hint}>
+        {t.extraction.addOwnHint}
+      </p>
+      <input
+        id={ids.input}
+        className="input"
+        aria-describedby={ids.hint}
+        value={title}
+        onChange={(event) => onTitle(event.target.value)}
+        spellCheck
+      />
+      {failed ? (
+        <Notice tone="error">
+          <p>{t.extraction.actionFailed}</p>
+        </Notice>
+      ) : null}
+      <div className="button-row">
+        <button type="submit" className="button button--primary" disabled={title.trim() === ""}>
+          {t.extraction.add}
+        </button>
+        <button type="button" className="button button--quiet" onClick={onCancel}>
+          {t.extraction.cancel}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function FootButtons({
+  adding,
+  working,
+  dropped,
+  showDropped,
+  onAdd,
+  onProposeMore,
+  onShowDropped,
+}: {
+  readonly adding: boolean;
+  readonly working: boolean;
+  readonly dropped: number;
+  readonly showDropped: boolean;
+  readonly onAdd: () => void;
+  readonly onProposeMore: () => void;
+  readonly onShowDropped: () => void;
+}) {
+  const t = useT();
+  return (
+    <div className="points__foot">
+      {adding ? null : (
+        <button type="button" className="button" onClick={onAdd}>
+          <Plus size={16} aria-hidden="true" />
+          {t.extraction.addOwn}
+        </button>
+      )}
+      <button type="button" className="button" disabled={working} onClick={onProposeMore}>
+        {t.extraction.proposeMore}
+      </button>
+      {dropped === 0 ? null : (
         <button
           type="button"
-          className="button"
-          disabled={session.working}
-          onClick={() =>
-            void send({ payload: { id: session.id, text: t.extraction.proposeMoreRequest } })
-          }
+          className="button button--quiet points__dropped"
+          aria-expanded={showDropped}
+          onClick={onShowDropped}
         >
-          {t.extraction.proposeMore}
+          {showDropped ? t.extraction.hideDropped : t.extraction.showDropped(dropped)}
         </button>
-        {dropped.length === 0 ? null : (
-          <button
-            type="button"
-            className="button button--quiet points__dropped"
-            aria-expanded={showDropped}
-            onClick={() => setShowDropped(!showDropped)}
-          >
-            {showDropped ? t.extraction.hideDropped : t.extraction.showDropped(dropped.length)}
-          </button>
-        )}
-      </div>
-    </>
+      )}
+    </div>
   );
 }

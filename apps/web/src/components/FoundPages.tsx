@@ -83,55 +83,13 @@ function PageSlip({ sessionId, page }: { readonly sessionId: string; readonly pa
           </span>
         )}
         <span className="found__acts">
-          {page.state === "kept" ? (
-            <>
-              <span className="found__kept">
-                <Check className="found__have-icon" aria-hidden="true" />
-                {t.research.kept}
-              </span>
-              <button
-                type="button"
-                className="button button--quiet button--small"
-                disabled={busy}
-                autoFocus={decided}
-                onClick={() => void decide(drop)}
-              >
-                {t.research.unkeep}
-              </button>
-            </>
-          ) : page.state === "dropped" ? (
-            <>
-              <span className="found__dropped">{t.research.dropped}</span>
-              <button
-                type="button"
-                className="button button--quiet button--small"
-                disabled={busy}
-                autoFocus={decided}
-                onClick={() => void decide(keep)}
-              >
-                {t.research.keepAgain}
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="button button--small"
-                disabled={busy}
-                onClick={() => void decide(keep)}
-              >
-                {t.research.keep}
-              </button>
-              <button
-                type="button"
-                className="button button--quiet button--small"
-                disabled={busy}
-                onClick={() => void decide(drop)}
-              >
-                {t.research.drop}
-              </button>
-            </>
-          )}
+          <PageActs
+            state={page.state}
+            busy={busy}
+            decided={decided}
+            onKeep={() => void decide(keep)}
+            onDrop={() => void decide(drop)}
+          />
         </span>
       </div>
       {failed ? (
@@ -140,5 +98,71 @@ function PageSlip({ sessionId, page }: { readonly sessionId: string; readonly pa
         </Notice>
       ) : null}
     </article>
+  );
+}
+
+function PageActs({
+  state,
+  busy,
+  decided,
+  onKeep,
+  onDrop,
+}: {
+  readonly state: FoundPage["state"];
+  readonly busy: boolean;
+  readonly decided: boolean;
+  readonly onKeep: () => void;
+  readonly onDrop: () => void;
+}) {
+  const t = useT();
+  if (state === "kept") {
+    return (
+      <>
+        <span className="found__kept">
+          <Check className="found__have-icon" aria-hidden="true" />
+          {t.research.kept}
+        </span>
+        <button
+          type="button"
+          className="button button--quiet button--small"
+          disabled={busy}
+          autoFocus={decided}
+          onClick={onDrop}
+        >
+          {t.research.unkeep}
+        </button>
+      </>
+    );
+  }
+  if (state === "dropped") {
+    return (
+      <>
+        <span className="found__dropped">{t.research.dropped}</span>
+        <button
+          type="button"
+          className="button button--quiet button--small"
+          disabled={busy}
+          autoFocus={decided}
+          onClick={onKeep}
+        >
+          {t.research.keepAgain}
+        </button>
+      </>
+    );
+  }
+  return (
+    <>
+      <button type="button" className="button button--small" disabled={busy} onClick={onKeep}>
+        {t.research.keep}
+      </button>
+      <button
+        type="button"
+        className="button button--quiet button--small"
+        disabled={busy}
+        onClick={onDrop}
+      >
+        {t.research.drop}
+      </button>
+    </>
   );
 }

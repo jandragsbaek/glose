@@ -49,7 +49,7 @@ export function NoteGrowth({
             className="button"
             disabled={busy}
             onClick={() =>
-              run(() =>
+              void run(() =>
                 grow({ payload: { id: node.id, growth: next }, reactivityKeys: nodeKeys(node) }),
               )
             }
@@ -66,7 +66,7 @@ export function NoteGrowth({
           disabled={busy}
           title={g.tendHelp}
           onClick={() =>
-            run(() => tend({ payload: { id: node.id }, reactivityKeys: nodeKeys(node) }))
+            void run(() => tend({ payload: { id: node.id }, reactivityKeys: nodeKeys(node) }))
           }
         >
           {g.tend}

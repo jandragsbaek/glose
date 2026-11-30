@@ -23,6 +23,11 @@ const asWritten = (text: string) =>
 
 type SaveState = "idle" | "saving" | "saved" | "failed";
 
+const savedState = (ok: boolean, key: string): SaveState => {
+  if (!ok) return "failed";
+  return draftOf(key) === undefined ? "saved" : "idle";
+};
+
 export function PersonWords({
   person,
   view,
@@ -80,7 +85,7 @@ function OwnWords({
   readonly onState: (state: SaveState) => void;
 }) {
   const t = useT();
-  const navigate = useNavigate();
+  const follow = useFollow(view);
   const save = useAtomSet(savePersonWordsAtom, { mode: "promiseExit" });
   const key = `person:${person.id}`;
   const [body, setBody] = useState(() => restoreDraft(key, person.body) ?? person.body);
@@ -101,7 +106,7 @@ function OwnWords({
       return Exit.isSuccess(exit) ? 1 : false;
     }).then((ok) => {
       setFailed(!ok);
-      onState(!ok ? "failed" : draftOf(key) === undefined ? "saved" : "idle");
+      onState(savedState(ok, key));
     });
   };
 
@@ -111,42 +116,7 @@ function OwnWords({
     onState("idle");
   };
 
-  const latest = useRef(write);
-  // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- a ref, not state: the save timer and the closing page use the newest save.
-  useLayoutEffect(() => {
-    latest.current = write;
-  });
-  // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- a timer, not state: the words are written to the Person's file when the user pauses.
-  useEffect(() => {
-    if (draftOf(key) !== asWritten(body)) return;
-    const timer = window.setTimeout(() => latest.current(), SAVE_AFTER_MS);
-    return () => window.clearTimeout(timer);
-  }, [body, key]);
-  // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- a save, not state: the words are written when the page closes or the window is hidden; the draft keeps them until then.
-  useEffect(() => {
-    const flush = () => latest.current();
-    const hidden = () => {
-      if (document.visibilityState === "hidden") flush();
-    };
-    document.addEventListener("visibilitychange", hidden);
-    window.addEventListener("pagehide", flush);
-    return () => {
-      document.removeEventListener("visibilitychange", hidden);
-      window.removeEventListener("pagehide", flush);
-      flush();
-    };
-  }, []);
-
-  const follow = (target: string) => {
-    const node = view.nodes.find((other) => linkKey(other.id) === linkKey(target));
-    if (node === undefined) return false;
-    if (node.kind === "person") {
-      void navigate({ to: "/people/$personName", params: { personName: node.id }, search: {} });
-    } else {
-      void navigate({ to: "/graph", search: { node: node.id } });
-    }
-    return true;
-  };
+  const latest = useSaveOnPause(write, key, body);
 
   return (
     <>
@@ -170,4 +140,47 @@ function OwnWords({
       ) : null}
     </>
   );
+}
+
+function useSaveOnPause(write: () => void, key: string, body: string) {
+  const latest = useRef(write);
+  // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- a ref, not state: the save timer and the closing page use the newest save.
+  useLayoutEffect(() => {
+    latest.current = write;
+  });
+  // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- a timer, not state: the words are written to the Person's file when the user pauses.
+  useEffect(() => {
+    if (draftOf(key) !== asWritten(body)) return undefined;
+    const timer = window.setTimeout(() => latest.current(), SAVE_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [body, key]);
+  // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- a save, not state: the words are written when the page closes or the window is hidden; the draft keeps them until then.
+  useEffect(() => {
+    const flush = () => latest.current();
+    const hidden = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
+  return latest;
+}
+
+function useFollow(view: GraphView) {
+  const navigate = useNavigate();
+  return (target: string) => {
+    const node = view.nodes.find((other) => linkKey(other.id) === linkKey(target));
+    if (node === undefined) return false;
+    if (node.kind === "person") {
+      void navigate({ to: "/people/$personName", params: { personName: node.id }, search: {} });
+    } else {
+      void navigate({ to: "/graph", search: { node: node.id } });
+    }
+    return true;
+  };
 }
