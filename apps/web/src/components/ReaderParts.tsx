@@ -1,10 +1,5 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import {
-  type Article,
-  type ArticlePassage,
-  type ReadingStart,
-  type Source,
-} from "@glose/contracts";
+import type { Article, ArticlePassage, ReadingStart, Source } from "@glose/contracts";
 import { Link } from "@tanstack/react-router";
 import * as Exit from "effect/Exit";
 import * as AsyncResult from "effect/reactivity/AsyncResult";

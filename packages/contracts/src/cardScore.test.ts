@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { type CardText } from "./card.ts";
+import type { CardText } from "./card.ts";
 import { type CheckId, gradeOf, ruleChecks, type Verdict } from "./cardScore.ts";
 
 const faults = (card: CardText, others: ReadonlyArray<CardText> = []) =>

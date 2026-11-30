@@ -66,7 +66,7 @@ const all = (data: Frontmatter, keys: ReadonlyArray<string>): ReadonlyArray<stri
 };
 
 export const splitName = (name: string): { readonly family: string; readonly given: string } => {
-  const clean = name.replace(/\s+/g, " ").trim();
+  const clean = name.replaceAll(/\s+/g, " ").trim();
   const comma = /^([^,]+),\s*(.+)$/.exec(clean);
   if (comma !== null) return { family: (comma[1] ?? "").trim(), given: (comma[2] ?? "").trim() };
   const words = clean.split(" ");
@@ -128,9 +128,9 @@ export const lessonTitle = (name: string, markdown: string): string => {
   if (found !== null) return found;
   return name
     .replace(/\.[^.]+$/, "")
-    .replace(/(?:week|uge|w)[\s_-]*\d+|(?:day|dag|d)[\s_-]*\d+|^\d+[._-]\d+/gi, " ")
-    .replace(/[_-]+/g, " ")
-    .replace(/\s+/g, " ")
+    .replaceAll(/(?:week|uge|w)[\s_-]*\d+|(?:day|dag|d)[\s_-]*\d+|^\d+[._-]\d+/gi, " ")
+    .replaceAll(/[_-]+/g, " ")
+    .replaceAll(/\s+/g, " ")
     .trim();
 };
 

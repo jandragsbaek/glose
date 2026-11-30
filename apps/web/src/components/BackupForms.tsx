@@ -128,7 +128,10 @@ export function RepositoryForm({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const trimmed = name.trim();
-    if (!GITHUB_REPOSITORY_NAME.test(trimmed)) return setProblem("invalid");
+    if (!GITHUB_REPOSITORY_NAME.test(trimmed)) {
+      setProblem("invalid");
+      return;
+    }
     setBusy(true);
     setProblem(null);
     const exit = await backUp({ payload: { name: trimmed } });

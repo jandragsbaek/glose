@@ -34,7 +34,7 @@ const withoutLinksTo = (body: string, key: string) =>
     linkKey(parseWikilink(inner).target) === key ? "" : whole,
   );
 const withoutLinks = (body: string) =>
-  body.replace(WIKILINK, "").replace(/^(Related|Se også):.*$/gim, "");
+  body.replace(WIKILINK, "").replaceAll(/^(Related|Se også):.*$/gim, "");
 
 const otherEnd = (link: (typeof view.links)[number], id: string): Array<string> => {
   if (link.from === id) return [link.to];

@@ -25,7 +25,7 @@ const decodeReadNote = Schema.decodeUnknownOption(ReadNoteArguments);
 const decodeSearch = Schema.decodeUnknownOption(SearchArguments);
 
 const snippetOf = (body: string, words: ReadonlyArray<string>) => {
-  const flat = withoutSearchMarkup(body).normalize("NFC").replace(/\s+/g, " ").trim();
+  const flat = withoutSearchMarkup(body).normalize("NFC").replaceAll(/\s+/g, " ").trim();
   const matched = new Set(words);
   const hit = Array.from(flat.matchAll(/[\p{L}\p{N}]+/gu)).find((token) =>
     matched.has(token[0].toLocaleLowerCase("und")),

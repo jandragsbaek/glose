@@ -74,7 +74,7 @@ const chooseCite = (slip: {
         ? []
         : [{ node: entry.node, source: entry.source, key: entry.key, rank }];
     })
-    .sort(matchOrder(current, first, words.length !== 0))
+    .sort(matchOrder(current, first, words.length > 0))
     .slice(0, MAX_MATCHES);
   const picked = matches.find((match) => match.key === linkKey(slip.active ?? ""))?.node ?? null;
   const missing =

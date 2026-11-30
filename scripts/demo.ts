@@ -2,11 +2,10 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import * as NodeURL from "node:url";
 
 import { countOption, generateVault } from "./generate-vault.ts";
 
-const root = NodePath.resolve(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)), "..");
+const root = NodePath.resolve(import.meta.dirname, "..");
 const nodes = countOption(
   process.argv,
   "--nodes",

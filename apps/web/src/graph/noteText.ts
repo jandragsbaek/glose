@@ -102,7 +102,7 @@ const codeSpans = (text: string): ReadonlyArray<Span> => {
     );
     const close = runs[closeAt];
     if (close === undefined) continue;
-    const inner = text.slice(open.index + open[0].length, close.index).replace(/\r?\n/g, " ");
+    const inner = text.slice(open.index + open[0].length, close.index).replaceAll(/\r?\n/g, " ");
     const strip = inner.startsWith(" ") && inner.endsWith(" ") && inner.trim() !== "";
     spans.push({
       start: open.index,

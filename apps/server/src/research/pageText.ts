@@ -15,7 +15,7 @@ export interface WebPage {
 const MAX_MARKDOWN = 400_000;
 
 const clean = (text: string | null | undefined): string | null => {
-  const value = text?.replace(/\s+/g, " ").trim() ?? "";
+  const value = text?.replaceAll(/\s+/g, " ").trim() ?? "";
   return value === "" ? null : value;
 };
 
@@ -76,7 +76,7 @@ export const pageFromHtml = (html: string, url: string): WebPage | null => {
   if (content === null) return null;
   const converted = turndown(url)
     .turndown(content)
-    .replace(/\n{3,}/g, "\n\n")
+    .replaceAll(/\n{3,}/g, "\n\n")
     .trim()
     .slice(0, MAX_MARKDOWN);
   const markdown = holdsImage(converted) ? withoutImages(converted, url) : converted;
@@ -101,10 +101,10 @@ const MARKDOWN_LINK =
 
 const cleanLine = (line: string, base: string): string =>
   line
-    .replace(HTML_IMAGE, "")
-    .replace(IMAGE_MARK, "[")
-    .replace(MARKDOWN_LINK, (_, text: string, href: string) => {
-      const target = absolute(href.replace(/^<|>$/g, ""), base);
+    .replaceAll(HTML_IMAGE, "")
+    .replaceAll(IMAGE_MARK, "[")
+    .replaceAll(MARKDOWN_LINK, (_, text: string, href: string) => {
+      const target = absolute(href.replaceAll(/^<|>$/g, ""), base);
       return target === null ? text : `[${text}](${target})`;
     });
 
@@ -132,11 +132,15 @@ const holdsImage = (markdown: string) =>
 
 const withoutImages = (markdown: string, base: string): string => {
   const cleaned = cleanMarkdown(markdown, base);
-  return holdsImage(cleaned) ? cleaned.replace(IMAGE_MARK, "[").replace(HTML_IMAGE, "") : cleaned;
+  return holdsImage(cleaned)
+    ? cleaned.replaceAll(IMAGE_MARK, "[").replaceAll(HTML_IMAGE, "")
+    : cleaned;
 };
 
 export const pageFromText = (text: string, url: string): WebPage | null => {
-  const markdown = withoutImages(text.replace(/\r\n?/g, "\n"), url).trim().slice(0, MAX_MARKDOWN);
+  const markdown = withoutImages(text.replaceAll(/\r\n?/g, "\n"), url)
+    .trim()
+    .slice(0, MAX_MARKDOWN);
   if (markdown === "") return null;
   const heading = /^#\s+(.+)$/m.exec(markdown)?.[1]?.trim();
   return {

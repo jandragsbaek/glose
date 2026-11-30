@@ -17,7 +17,7 @@ import { type AnswerDraft, answerParts, useAnswerDraft } from "./ProbeAnswer.tsx
 import { ChoiceOptions, SureChoice } from "./ProbeChoice.tsx";
 import { IS_MAC, MessageText } from "./Session.tsx";
 import { followRow } from "./ProbeWhole.tsx";
-import { type Entry } from "./readerState.ts";
+import type { Entry } from "./readerState.ts";
 
 import { Notice } from "./ui.tsx";
 

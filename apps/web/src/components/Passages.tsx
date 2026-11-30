@@ -161,8 +161,11 @@ type PassagesDeskState = ReturnType<typeof usePassagesDesk>;
 
 const deskKeys = (event: KeyboardEvent<HTMLElement>, state: PassagesDeskState) => {
   if (typing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
-  const entry = event.target instanceof HTMLElement ? event.target.closest("[data-passage]") : null;
-  const id = entry?.getAttribute("data-passage") ?? null;
+  const entry =
+    event.target instanceof HTMLElement
+      ? event.target.closest<HTMLElement>("[data-passage]")
+      : null;
+  const id = entry?.dataset["passage"] ?? null;
   if (event.key === "x" || event.key === "X") {
     if (id === null || state.desk !== null) return;
     event.preventDefault();

@@ -37,7 +37,7 @@ const sourceName = (value: unknown): string | null => {
 
 const quoted = (words: string): string =>
   words
-    .replace(/\r\n?/g, "\n")
+    .replaceAll(/\r\n?/g, "\n")
     .trim()
     .split("\n")
     .map((line) => (line.trim() === "" ? ">" : `> ${line.trim()}`))
@@ -50,7 +50,7 @@ export const renderPassageFile = (passage: PassageFile): string => {
     ...(passage.page === null ? {} : { page: pageValue(passage.page) }),
     ...(passage.created === null ? {} : { created: passage.created }),
   });
-  const mine = passage.yourWords.replace(/\r\n?/g, "\n").trim();
+  const mine = passage.yourWords.replaceAll(/\r\n?/g, "\n").trim();
   return `---\n${frontmatter.toString()}---\n\n${quoted(passage.words)}\n${mine === "" ? "" : `\n${mine}\n`}`;
 };
 
@@ -66,7 +66,7 @@ export const parsePassageFile = (markdown: string): PassageFile | null => {
   if (field(frontmatter, "glose") !== "passage") return null;
   const source = sourceName(field(frontmatter, "source"));
   if (source === null) return null;
-  const lines = (match[2] ?? "").replace(/\r\n?/g, "\n").replace(/^\n+/, "").split("\n");
+  const lines = (match[2] ?? "").replaceAll(/\r\n?/g, "\n").replace(/^\n+/, "").split("\n");
   const quote: Array<string> = [];
   let index = 0;
   for (; index < lines.length && /^\s*>/.test(lines[index] ?? ""); index++) {
@@ -115,5 +115,5 @@ export interface Cited {
 
 export const passageCite = ({ id, page, words }: Cited, language: Language): string => {
   const label = citeLabel(id, page, language);
-  return `“${oneLine(words).replace(/[[\]]/g, (bracket) => `\\${bracket}`)}” [[${id}|${label}]]`;
+  return `“${oneLine(words).replaceAll(/[[\]]/g, (bracket) => `\\${bracket}`)}” [[${id}|${label}]]`;
 };

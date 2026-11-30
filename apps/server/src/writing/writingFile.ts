@@ -161,7 +161,7 @@ const dayOf = (value: unknown): string | null => {
 };
 
 export const parseWritingFile = (markdown: string): Option.Option<WritingFileContent> => {
-  const match = FRONTMATTER.exec(markdown.replace(/\r\n?/g, "\n"));
+  const match = FRONTMATTER.exec(markdown.replaceAll(/\r\n?/g, "\n"));
   if (match === null) return Option.none();
   return decodeFrontmatter(parseYaml(match[1] ?? "")).pipe(
     Option.filter((data) => String(data.title).trim() !== ""),
@@ -196,7 +196,7 @@ export const renderWritingFile = (content: WritingFileContent): string => {
       "published-file": content.published?.file ?? null,
     }).filter(([, value]) => value !== null),
   );
-  const written = content.body.replace(/\r\n?/g, "\n").trimEnd();
+  const written = content.body.replaceAll(/\r\n?/g, "\n").trimEnd();
   const tries = anchorTries(written, content.tries).map(({ at, showing, tries: all, ai }) =>
     ai.length === 0 ? { at, showing, tries: all } : { at, showing, tries: all, ai },
   );

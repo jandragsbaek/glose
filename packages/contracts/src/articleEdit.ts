@@ -113,7 +113,7 @@ const locate = (article: Article, id: string) => {
 
 const footnoteSpan = (markdown: string, label: string) => {
   const pattern = new RegExp(
-    `(^|\\n)\\[\\^${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\]:[^\\n]*(\\n(?:( {4}|\\t)[^\\n]*|[ \\t]*(?=\\n( {4}|\\t))))*`,
+    `(^|\\n)\\[\\^${label.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\]:[^\\n]*(\\n(?:( {4}|\\t)[^\\n]*|[ \\t]*(?=\\n( {4}|\\t))))*`,
   );
   const match = pattern.exec(markdown);
   if (match === null) return null;
@@ -127,7 +127,7 @@ const renderFootnote = (label: string, words: string) =>
     .split(/\r?\n/)
     .map((line, at) => (at === 0 || line.trim() === "" ? line.trim() : `    ${line.trim()}`))
     .join("\n")
-    .replace(/\n\n/g, "\n    \n")}`;
+    .replaceAll("\n\n", "\n    \n")}`;
 
 export const removePassage = (markdown: string, id: string): PassageEdit => {
   const found = locate(parseArticle(markdown), id);
@@ -192,12 +192,12 @@ export const findInArticle = (
 ): { readonly n: number; readonly text: string } | null => {
   const words = quote
     .trim()
-    .replace(/^["'“”‘’«»„…\s]+|["'“”‘’«»„…\s]+$/g, "")
+    .replaceAll(/^["'“”‘’«»„…\s]+|["'“”‘’«»„…\s]+$/g, "")
     .split(/\s+/)
     .filter((word) => word !== "");
   if (words.length === 0) return null;
   const pattern = new RegExp(
-    words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+"),
+    words.map((word) => word.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+"),
     "iu",
   );
   for (const unit of article.units) {

@@ -1,5 +1,5 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { type GraphView, type Source } from "@glose/contracts";
+import type { GraphView, Source } from "@glose/contracts";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Plus } from "lucide-react";

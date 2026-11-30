@@ -53,7 +53,7 @@ export const leftOfPos = (editor: EditorView | null, node: HTMLElement | null, p
   return coords === null ? null : coords.left - node.getBoundingClientRect().left;
 };
 
-const repeatable = (note: string) => (said: string) => (said === note ? `${note}\u00a0` : note);
+const repeatable = (note: string) => (said: string) => (said === note ? `${note}\u00A0` : note);
 
 export const reportTries = (
   update: ViewUpdate,

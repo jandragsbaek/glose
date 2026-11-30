@@ -33,8 +33,8 @@ const kindOf = (line: string): "h2" | "h3" | "p" | null => {
 const shownText = (line: string) =>
   line
     .slice(headingOf(line)?.marker ?? 0)
-    .replace(REFERENCE_TOKEN, REFERENCE_AS_NUMBER)
-    .replace(/\*+/g, "");
+    .replaceAll(REFERENCE_TOKEN, REFERENCE_AS_NUMBER)
+    .replaceAll(/\*+/g, "");
 
 const wrapRows = (text: string, columns: number): ReadonlyArray<readonly [number, number]> => {
   const width = Math.max(1, Math.floor(columns));

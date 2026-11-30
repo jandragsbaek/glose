@@ -62,7 +62,7 @@ class Refused extends Error {
   }
 }
 
-const literalHost = (url: URL) => url.hostname.replace(/^\[|\]$/g, "");
+const literalHost = (url: URL) => url.hostname.replaceAll(/^\[|\]$/g, "");
 
 const get = (url: URL, signal: AbortSignal) =>
   new Promise<NodeHttp.IncomingMessage>((resolve, reject) => {

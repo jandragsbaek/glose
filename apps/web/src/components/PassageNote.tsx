@@ -1,5 +1,5 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { type Point, type PointPassage, type Session } from "@glose/contracts";
+import type { Point, PointPassage, Session } from "@glose/contracts";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";

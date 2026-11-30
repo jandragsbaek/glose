@@ -61,8 +61,8 @@ export const joinLines = (text: string): string =>
     .split(/\n[ \t]*\n/)
     .map((paragraph) =>
       paragraph
-        .replace(/(\p{L})-\n(\p{Ll})/gu, "$1$2")
-        .replace(/\s*\n\s*/g, " ")
+        .replaceAll(/(\p{L})-\n(\p{Ll})/gu, "$1$2")
+        .replaceAll(/\s*\n\s*/g, " ")
         .trim(),
     )
     .join("\n\n");

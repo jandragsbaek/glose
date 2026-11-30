@@ -126,7 +126,10 @@ function useSetupSteps(
   };
   const forward = () => {
     const next = flow[at + 1];
-    if (next === undefined) return onFinish(null);
+    if (next === undefined) {
+      onFinish(null);
+      return;
+    }
     setReached((furthest) => Math.max(furthest, at + 1));
     show(next);
   };

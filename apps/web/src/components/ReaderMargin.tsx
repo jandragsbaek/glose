@@ -1,5 +1,5 @@
 import { useAtomSet } from "@effect/atom-react";
-import { type Article, type ArticlePassage, type Session, type Source } from "@glose/contracts";
+import type { Article, ArticlePassage, Session, Source } from "@glose/contracts";
 import * as Exit from "effect/Exit";
 import { Check, TriangleAlert, X } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";

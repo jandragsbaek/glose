@@ -62,7 +62,7 @@ export class PageRefused extends Schema.TaggedError<PageRefused>()("PageRefused"
 export const splitName = (
   name: string | null,
 ): { readonly family: string; readonly given: string | null } | null => {
-  const clean = name?.replace(/\s+/g, " ").trim() ?? "";
+  const clean = name?.replaceAll(/\s+/g, " ").trim() ?? "";
   if (clean === "") return null;
   const comma = /^([^,]+),\s*(.+)$/.exec(clean);
   if (comma !== null) {

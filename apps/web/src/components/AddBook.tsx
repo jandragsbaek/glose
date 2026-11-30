@@ -207,7 +207,10 @@ function useSaveBook({
     setBusy(false);
     onSaving(false);
     if (Exit.isSuccess(exit)) {
-      if (onAdded !== undefined) return onAdded(exit.value.id);
+      if (onAdded !== undefined) {
+        onAdded(exit.value.id);
+        return;
+      }
       await navigate({ to: "/sources/$sourceId", params: { sourceId: exit.value.id } });
       return;
     }

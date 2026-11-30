@@ -150,9 +150,9 @@ export const webAddress = (typed: string): string | null => {
   }
   if (depth !== 0) paired = false;
   return withScheme
-    .replace(/\s/gu, "%20")
-    .replace(/[<>]/gu, (char) => (char === "<" ? "%3C" : "%3E"))
-    .replace(/[()]/gu, (char) => (paired ? char : percentParen(char)));
+    .replaceAll(/\s/gu, "%20")
+    .replaceAll(/[<>]/gu, (char) => (char === "<" ? "%3C" : "%3E"))
+    .replaceAll(/[()]/gu, (char) => (paired ? char : percentParen(char)));
 };
 
 export const webLinkWords = (body: string, blank = " "): string => {

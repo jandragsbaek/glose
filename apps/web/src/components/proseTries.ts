@@ -379,8 +379,9 @@ const pointer = ViewPlugin.fromClass(
   {
     eventHandlers: {
       mousemove(event) {
-        const mark = event.target instanceof Element ? event.target.closest("[data-try]") : null;
-        this.hovered = mark?.getAttribute("data-try") ?? null;
+        const mark =
+          event.target instanceof Element ? event.target.closest<HTMLElement>("[data-try]") : null;
+        this.hovered = mark?.dataset["try"] ?? null;
         this.armed = true;
       },
       mouseleave() {

@@ -1,5 +1,5 @@
 import { useAtomSet } from "@effect/atom-react";
-import { type FoundPage, type ResearchLink, type Session } from "@glose/contracts";
+import type { FoundPage, ResearchLink, Session } from "@glose/contracts";
 import { useBlocker } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";

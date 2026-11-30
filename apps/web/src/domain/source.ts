@@ -8,7 +8,7 @@ export type CallNumbered = Pick<Source, "familyName" | "firstPublished"> & {
 };
 
 export const callNumber = (source: CallNumbered): string => {
-  const letters = Array.from(source.familyName.replace(/[^\p{L}]/gu, ""))
+  const letters = Array.from(source.familyName.replaceAll(/[^\p{L}]/gu, ""))
     .slice(0, 3)
     .join("");
   const base = `${letters.toLocaleUpperCase()} ${source.firstPublished ?? MISSING_YEAR}`;

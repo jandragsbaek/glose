@@ -73,7 +73,7 @@ const BEFORE = `(?<![${LETTER}'’-])`;
 const AFTER = `(?![${LETTER}'’-])`;
 const GAP = "[\\s*_]+";
 
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+const escape = (text: string) => text.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
 const phraseSource = (phrase: string) =>
   phrase.replaceAll("’", "'").split(/\s+/u).map(escape).join(GAP);
@@ -142,7 +142,7 @@ const patternsFor = (language: string): Patterns | null => {
 };
 
 const blank = (text: string, from: number, to: number) =>
-  text.slice(0, from) + text.slice(from, to).replace(/[^\n]/g, " ") + text.slice(to);
+  text.slice(0, from) + text.slice(from, to).replaceAll(/[^\n]/g, " ") + text.slice(to);
 
 export const pencilText = (body: string): string => {
   let text = body;
@@ -444,8 +444,8 @@ export const echoesAt = (body: string, caret: number, language: string): Readonl
 export const keptKey = (body: string, mark: PencilMark): string =>
   [
     mark.rule,
-    body.slice(mark.from, mark.to).toLocaleLowerCase().replace(/\s+/gu, " "),
-    sentenceAround(body, mark.from, mark.to).replace(/\s+/gu, " "),
+    body.slice(mark.from, mark.to).toLocaleLowerCase().replaceAll(/\s+/gu, " "),
+    sentenceAround(body, mark.from, mark.to).replaceAll(/\s+/gu, " "),
   ].join("|");
 
 export const blockAt = (body: string, pos: number): Span | null => {

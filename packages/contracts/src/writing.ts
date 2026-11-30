@@ -207,9 +207,9 @@ const QUOTE = /(?:"([^"\n]+)"|“([^”\n]+)”|„([^“”\n]+)[“”]|«([^�
 const normalizeQuote = (text: string) =>
   text
     .normalize("NFC")
-    .replace(/[’‘]/g, "'")
-    .replace(/[“”„«»]/g, '"')
-    .replace(/\s+/g, " ")
+    .replaceAll(/[’‘]/g, "'")
+    .replaceAll(/[“”„«»]/g, '"')
+    .replaceAll(/\s+/g, " ")
     .trim();
 
 export const quoteBefore = (body: string, start: number): string | null => {
@@ -430,11 +430,11 @@ const TRANSLITERATIONS: Record<string, string> = { æ: "ae", ø: "oe", å: "aa",
 export const postSlug = (title: string): string => {
   const slug = title
     .toLocaleLowerCase("und")
-    .replace(/[æøåß]/g, (letter) => TRANSLITERATIONS[letter] ?? letter)
+    .replaceAll(/[æøåß]/g, (letter) => TRANSLITERATIONS[letter] ?? letter)
     .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
+    .replaceAll(/\p{M}/gu, "")
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .replaceAll(/^-+|-+$/g, "")
     .slice(0, 80)
     .replace(/-+$/, "");
   return slug === "" ? "post" : slug;

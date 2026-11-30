@@ -11,7 +11,7 @@ import { BookOpen, Check, Minus, TriangleAlert } from "lucide-react";
 import { type ReactNode, useId } from "react";
 
 import { useT } from "../i18n/I18n.tsx";
-import { type AnswerDraft } from "./ProbeAnswer.tsx";
+import type { AnswerDraft } from "./ProbeAnswer.tsx";
 import { ChoiceOptions, optionLetter } from "./ProbeChoice.tsx";
 import { AiStep, MessageText, ToolUses } from "./Session.tsx";
 

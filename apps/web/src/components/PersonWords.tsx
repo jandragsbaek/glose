@@ -17,7 +17,7 @@ const SAVE_AFTER_MS = 700;
 
 const asWritten = (text: string) =>
   text
-    .replace(/\r\n?/g, "\n")
+    .replaceAll(/\r\n?/g, "\n")
     .replace(/^(?:[ \t]*\n)+/, "")
     .trimEnd();
 

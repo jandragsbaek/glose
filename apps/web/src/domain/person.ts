@@ -279,8 +279,8 @@ const plain = (markdown: string) =>
     .replace(WIKILINK, (_, inner: string) => parseWikilink(inner).label)
     .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")
     .replace(/^>\s?(?:\[![^\]]*\][-+]?\s*)?/, "")
-    .replace(/[*_`]/g, "")
-    .replace(/\s+/g, " ")
+    .replaceAll(/[*_`]/g, "")
+    .replaceAll(/\s+/g, " ")
     .trim();
 
 export const sentenceLinking = (markdown: string, target: string): string | null => {
@@ -292,7 +292,7 @@ export const sentenceLinking = (markdown: string, target: string): string | null
         linkKey(parseWikilink(match[1] ?? "").target),
       );
       if (!links.includes(key)) continue;
-      const words = plain(segment).replace(/^[-–—:;,\s]+|[-–—:;,\s]+$/g, "");
+      const words = plain(segment).replaceAll(/^[-–—:;,\s]+|[-–—:;,\s]+$/g, "");
       return words === "" || linkKey(words) === key ? null : words;
     }
   }

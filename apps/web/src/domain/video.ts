@@ -35,10 +35,10 @@ const wordsAfter = (notes: string, stamp: Stamp, next: Stamp | undefined) => {
   );
   return notes
     .slice(Math.min(start, end), end)
-    .replace(WIKILINK, (_, name: string, shown?: string) => shown ?? name)
-    .replace(LINK, "$1")
-    .replace(MARKDOWN_MARKS, "")
-    .replace(/\s+/g, " ")
+    .replaceAll(WIKILINK, (_, name: string, shown?: string) => shown ?? name)
+    .replaceAll(LINK, "$1")
+    .replaceAll(MARKDOWN_MARKS, "")
+    .replaceAll(/\s+/g, " ")
     .trim();
 };
 

@@ -76,7 +76,8 @@ const tableCells = (line: Line) => {
   return text.split(/(?<!\\)\|/).map((cell) => parseInlines(cell.trim()));
 };
 
-const slugText = (inlines: ReadonlyArray<Inline>) => plainOf(inlines).replace(/\s+/g, " ").trim();
+const slugText = (inlines: ReadonlyArray<Inline>) =>
+  plainOf(inlines).replaceAll(/\s+/g, " ").trim();
 
 interface Heading {
   readonly title: string;
@@ -322,7 +323,7 @@ const unitPassages = (unit: ArticleUnit, footnotes: ReadonlyMap<string, string>)
       id: `${unit.n}.${passages.length + 1}`,
       n: unit.n,
       at: start,
-      text: plainOf(inline.children).replace(/\s+/g, " ").trim(),
+      text: plainOf(inline.children).replaceAll(/\s+/g, " ").trim(),
       words: label === null ? null : (footnotes.get(label) ?? null),
     });
   });

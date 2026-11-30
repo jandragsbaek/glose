@@ -1,4 +1,4 @@
-import { type Confidence, type SessionEntry } from "@glose/contracts";
+import type { Confidence, SessionEntry } from "@glose/contracts";
 import { Check, TriangleAlert } from "lucide-react";
 import { useId } from "react";
 
@@ -71,7 +71,10 @@ function PickOptions({
   const many = choice.select === "many";
   const picked = new Set(draft.choice);
   const toggle = (index: number) => {
-    if (!many) return draft.setChoice(question.number, [index]);
+    if (!many) {
+      draft.setChoice(question.number, [index]);
+      return;
+    }
     const next = new Set(picked);
     if (next.has(index)) next.delete(index);
     else next.add(index);

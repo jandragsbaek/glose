@@ -72,7 +72,7 @@ const locationLabel = (page: string | null) => {
 export const passageFileTitle = ({ source, page, words }: PassageTitleParts, more = 0): string => {
   const location = locationLabel(page);
   const opening = words
-    .replace(/[[\]|#^]/g, " ")
+    .replaceAll(/[[\]|#^]/g, " ")
     .split(/\s+/)
     .filter((word) => word !== "")
     .slice(0, FIRST_WORDS + more)
@@ -80,4 +80,4 @@ export const passageFileTitle = ({ source, page, words }: PassageTitleParts, mor
   return toFileName([source, location, opening].filter((part) => part !== "").join(" "));
 };
 
-export const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
+export const oneLine = (text: string): string => text.replaceAll(/\s+/g, " ").trim();

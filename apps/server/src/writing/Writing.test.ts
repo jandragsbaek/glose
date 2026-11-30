@@ -349,7 +349,9 @@ it.layer(NodeServices.layer)("Writing", (it) => {
           (yield* writing.get(created.id)).tries.map((group) => group.at),
           [at - 2],
         );
-        const windows = markdown.replace(/\n/g, "\r\n").replace("the better verb", "a better verb");
+        const windows = markdown
+          .replaceAll("\n", "\r\n")
+          .replace("the better verb", "a better verb");
         yield* fs.writeFileString(file, windows);
         assert.deepStrictEqual(
           (yield* writing.get(created.id)).tries.map((group) => group.at),

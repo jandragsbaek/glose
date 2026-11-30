@@ -119,10 +119,14 @@ export function useOpenVault({
   const cloning = action === "clone";
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (cloning && remote === null) return setRemoteError("missing");
+    if (cloning && remote === null) {
+      setRemoteError("missing");
+      return;
+    }
     if (folder.trim() === "") {
       flushSync(() => setError("needed"));
-      return focusFolder();
+      focusFolder();
+      return;
     }
     setBusy(true);
     onBusy(true);
@@ -135,12 +139,14 @@ export function useOpenVault({
     onBusy(false);
     if (Exit.isSuccess(exit)) {
       setBusy(false);
-      return onVault(exit.value);
+      onVault(exit.value);
+      return;
     }
     const remoteFailure = remoteFailureOf(exit);
     if (remoteFailure !== null) {
       setBusy(false);
-      return setRemoteError(remoteFailure);
+      setRemoteError(remoteFailure);
+      return;
     }
     const failure = Cause.findErrorOption(exit.cause);
     flushSync(() => {

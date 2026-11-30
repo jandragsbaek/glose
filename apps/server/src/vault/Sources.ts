@@ -377,7 +377,7 @@ const importTextIn = (library: Library) =>
       return yield* new SourceNameTaken({ fileName: `${ARTICLES_DIR}/${id}${MARKDOWN}` });
     }
     yield* fs.makeDirectory(articles, { recursive: true }).pipe(Effect.mapError(storageError));
-    yield* writeFileAtomic(fs, articleOf(folder, id), markdown.replace(/\r\n/g, "\n")).pipe(
+    yield* writeFileAtomic(fs, articleOf(folder, id), markdown.replaceAll("\r\n", "\n")).pipe(
       Effect.mapError(storageError),
     );
     return yield* library

@@ -1,11 +1,10 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
-import * as NodeURL from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 
 import { THEMES } from "../theme/paint.ts";
 
-const here = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
+const here = import.meta.dirname;
 const source = NodePath.resolve(here, "..");
 const themesDir = NodePath.join(here, "themes");
 
@@ -75,7 +74,7 @@ const codeFiles = (dir: string): ReadonlyArray<string> =>
   });
 
 const withoutComments = (css: string) =>
-  css.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
+  css.replaceAll(/\/\*[\s\S]*?\*\//g, (comment) => comment.replaceAll(/[^\n]/g, " "));
 
 interface Block {
   readonly theme: string;

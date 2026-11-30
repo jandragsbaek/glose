@@ -237,11 +237,23 @@ export function AddProperty({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const key = draft.name.trim();
-    if (key === "") return setProblem({ on: "name", text: p.nameMissing });
-    if (!isPropertyKey(key)) return setProblem({ on: "name", text: p.nameBad });
-    if (taken.has(key)) return setProblem({ on: "name", text: p.nameTaken(key) });
+    if (key === "") {
+      setProblem({ on: "name", text: p.nameMissing });
+      return;
+    }
+    if (!isPropertyKey(key)) {
+      setProblem({ on: "name", text: p.nameBad });
+      return;
+    }
+    if (taken.has(key)) {
+      setProblem({ on: "name", text: p.nameTaken(key) });
+      return;
+    }
     const read = readValue(draft, p);
-    if ("problem" in read) return setProblem({ on: "value", text: read.problem });
+    if ("problem" in read) {
+      setProblem({ on: "value", text: read.problem });
+      return;
+    }
     setProblem(null);
     draft.setBusy(true);
     const saved = await onSave(key, read.value);

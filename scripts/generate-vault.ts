@@ -103,7 +103,7 @@ const agree = (noun: string, predicate: string) => {
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const titleCase = (text: string) => text.split(" ").map(capital).join(" ");
 const fill = (template: string, words: Readonly<Record<string, string>>) =>
-  template.replace(/\{(\w+)\}/g, (_, key: string) => {
+  template.replaceAll(/\{(\w+)\}/g, (_, key: string) => {
     const exact = words[key];
     return exact === undefined ? capital(words[key.toLowerCase()] ?? "") : exact;
   });
@@ -205,7 +205,7 @@ const poolFor = (roll: number, { local, nearby, everywhere }: Pools) => {
 const linkNote = (gen: Generator, note: SampleNote, pools: Pools) => {
   const { random, pick, weighted } = gen;
   const wanted = weighted(LINK_COUNTS);
-  for (let n = 0, guard = 0; n < wanted && guard < wanted * 6; guard++) {
+  for (let guard = 0, n = 0; n < wanted && guard < wanted * 6; guard++) {
     const pool = poolFor(random(), pools);
     if (pool.length === 0) continue;
     const target = pick(pool);
@@ -341,7 +341,7 @@ const writePassages = (
   for (let n = 0; n < count; n++) {
     const page = 1 + Math.floor(random() * 320);
     const words = fill(pick(FILLERS), { a: pick(nouns), c: pick(nouns), d: pick(nouns) });
-    const name = `${source.name} p. ${page} ${words.split(" ").slice(0, 6).join(" ").replace(/[.,:]/g, "")}`;
+    const name = `${source.name} p. ${page} ${words.split(" ").slice(0, 6).join(" ").replaceAll(/[.,:]/g, "")}`;
     const file = NodePath.join(passageFolder, `${name}.md`);
     if (NodeFS.existsSync(file)) continue;
     const mine =

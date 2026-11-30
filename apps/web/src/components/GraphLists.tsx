@@ -79,7 +79,7 @@ function ToRewrite({
 }) {
   const t = useT();
   const ordered = [...notes].sort((a, b) => {
-    const bySource = (a.sourceId ?? "\uffff").localeCompare(b.sourceId ?? "\uffff");
+    const bySource = (a.sourceId ?? "\uFFFF").localeCompare(b.sourceId ?? "\uFFFF");
     return bySource === 0 ? a.title.localeCompare(b.title) : bySource;
   });
   return (

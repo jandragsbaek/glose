@@ -290,10 +290,17 @@ function FieldValue({
     if (draft === value) return;
     if (kind === "number") {
       const number = Number(draft);
-      if (draft.trim() === "" || !Number.isFinite(number)) return setDraft(value);
-      return onSave(number);
+      if (draft.trim() === "" || !Number.isFinite(number)) {
+        setDraft(value);
+        return;
+      }
+      onSave(number);
+      return;
     }
-    if (kind === "date" && draft === "") return setDraft(value);
+    if (kind === "date" && draft === "") {
+      setDraft(value);
+      return;
+    }
     onSave(draft);
   };
 

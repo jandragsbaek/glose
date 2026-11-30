@@ -63,13 +63,13 @@ export const AI_CALLOUT = /^[ \t]*>[ \t]*\[!ai(-part)?\][-+]?(?:[ \t]+(.*?))?[ \
 
 export const hasAiCallout = (markdown: string): boolean =>
   markdown
-    .replace(MARKDOWN_CODE, "")
+    .replaceAll(MARKDOWN_CODE, "")
     .split(/\r?\n/)
     .some((line) => AI_CALLOUT.test(line));
 
 export const textParagraphs = (text: string): ReadonlyArray<string> =>
   text
-    .replace(/\r\n?/g, "\n")
+    .replaceAll(/\r\n?/g, "\n")
     .split(/\n[ \t]*\n/)
     .map((paragraph) => paragraph.trim())
     .filter((paragraph) => paragraph !== "");
@@ -78,7 +78,7 @@ export const aiCallout = (text: string, part = false): string =>
   [
     part ? "> [!ai-part]" : "> [!ai]",
     ...text
-      .replace(/\r\n?/g, "\n")
+      .replaceAll(/\r\n?/g, "\n")
       .replace(/^(?:[ \t]*\n)+/, "")
       .trimEnd()
       .split("\n")

@@ -5,8 +5,8 @@ const MAX_LENGTH = 120;
 export const toFileName = (raw: string): string => {
   let name = raw
     .normalize("NFC")
-    .replace(FORBIDDEN, " ")
-    .replace(/\s+/g, " ")
+    .replaceAll(FORBIDDEN, " ")
+    .replaceAll(/\s+/g, " ")
     .trim()
     .replace(/^\.+/, "");
   if (name.length > MAX_LENGTH) name = name.slice(0, MAX_LENGTH);

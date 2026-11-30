@@ -70,7 +70,7 @@ export const footnotesFor = (
   ];
   const label = new Map(order.map((number, index) => [number, index + 1]));
   return {
-    text: text.replace(MARKER, (marker, digits: string) => {
+    text: text.replaceAll(MARKER, (marker, digits: string) => {
       const next = label.get(Number(digits));
       return next === undefined ? marker : `[^q${next}]`;
     }),

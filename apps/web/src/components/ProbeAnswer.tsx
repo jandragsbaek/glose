@@ -1,5 +1,5 @@
 import { useAtomSet } from "@effect/atom-react";
-import { type Confidence, type Session, type SessionEntry } from "@glose/contracts";
+import type { Confidence, Session, SessionEntry } from "@glose/contracts";
 import * as Exit from "effect/Exit";
 import { type FormEvent, type KeyboardEvent, type RefObject, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -65,7 +65,7 @@ export function useAnswerDraft(open: number | null): {
 
 const dictationOf = () => {
   if (IS_MAC) return "mac";
-  return typeof navigator !== "undefined" && /Windows/.test(navigator.userAgent)
+  return typeof navigator !== "undefined" && navigator.userAgent.includes("Windows")
     ? "windows"
     : "other";
 };

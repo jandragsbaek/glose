@@ -1,9 +1,4 @@
-import {
-  type GraphNode,
-  type GraphView,
-  type ResolvedReference,
-  type Source,
-} from "@glose/contracts";
+import type { GraphNode, GraphView, ResolvedReference, Source } from "@glose/contracts";
 import { Search } from "lucide-react";
 import { useEffect, useId, useRef, useEffectEvent, useState, useSyncExternalStore } from "react";
 
@@ -220,7 +215,7 @@ export function WritingGraph(props: WritingGraphProps) {
           onOpen={(target) => openNode(target, "reader")}
         />
         <GraphLegend
-          cited={cited.length !== 0}
+          cited={cited.length > 0}
           open={open !== null}
           trail={trail.length > 1}
           ai={view.nodes.some(holdsAiText)}

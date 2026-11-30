@@ -333,7 +333,7 @@ const foundOf = ({ article, kept, notes }: Origins, point: AskedPoint): Found =>
 
 const quoteOf = (origins: Origins, point: AskedPoint, found: Found): string | null => {
   if (point.quote === null) return null;
-  if (point.origin === "article") return found.inArticle?.text.replace(/\s+/g, " ") ?? null;
+  if (point.origin === "article") return found.inArticle?.text.replaceAll(/\s+/g, " ") ?? null;
   if (point.origin === "passage") return found.inPassage?.text ?? null;
   if (origins.notes !== null && point.origin === "free-text") return found.inNotes?.text ?? null;
   return findQuote(point.origin === "probe" ? origins.probeText : origins.freeText, point.quote);

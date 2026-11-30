@@ -79,9 +79,13 @@ export const make = (extraEnv: Readonly<Record<string, string>> = {}) =>
             encoding: "utf8",
           },
           (error, stdout, stderr) => {
-            if (error === null) return resume(Effect.succeed(stdout));
+            if (error === null) {
+              resume(Effect.succeed(stdout));
+              return;
+            }
             if (error.code === "ENOENT") {
-              return resume(Effect.fail(new GitMissing()));
+              resume(Effect.fail(new GitMissing()));
+              return;
             }
             const code = typeof error.code === "number" ? error.code : null;
             resume(

@@ -346,13 +346,13 @@ export const graphReferences = (
 export const noteExcerpt = (body: string, words: ReadonlyArray<string> = [], max = 140): string => {
   const text = body
     .replace(/^---[\s\S]*?---\s*/, "")
-    .replace(/\[!ai(?:-part)?\][-+]?/gi, "")
-    .replace(/\[\[([^[\]|]+)\|([^[\]]+)\]\]/g, "$2")
-    .replace(/\[\[([^[\]]+)\]\]/g, "$1")
-    .replace(/^#+\s+/gm, "")
-    .replace(/[*>`]/g, "")
-    .replace(/(^|[^\p{L}\p{N}])_+|_+(?=[^\p{L}\p{N}]|$)/gu, "$1")
-    .replace(/\s+/g, " ")
+    .replaceAll(/\[!ai(?:-part)?\][-+]?/gi, "")
+    .replaceAll(/\[\[([^[\]|]+)\|([^[\]]+)\]\]/g, "$2")
+    .replaceAll(/\[\[([^[\]]+)\]\]/g, "$1")
+    .replaceAll(/^#+\s+/gm, "")
+    .replaceAll(/[*>`]/g, "")
+    .replaceAll(/(^|[^\p{L}\p{N}])_+|_+(?=[^\p{L}\p{N}]|$)/gu, "$1")
+    .replaceAll(/\s+/g, " ")
     .trim();
   const sentences = text.match(/[^.!?]+[.!?]*(?=\s|$)/g) ?? [text];
   const lower = words.map((word) => word.toLocaleLowerCase());
