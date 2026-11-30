@@ -1,3 +1,4 @@
+import { absurd } from "effect";
 import * as Schema from "effect/Schema";
 
 import { type GraphNode, linkKey, MARKDOWN_CODE } from "./graph.ts";
@@ -215,11 +216,14 @@ export const quoteBefore = (body: string, start: number): string | null => {
   const paragraphStart = body.lastIndexOf("\n\n", start);
   const before = body.slice(paragraphStart < 0 ? 0 : paragraphStart, start);
   const match = QUOTE.exec(before);
-  if (!match) return null;
+  if (match === null) return null;
   return match[1] ?? match[2] ?? match[3] ?? match[4] ?? null;
 };
 
 type CitableNode = Pick<GraphNode, "id" | "kind" | "sourceId" | "body" | "page">;
+
+const sourceById = (sourceByKey: ReferenceLookup["sourceByKey"], id: string | null) =>
+  id === null ? null : (sourceByKey.get(linkKey(id)) ?? null);
 
 export interface ReferenceLookup {
   readonly nodeByKey: ReadonlyMap<string, CitableNode>;
@@ -259,11 +263,7 @@ export const resolveWith = (
     const node = nodeByKey.get(linkKey(token.target));
     const directSource = sourceByKey.get(linkKey(token.target)) ?? null;
     const isNote = node !== undefined && node.kind === "note";
-    const source = isNote
-      ? node.sourceId === null
-        ? null
-        : (sourceByKey.get(linkKey(node.sourceId)) ?? null)
-      : directSource;
+    const source = isNote ? sourceById(sourceByKey, node.sourceId) : directSource;
     const page = token.location ?? (isNote ? node.page : null);
     const quote = quoteBefore(body, token.start);
     const problems: Array<ReferenceProblem> = [];
@@ -352,6 +352,8 @@ export const shortCitation = (
       return `${source.familyName} ${yearText(source)}${page === null ? "" : `, ${locationText(source, page, style)}`}`;
     case "chicago":
       return `${source.familyName} ${yearText(source)}${page === null ? "" : `, ${locationText(source, page, style)}`}`;
+    default:
+      return absurd(style);
   }
 };
 
@@ -405,6 +407,8 @@ export const bibliographyEntry = (source: CitedSource, style: CitationStyle): st
       const facts = [source.publisher, yearText(source)].filter((part) => part !== null);
       return `${name}. *${source.title}*. ${facts.join(", ")}.`;
     }
+    default:
+      return absurd(style);
   }
 };
 
@@ -415,16 +419,16 @@ export const citedSources = (
   for (const reference of references) {
     if (reference.source !== null) byId.set(linkKey(reference.source.id), reference.source);
   }
-  return [...byId.values()].sort(
-    (a, b) =>
-      a.familyName.localeCompare(b.familyName, "und") || a.title.localeCompare(b.title, "und"),
-  );
+  return [...byId.values()].sort((a, b) => {
+    const byName = a.familyName.localeCompare(b.familyName, "und");
+    return byName === 0 ? a.title.localeCompare(b.title, "und") : byName;
+  });
 };
 
 const TRANSLITERATIONS: Record<string, string> = { æ: "ae", ø: "oe", å: "aa", ß: "ss" };
 
-export const postSlug = (title: string): string =>
-  title
+export const postSlug = (title: string): string => {
+  const slug = title
     .toLocaleLowerCase("und")
     .replace(/[æøåß]/g, (letter) => TRANSLITERATIONS[letter] ?? letter)
     .normalize("NFKD")
@@ -432,7 +436,9 @@ export const postSlug = (title: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 80)
-    .replace(/-+$/, "") || "post";
+    .replace(/-+$/, "");
+  return slug === "" ? "post" : slug;
+};
 
 export const POSTS_FOLDER = ["src", "_posts"] as const;
 
@@ -477,12 +483,9 @@ export const renderBlogPost = (
                 : noteCitation(reference.source, reference.page)
             }`,
         );
-  const tail =
-    notes.length === 0
-      ? ""
-      : project.referenceForm === "links"
-        ? `\n\n## ${sourcesHeading(project.language)}\n\n${notes.join("\n")}`
-        : `\n\n${notes.join("\n")}`;
+  const heading =
+    project.referenceForm === "links" ? `## ${sourcesHeading(project.language)}\n\n` : "";
+  const tail = notes.length === 0 ? "" : `\n\n${heading}${notes.join("\n")}`;
   const frontmatter = [
     "---",
     "layout: post",

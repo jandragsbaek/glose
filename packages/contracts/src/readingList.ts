@@ -56,5 +56,8 @@ const placeRank = (place: ReadingPlace) => READING_PLACES.indexOf(place);
 export const inRouteOrder = (readings: ReadonlyArray<Reading>): ReadonlyArray<Reading> =>
   readings
     .map((reading, index) => ({ reading, index }))
-    .sort((a, b) => placeRank(a.reading.place) - placeRank(b.reading.place) || a.index - b.index)
+    .sort((a, b) => {
+      const byPlace = placeRank(a.reading.place) - placeRank(b.reading.place);
+      return byPlace === 0 ? a.index - b.index : byPlace;
+    })
     .map(({ reading }) => reading);

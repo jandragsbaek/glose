@@ -65,9 +65,12 @@ export const splitName = (
   const clean = name?.replace(/\s+/g, " ").trim() ?? "";
   if (clean === "") return null;
   const comma = /^([^,]+),\s*(.+)$/.exec(clean);
-  if (comma !== null) return { family: comma[1]!.trim(), given: comma[2]!.trim() };
+  if (comma !== null) {
+    const [, family = "", given = ""] = comma;
+    return { family: family.trim(), given: given.trim() };
+  }
   const parts = clean.split(" ");
-  const family = parts.pop()!;
+  const family = parts.pop() ?? clean;
   return { family, given: parts.length === 0 ? null : parts.join(" ") };
 };
 
@@ -93,7 +96,8 @@ export const pageAuthorship = (
   readonly site: string;
 } => {
   const person = splitName(page.author);
-  const site = page.site?.trim() || hostName(page.url);
+  const siteName = page.site?.trim() ?? "";
+  const site = siteName === "" ? hostName(page.url) : siteName;
   return {
     familyName: person?.family ?? site,
     givenName: person?.given ?? null,

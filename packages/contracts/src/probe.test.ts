@@ -12,7 +12,10 @@ const question = (number: number, topic: string, again: number | null = null): S
   again,
 });
 
-const answer = (question: number, teachMe = false): SessionEntry => ({
+const answer = (
+  question: number,
+  teachMe = false,
+): Extract<SessionEntry, { _tag: "ProbeAnswer" }> => ({
   _tag: "ProbeAnswer",
   question,
   reasoning: "Because.",
@@ -200,10 +203,7 @@ describe("publicEntries", () => {
       select: "one",
       options: ["A", "B"],
     });
-    const answered = publicEntries([
-      choiceQuestion,
-      { ...(answer(1) as Extract<SessionEntry, { _tag: "ProbeAnswer" }>), choice: [1] },
-    ])[0];
+    const answered = publicEntries([choiceQuestion, { ...answer(1), choice: [1] }])[0];
     assert.deepInclude(answered?._tag === "ProbeQuestion" ? answered.choice : {}, { right: [0] });
   });
 
@@ -221,7 +221,7 @@ describe("publicEntries", () => {
       ...streaming,
       { _tag: "ProbeFinished", at: 1 },
       { _tag: "Thinking", text: "B is right.", ms: 1000 },
-      { ...choiceQuestion, number: 2 } as SessionEntry,
+      { ...choiceQuestion, number: 2 },
     ]);
     assert.deepInclude(deeperAfterFinish[4], { text: "" });
     const later = deeperAfterFinish[5];
@@ -238,7 +238,7 @@ describe("publicEntries", () => {
       question(1, "Residue"),
       answer(1),
       thinking("Make A the right option."),
-      { ...choiceQuestion, number: 2 } as SessionEntry,
+      { ...choiceQuestion, number: 2 },
       thinking("A hint without the answer."),
     ];
     assert.deepStrictEqual(

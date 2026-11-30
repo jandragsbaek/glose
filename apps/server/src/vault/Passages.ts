@@ -184,10 +184,10 @@ export const make = Effect.gen(function* () {
     );
     const wordCount = words.split(/\s+/).filter((word) => word !== "").length;
     for (let more = 0; more <= wordCount; more++) {
-      const id = passageFileTitle(source, page, words, more);
+      const id = passageFileTitle({ source, page, words }, more);
       if (!taken.has(linkKey(id))) return id;
     }
-    const base = passageFileTitle(source, page, words, wordCount);
+    const base = passageFileTitle({ source, page, words }, wordCount);
     let n = 2;
     while (taken.has(linkKey(`${base} ${n}`))) n++;
     return `${base} ${n}`;

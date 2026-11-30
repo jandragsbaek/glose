@@ -25,21 +25,20 @@ export const hasOwnText = (kind: SourceKind): boolean => kind === "article" || k
 
 export const citedByContainer = (kind: SourceKind): boolean => kind !== "book";
 
+const probesFirst = (start: ReadingStart | null) => start === "probe" || start === "catch-up";
+
 export const readingStepsOf = (
   start: ReadingStart | null,
   kind: SourceKind = "book",
-): ReadonlyArray<WorkStep> =>
-  kind === "video"
-    ? ["free-text", "extraction", "probe"]
-    : hasOwnText(kind)
-      ? start === "probe" || start === "catch-up"
-        ? ["read", "probe", "extraction"]
-        : ["read", "extraction", "probe"]
-      : start === "probe" || start === "catch-up"
-        ? ["probe", "extraction"]
-        : start === "reading"
-          ? ["passages", "extraction", "probe"]
-          : ["free-text", "extraction", "probe"];
+): ReadonlyArray<WorkStep> => {
+  if (kind === "video") return ["free-text", "extraction", "probe"];
+  if (hasOwnText(kind)) {
+    return probesFirst(start) ? ["read", "probe", "extraction"] : ["read", "extraction", "probe"];
+  }
+  if (probesFirst(start)) return ["probe", "extraction"];
+  if (start === "reading") return ["passages", "extraction", "probe"];
+  return ["free-text", "extraction", "probe"];
+};
 
 export const firstReadingStep = (start: ReadingStart | null, kind: SourceKind): WorkStep =>
   readingStepsOf(start, kind)[0] ?? "free-text";

@@ -58,13 +58,19 @@ export const pageOrder = (page: string | null): number | null => {
 
 const FIRST_WORDS = 6;
 
-export const passageFileTitle = (
-  source: string,
-  page: string | null,
-  words: string,
-  more = 0,
-): string => {
-  const location = page === null ? "" : isPageNumber(page) ? `p. ${page}` : page;
+export interface PassageTitleParts {
+  readonly source: string;
+  readonly page: string | null;
+  readonly words: string;
+}
+
+const locationLabel = (page: string | null) => {
+  if (page === null) return "";
+  return isPageNumber(page) ? `p. ${page}` : page;
+};
+
+export const passageFileTitle = ({ source, page, words }: PassageTitleParts, more = 0): string => {
+  const location = locationLabel(page);
   const opening = words
     .replace(/[[\]|#^]/g, " ")
     .split(/\s+/)

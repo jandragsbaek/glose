@@ -6,6 +6,7 @@ import {
   recommended,
   tests,
   theming,
+  tigerStyle,
   uiText,
 } from "@jandragsbaek/oxlint-plugin/presets";
 import "vite-plus/test/config";
@@ -22,6 +23,31 @@ const GENERATED_AND_BUILD_OUTPUT = [
 ];
 
 const REACT_SOURCES = ["apps/web/src/**"];
+
+const BEFORE_TIGER_STYLE = ["apps/**"];
+const TIGER_STYLE_RULES_NOT_YET_MET = [
+  "eslint/curly",
+  "eslint/max-depth",
+  "eslint/max-lines-per-function",
+  "eslint/max-nested-callbacks",
+  "eslint/max-params",
+  "eslint/no-await-in-loop",
+  "eslint/no-bitwise",
+  "eslint/no-empty",
+  "eslint/no-negated-condition",
+  "eslint/no-nested-ternary",
+  "typescript/consistent-return",
+  "typescript/no-base-to-string",
+  "typescript/no-misused-promises",
+  "typescript/no-misused-spread",
+  "typescript/no-non-null-assertion",
+  "typescript/no-unnecessary-type-arguments",
+  "typescript/no-unnecessary-type-assertion",
+  "typescript/no-unsafe-type-assertion",
+  "typescript/no-useless-default-assignment",
+  "typescript/strict-boolean-expressions",
+  "typescript/switch-exhaustiveness-check",
+];
 const tsx = (globs: ReadonlyArray<string>) => globs.map((glob) => `${glob}/*.{ts,tsx}`);
 
 export default defineConfig({
@@ -36,7 +62,7 @@ export default defineConfig({
     ],
     hookTimeout: 60_000,
     testTimeout: 60_000,
-    allowOnly: !process.env.CI,
+    allowOnly: (process.env.CI ?? "") === "",
     retry: 0,
     fakeTimers: {
       toFake: [
@@ -65,6 +91,7 @@ export default defineConfig({
   lint: {
     extends: [
       recommended,
+      tigerStyle,
       tests,
       effect,
       react,
@@ -81,9 +108,14 @@ export default defineConfig({
           "Every user-facing string goes through the EN/DA message catalogs. Move this text to apps/web/src/i18n and read it with useT().",
       }),
     ],
+    overrides: [
+      {
+        files: BEFORE_TIGER_STYLE,
+        rules: Object.fromEntries(TIGER_STYLE_RULES_NOT_YET_MET.map((rule) => [rule, "off"])),
+      },
+    ],
     ignorePatterns: GENERATED_AND_BUILD_OUTPUT,
     options: {
-      typeAware: false,
       typeCheck: false,
     },
   },

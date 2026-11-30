@@ -5,6 +5,8 @@ import {
   type Inline,
   plainOf,
 } from "./articleInline.ts";
+import { absurd } from "effect";
+
 import { parseArticle } from "./article.ts";
 
 export type PassageEdit =
@@ -35,22 +37,33 @@ const nextGloseLabel = (footnotes: ReadonlyMap<string, string>) => {
   return `${GLOSE_NOTE}${number}`;
 };
 
-const splice = (text: string, at: number, remove: number, insert: string) =>
-  text.slice(0, at) + insert + text.slice(at + remove);
+const insertAt = (text: string, at: number, insert: string) =>
+  text.slice(0, at) + insert + text.slice(at);
 
-export const markPassage = (
-  markdown: string,
-  n: number,
-  start: number,
-  end: number,
-): PassageEdit => {
+const removeAt = (text: string, at: number, length: number) =>
+  text.slice(0, at) + text.slice(at + length);
+
+const rawAt = (unit: ArticleUnit, at: number) => {
+  const raw = unit.rawOf[at];
+  if (raw === undefined) throw new RangeError(`Paragraph ${unit.n} has no offset ${at}`);
+  return raw;
+};
+
+export interface PassageStretch {
+  readonly paragraph: number;
+  readonly start: number;
+  readonly end: number;
+}
+
+export const markPassage = (markdown: string, stretch: PassageStretch): PassageEdit => {
+  const { paragraph: n, start, end } = stretch;
   const article = parseArticle(markdown);
   const unit = article.units[n - 1];
   if (unit === undefined) return { _tag: "Refused", reason: "not-found" };
   let from = Math.max(0, Math.min(start, end));
   let to = Math.min(unit.plain.length, Math.max(start, end));
-  while (from < to && /\s/.test(unit.plain[from]!)) from++;
-  while (to > from && /\s/.test(unit.plain[to - 1]!)) to--;
+  while (from < to && /\s/.test(unit.plain.charAt(from))) from++;
+  while (to > from && /\s/.test(unit.plain.charAt(to - 1))) to--;
   if (from >= to) return { _tag: "Refused", reason: "empty" };
   while (from > 0 && inWord(unit.plain[from - 1]) && inWord(unit.plain[from])) from--;
   while (to < unit.plain.length && inWord(unit.plain[to - 1]) && inWord(unit.plain[to])) to++;
@@ -71,9 +84,11 @@ export const markPassage = (
     last.inline.kind === "text" && last.inline.to - last.inline.from === last.inline.text.length
       ? last.inline.from + (to - last.start)
       : last.inline.to;
-  const rawStart = unit.rawOf[contentStart]!;
-  const rawEnd = unit.rawOf[contentEnd]!;
-  const edited = splice(splice(markdown, rawEnd, 0, "=="), rawStart, 0, "==");
+  const edited = insertAt(
+    insertAt(markdown, rawAt(unit, contentEnd), "=="),
+    rawAt(unit, contentStart),
+    "==",
+  );
   const before = unit.inlines.filter(
     (inline) => inline.kind === "highlight" && inline.from < contentStart,
   ).length;
@@ -85,8 +100,7 @@ const locate = (article: Article, id: string) => {
   const unit = n === undefined ? undefined : article.units[n - 1];
   if (unit === undefined || k === undefined) return null;
   let count = 0;
-  for (let at = 0; at < unit.inlines.length; at++) {
-    const inline = unit.inlines[at]!;
+  for (const [at, inline] of unit.inlines.entries()) {
     if (inline.kind !== "highlight") continue;
     count++;
     if (count !== k) continue;
@@ -125,10 +139,10 @@ export const removePassage = (markdown: string, id: string): PassageEdit => {
     if (span !== null) {
       edited = (edited.slice(0, span.start) + edited.slice(span.end)).replace(/\n{3,}$/, "\n\n");
     }
-    edited = splice(edited, unit.rawOf[note.from]!, note.to - note.from, "");
+    edited = removeAt(edited, rawAt(unit, note.from), note.to - note.from);
   }
-  edited = splice(edited, unit.rawOf[inline.to - 2]!, 2, "");
-  edited = splice(edited, unit.rawOf[inline.from]!, 2, "");
+  edited = removeAt(edited, rawAt(unit, inline.to - 2), 2);
+  edited = removeAt(edited, rawAt(unit, inline.from), 2);
   return { _tag: "Edited", markdown: edited.replace(/\s*$/, "\n"), passage: null };
 };
 
@@ -143,7 +157,7 @@ export const setPassageWords = (markdown: string, id: string, words: string): Pa
     if (text === "") {
       let edited = markdown;
       if (span !== null) edited = edited.slice(0, span.start) + edited.slice(span.end);
-      edited = splice(edited, unit.rawOf[note.from]!, note.to - note.from, "");
+      edited = removeAt(edited, rawAt(unit, note.from), note.to - note.from);
       return { _tag: "Edited", markdown: edited.replace(/\s*$/, "\n"), passage: id };
     }
     if (span !== null) {
@@ -164,7 +178,7 @@ export const setPassageWords = (markdown: string, id: string, words: string): Pa
   }
   if (text === "") return { _tag: "Edited", markdown, passage: id };
   const label = nextGloseLabel(article.footnotes);
-  const withRef = splice(markdown, unit.rawOf[inline.to]!, 0, `[^${label}]`);
+  const withRef = insertAt(markdown, rawAt(unit, inline.to), `[^${label}]`);
   return {
     _tag: "Edited",
     markdown: `${withRef.replace(/\s*$/, "")}\n\n${renderFootnote(label, text)}\n`,
@@ -219,6 +233,8 @@ export const articleForAi = (article: Article): string =>
           return [`[image: ${block.alt}]`];
         case "rule":
           return ["---"];
+        default:
+          return absurd(block);
       }
     })
     .join("\n\n");

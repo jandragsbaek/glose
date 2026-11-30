@@ -4,7 +4,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
-import { countOption, generateVault } from "./generate-vault.mjs";
+import { countOption, generateVault } from "./generate-vault.ts";
 
 const root = NodePath.resolve(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)), "..");
 const nodes = countOption(
@@ -32,10 +32,12 @@ if (!keep) {
 }
 
 const settingsFile = NodePath.join(dataDir, "settings.json");
-let language = null;
+let language: unknown = null;
 try {
   language = JSON.parse(NodeFS.readFileSync(settingsFile, "utf8")).language ?? null;
-} catch {}
+} catch {
+  language = null;
+}
 NodeFS.mkdirSync(dataDir, { recursive: true });
 NodeFS.writeFileSync(settingsFile, JSON.stringify({ language, vaultFolder }));
 
@@ -50,7 +52,7 @@ const child = NodeChildProcess.spawn("pnpm", ["run", script], {
 });
 
 child.on("exit", (code, signal) => {
-  if (signal) {
+  if (signal !== null) {
     process.kill(process.pid, signal);
     return;
   }

@@ -48,12 +48,10 @@ export const CardScore = Schema.Struct({
 });
 export type CardScore = typeof CardScore.Type;
 
-export const gradeOf = (checks: ReadonlyArray<Check>): Grade =>
-  checks.some((check) => check.verdict === "fail")
-    ? "poor"
-    : checks.some((check) => check.verdict === "warn")
-      ? "fix"
-      : "good";
+export const gradeOf = (checks: ReadonlyArray<Check>): Grade => {
+  if (checks.some((check) => check.verdict === "fail")) return "poor";
+  return checks.some((check) => check.verdict === "warn") ? "fix" : "good";
+};
 
 export const scoreOf = (checks: ReadonlyArray<Check>, judge: JudgeState): CardScore => ({
   grade: gradeOf(checks),
@@ -83,11 +81,20 @@ const LIST_QUESTION =
   /\b(list|enumerate|name all|name the (three|four|five|six|seven|eight|nine|ten|\d+)|what are the (three|four|five|six|seven|eight|nine|ten|\d+)|nævn|opregn|hvad er de (tre|fire|fem|seks|syv|otte|ni|ti|\d+))\b/iu;
 const LIST_LINE = /^\s*([-*+]|\d+[.)])\s+\S/gmu;
 
-const verdictByCount = (count: number, limit: number): Verdict =>
-  count > limit * 2 ? "fail" : count > limit ? "warn" : "pass";
+const verdictByCount = (count: number, limit: number): Verdict => {
+  if (count > limit * 2) return "fail";
+  return count > limit ? "warn" : "pass";
+};
 
-const worst = (...verdicts: ReadonlyArray<Verdict>): Verdict =>
-  verdicts.includes("fail") ? "fail" : verdicts.includes("warn") ? "warn" : "pass";
+const worst = (...verdicts: ReadonlyArray<Verdict>): Verdict => {
+  if (verdicts.includes("fail")) return "fail";
+  return verdicts.includes("warn") ? "warn" : "pass";
+};
+
+const listVerdict = (listLines: number, looksLikeList: boolean): Verdict => {
+  if (listLines >= 3) return "fail";
+  return looksLikeList ? "warn" : "pass";
+};
 
 const rule = (id: RuleCheckId, verdict: Verdict): Check => ({ id, verdict, note: null });
 
@@ -133,10 +140,7 @@ export const ruleChecks = (card: CardText, others: ReadonlyArray<CardText> = [])
         verdictByCount(words(answer).length, ANSWER_WORDS),
       ),
     ),
-    rule(
-      "no-list",
-      listLines >= 3 ? "fail" : shortItems || LIST_QUESTION.test(question) ? "warn" : "pass",
-    ),
+    rule("no-list", listVerdict(listLines, shortItems || LIST_QUESTION.test(question))),
     rule("no-giveaway", givenAway ? "warn" : "pass"),
     rule("distinct", confusable ? "warn" : "pass"),
   ];

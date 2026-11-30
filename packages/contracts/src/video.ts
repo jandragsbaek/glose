@@ -25,21 +25,19 @@ const urlOf = (address: string): URL | null => {
   }
 };
 
+const idInUrl = (url: URL): string | null | undefined => {
+  const host = url.hostname.toLowerCase();
+  const parts = url.pathname.split("/").filter((part) => part !== "");
+  if (host === "youtu.be") return parts[0];
+  if (!WATCH_HOSTS.has(host)) return undefined;
+  if (parts[0] === "watch") return url.searchParams.get("v");
+  return PATH_KINDS.has(parts[0] ?? "") ? parts[1] : undefined;
+};
+
 export const youtubeId = (address: string): string | null => {
   const url = urlOf(address);
   if (url === null || (url.protocol !== "https:" && url.protocol !== "http:")) return null;
-  const host = url.hostname.toLowerCase();
-  const parts = url.pathname.split("/").filter((part) => part !== "");
-  const id =
-    host === "youtu.be"
-      ? parts[0]
-      : WATCH_HOSTS.has(host)
-        ? parts[0] === "watch"
-          ? url.searchParams.get("v")
-          : PATH_KINDS.has(parts[0] ?? "")
-            ? parts[1]
-            : undefined
-        : undefined;
+  const id = idInUrl(url);
   return id !== undefined && id !== null && VIDEO_ID.test(id) ? id : null;
 };
 
@@ -63,9 +61,9 @@ export const timestampSeconds = (text: string): number | null => {
   const match = TIMESTAMP.exec(text.trim());
   if (match === null) return null;
   const [, hours, minutesOfHour, minutes, seconds] = match;
-  return hours !== undefined
-    ? Number(hours) * 3600 + Number(minutesOfHour) * 60 + Number(seconds)
-    : Number(minutes) * 60 + Number(seconds);
+  return hours === undefined
+    ? Number(minutes) * 60 + Number(seconds)
+    : Number(hours) * 3600 + Number(minutesOfHour) * 60 + Number(seconds);
 };
 
 export const isTimestamp = (location: string): boolean => timestampSeconds(location) !== null;

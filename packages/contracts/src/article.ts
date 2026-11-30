@@ -47,12 +47,13 @@ const startsBlock = (line: Line, next: Line | undefined) =>
   FOOTNOTE.test(line.text) ||
   (line.text.includes("|") && next !== undefined && TABLE_SEPARATOR.test(next.text));
 
-const unitContent = (parts: ReadonlyArray<{ readonly text: string; readonly start: number }>) => {
+const unitContent = (parts: ReadonlyArray<Line>) => {
   let content = "";
   const rawOf: number[] = [];
   parts.forEach((part, index) => {
-    if (index > 0) {
-      rawOf.push(parts[index - 1]!.start + parts[index - 1]!.text.length);
+    const previous = parts[index - 1];
+    if (previous !== undefined) {
+      rawOf.push(previous.start + previous.text.length);
       content += "\n";
     }
     for (let at = 0; at < part.text.length; at++) rawOf.push(part.start + at);
@@ -63,9 +64,9 @@ const unitContent = (parts: ReadonlyArray<{ readonly text: string; readonly star
   return { content, rawOf };
 };
 
-const trimParts = (parts: ReadonlyArray<{ readonly text: string; readonly start: number }>) =>
+const trimParts = (parts: ReadonlyArray<Line>) =>
   parts.map((part) => {
-    const lead = /^\s*/.exec(part.text)![0].length;
+    const lead = part.text.length - part.text.trimStart().length;
     const text = part.text.slice(lead).replace(/\s+$/, "");
     return { text, start: part.start + lead };
   });
@@ -77,190 +78,260 @@ const tableCells = (line: Line) => {
 
 const slugText = (inlines: ReadonlyArray<Inline>) => plainOf(inlines).replace(/\s+/g, " ").trim();
 
-export const parseArticle = (markdown: string): Article => {
-  const frontmatter = FRONTMATTER.exec(markdown);
-  const lines = linesOf(markdown, frontmatter === null ? 0 : frontmatter[0].length);
-  const blocks: ArticleBlock[] = [];
-  const units: ArticleUnit[] = [];
-  const footnotes = new Map<string, string>();
-  const headings: Array<{ title: string; level: number; firstUnit: number }> = [];
+interface Heading {
+  readonly title: string;
+  readonly level: number;
+  readonly firstUnit: number;
+}
 
-  const makeUnit = (parts: ReadonlyArray<{ readonly text: string; readonly start: number }>) => {
-    const { content, rawOf } = unitContent(trimParts(parts));
-    const inlines = parseInlines(content);
-    const unit: ArticleUnit = {
-      n: units.length + 1,
-      content,
-      rawOf,
-      inlines,
-      plain: plainOf(inlines),
-    };
-    units.push(unit);
-    return unit;
+interface Parser {
+  readonly lines: ReadonlyArray<Line>;
+  index: number;
+  readonly blocks: ArticleBlock[];
+  readonly units: ArticleUnit[];
+  readonly footnotes: Map<string, string>;
+  readonly headings: Heading[];
+}
+
+type BlockParser = (parser: Parser, line: Line) => boolean;
+
+const peek = (parser: Parser, ahead = 0): Line | undefined => parser.lines[parser.index + ahead];
+
+const takeWhile = (parser: Parser, keep: (line: Line, next: Line | undefined) => boolean) => {
+  const taken: Line[] = [];
+  for (
+    let line = peek(parser);
+    line !== undefined && keep(line, peek(parser, 1));
+    line = peek(parser)
+  ) {
+    taken.push(line);
+    parser.index++;
+  }
+  return taken;
+};
+
+const makeUnit = (parser: Parser, parts: ReadonlyArray<Line>): ArticleUnit => {
+  const { content, rawOf } = unitContent(trimParts(parts));
+  const inlines = parseInlines(content);
+  const unit: ArticleUnit = {
+    n: parser.units.length + 1,
+    content,
+    rawOf,
+    inlines,
+    plain: plainOf(inlines),
   };
+  parser.units.push(unit);
+  return unit;
+};
 
-  let index = 0;
-  while (index < lines.length) {
-    const line = lines[index]!;
-    if (blank(line)) {
-      index++;
-      continue;
-    }
-    const fence = FENCE.exec(line.text);
-    if (fence !== null) {
-      const marker = fence[1]!;
-      const body: string[] = [];
-      index++;
-      while (index < lines.length && !lines[index]!.text.trimStart().startsWith(marker)) {
-        body.push(lines[index]!.text);
-        index++;
-      }
-      index++;
-      blocks.push({ kind: "code", lang: fence[2] ?? "", text: body.join("\n") });
-      continue;
-    }
-    const heading = HEADING.exec(line.text);
-    if (heading !== null) {
-      const content = heading[2] ?? "";
-      const inlines = parseInlines(content);
-      const text = slugText(inlines);
-      headings.push({ title: text, level: heading[1]!.length, firstUnit: units.length + 1 });
-      blocks.push({
-        kind: "heading",
-        level: heading[1]!.length,
-        inlines,
-        text,
-        section: headings.length - 1,
-      });
-      index++;
-      continue;
-    }
-    if (RULE.test(line.text)) {
-      blocks.push({ kind: "rule" });
-      index++;
-      continue;
-    }
-    const footnote = FOOTNOTE.exec(line.text);
-    if (footnote !== null) {
-      const body = [line.text.slice(footnote[0].length)];
-      index++;
-      while (index < lines.length) {
-        const next = lines[index]!;
-        if (/^( {4}|\t)/.test(next.text)) body.push(next.text.replace(/^( {4}|\t)/, ""));
-        else if (blank(next) && /^( {4}|\t)/.test(lines[index + 1]?.text ?? "")) body.push("");
-        else break;
-        index++;
-      }
-      footnotes.set(footnote[1]!, body.join("\n").trim());
-      continue;
-    }
-    if (line.text.includes("|") && TABLE_SEPARATOR.test(lines[index + 1]?.text ?? "")) {
-      const head = tableCells(line);
-      const rows: Array<ReadonlyArray<ReadonlyArray<Inline>>> = [];
-      index += 2;
-      while (index < lines.length && !blank(lines[index]) && lines[index]!.text.includes("|")) {
-        rows.push(tableCells(lines[index]!));
-        index++;
-      }
-      blocks.push({ kind: "table", head, rows });
-      continue;
-    }
-    if (IMAGE_LINE.test(line.text)) {
-      const image = parseInlines(line.text.trim()).find((inline) => inline.kind === "image");
-      if (image?.kind === "image") blocks.push({ kind: "image", alt: image.alt, src: image.src });
-      index++;
-      continue;
-    }
-    if (QUOTE.test(line.text)) {
-      const quoted: Line[] = [];
-      while (index < lines.length && QUOTE.test(lines[index]!.text)) {
-        const prefix = QUOTE.exec(lines[index]!.text)![0].length;
-        quoted.push({
-          text: lines[index]!.text.slice(prefix),
-          start: lines[index]!.start + prefix,
-        });
-        index++;
-      }
-      const quoteUnits: ArticleUnit[] = [];
-      let run: Line[] = [];
-      for (const part of [...quoted, { text: "", start: 0 }]) {
-        if (part.text.trim() === "") {
-          if (run.length > 0) quoteUnits.push(makeUnit(run));
-          run = [];
-        } else run.push(part);
-      }
-      blocks.push({ kind: "quote", units: quoteUnits });
-      continue;
-    }
-    const list = LIST.exec(line.text);
-    if (list !== null) {
-      const ordered = /\d/.test(list[2]!);
-      const items: ListItem[] = [];
-      const indents: number[] = [];
-      while (index < lines.length) {
-        const item = LIST.exec(lines[index]!.text);
-        if (item === null) break;
-        const indent = item[1]!.length;
-        while (indents.length > 0 && indents.at(-1)! > indent) indents.pop();
-        if (indents.length === 0 || indents.at(-1)! < indent) indents.push(indent);
-        const parts: Line[] = [
-          {
-            text: lines[index]!.text.slice(item[0].length),
-            start: lines[index]!.start + item[0].length,
-          },
-        ];
-        index++;
-        while (
-          index < lines.length &&
-          !blank(lines[index]) &&
-          !LIST.test(lines[index]!.text) &&
-          !startsBlock(lines[index]!, lines[index + 1])
-        ) {
-          parts.push(lines[index]!);
-          index++;
-        }
-        items.push({ depth: indents.length - 1, unit: makeUnit(parts) });
-        if (blank(lines[index]) && LIST.test(lines[index + 1]?.text ?? "")) index++;
-      }
-      blocks.push({ kind: "list", ordered, items });
-      continue;
-    }
-    const parts: Line[] = [line];
-    index++;
-    while (
-      index < lines.length &&
-      !blank(lines[index]) &&
-      !startsBlock(lines[index]!, lines[index + 1])
-    ) {
-      parts.push(lines[index]!);
-      index++;
-    }
-    blocks.push({ kind: "paragraph", unit: makeUnit(parts) });
+const skipBlank: BlockParser = (parser, line) => {
+  if (!blank(line)) return false;
+  parser.index++;
+  return true;
+};
+
+const parseFence: BlockParser = (parser, line) => {
+  const fence = FENCE.exec(line.text);
+  if (fence === null) return false;
+  const [, marker = "", lang = ""] = fence;
+  parser.index++;
+  const body = takeWhile(parser, (next) => !next.text.trimStart().startsWith(marker));
+  parser.index++;
+  parser.blocks.push({ kind: "code", lang, text: body.map((next) => next.text).join("\n") });
+  return true;
+};
+
+const parseHeading: BlockParser = (parser, line) => {
+  const heading = HEADING.exec(line.text);
+  if (heading === null) return false;
+  const [, hashes = "", content = ""] = heading;
+  const inlines = parseInlines(content);
+  const text = slugText(inlines);
+  parser.headings.push({ title: text, level: hashes.length, firstUnit: parser.units.length + 1 });
+  parser.blocks.push({
+    kind: "heading",
+    level: hashes.length,
+    inlines,
+    text,
+    section: parser.headings.length - 1,
+  });
+  parser.index++;
+  return true;
+};
+
+const parseRule: BlockParser = (parser, line) => {
+  if (!RULE.test(line.text)) return false;
+  parser.blocks.push({ kind: "rule" });
+  parser.index++;
+  return true;
+};
+
+const INDENTED = /^( {4}|\t)/;
+
+const footnoteLine = (line: Line | undefined, next: Line | undefined): string | null => {
+  if (line === undefined) return null;
+  if (INDENTED.test(line.text)) return line.text.replace(INDENTED, "");
+  if (blank(line) && INDENTED.test(next?.text ?? "")) return "";
+  return null;
+};
+
+const parseFootnote: BlockParser = (parser, line) => {
+  const footnote = FOOTNOTE.exec(line.text);
+  if (footnote === null) return false;
+  const [marker, label = ""] = footnote;
+  const body = [line.text.slice(marker.length)];
+  parser.index++;
+  for (
+    let next = footnoteLine(peek(parser), peek(parser, 1));
+    next !== null;
+    next = footnoteLine(peek(parser), peek(parser, 1))
+  ) {
+    body.push(next);
+    parser.index++;
   }
+  parser.footnotes.set(label, body.join("\n").trim());
+  return true;
+};
 
+const parseTable: BlockParser = (parser, line) => {
+  if (!line.text.includes("|") || !TABLE_SEPARATOR.test(peek(parser, 1)?.text ?? "")) return false;
+  parser.index += 2;
+  const rows = takeWhile(parser, (next) => !blank(next) && next.text.includes("|"));
+  parser.blocks.push({ kind: "table", head: tableCells(line), rows: rows.map(tableCells) });
+  return true;
+};
+
+const parseImage: BlockParser = (parser, line) => {
+  if (!IMAGE_LINE.test(line.text)) return false;
+  const image = parseInlines(line.text.trim()).find((inline) => inline.kind === "image");
+  if (image?.kind === "image") {
+    parser.blocks.push({ kind: "image", alt: image.alt, src: image.src });
+  }
+  parser.index++;
+  return true;
+};
+
+const unquote = (line: Line): Line => {
+  const prefix = QUOTE.exec(line.text)?.[0].length ?? 0;
+  return { text: line.text.slice(prefix), start: line.start + prefix };
+};
+
+const paragraphRuns = (lines: ReadonlyArray<Line>) => {
+  const runs: Line[][] = [];
+  let run: Line[] = [];
+  for (const part of [...lines, { text: "", start: 0 }]) {
+    if (part.text.trim() !== "") {
+      run.push(part);
+      continue;
+    }
+    if (run.length > 0) runs.push(run);
+    run = [];
+  }
+  return runs;
+};
+
+const parseQuote: BlockParser = (parser, line) => {
+  if (!QUOTE.test(line.text)) return false;
+  const quoted = takeWhile(parser, (next) => QUOTE.test(next.text)).map(unquote);
+  const units = paragraphRuns(quoted).map((run) => makeUnit(parser, run));
+  parser.blocks.push({ kind: "quote", units });
+  return true;
+};
+
+const depthOf = (indents: number[], indent: number) => {
+  let top = indents.at(-1);
+  while (top !== undefined && top > indent) {
+    indents.pop();
+    top = indents.at(-1);
+  }
+  if (top === undefined || top < indent) indents.push(indent);
+  return indents.length - 1;
+};
+
+const continuesItem = (line: Line, next: Line | undefined) =>
+  !blank(line) && !LIST.test(line.text) && !startsBlock(line, next);
+
+const parseListItem = (parser: Parser, indents: number[]): ListItem | null => {
+  const line = peek(parser);
+  if (line === undefined) return null;
+  const item = LIST.exec(line.text);
+  if (item === null) return null;
+  const [marker, lead = ""] = item;
+  const depth = depthOf(indents, lead.length);
+  parser.index++;
+  const first = { text: line.text.slice(marker.length), start: line.start + marker.length };
+  const unit = makeUnit(parser, [first, ...takeWhile(parser, continuesItem)]);
+  if (blank(peek(parser)) && LIST.test(peek(parser, 1)?.text ?? "")) parser.index++;
+  return { depth, unit };
+};
+
+const parseList: BlockParser = (parser, line) => {
+  const list = LIST.exec(line.text);
+  if (list === null) return false;
+  const ordered = /\d/.test(list[2] ?? "");
+  const items: ListItem[] = [];
+  const indents: number[] = [];
+  for (
+    let item = parseListItem(parser, indents);
+    item !== null;
+    item = parseListItem(parser, indents)
+  ) {
+    items.push(item);
+  }
+  parser.blocks.push({ kind: "list", ordered, items });
+  return true;
+};
+
+const parseParagraph: BlockParser = (parser, line) => {
+  parser.index++;
+  const rest = takeWhile(parser, (next, after) => !blank(next) && !startsBlock(next, after));
+  parser.blocks.push({ kind: "paragraph", unit: makeUnit(parser, [line, ...rest]) });
+  return true;
+};
+
+const BLOCK_PARSERS: ReadonlyArray<BlockParser> = [
+  skipBlank,
+  parseFence,
+  parseHeading,
+  parseRule,
+  parseFootnote,
+  parseTable,
+  parseImage,
+  parseQuote,
+  parseList,
+  parseParagraph,
+];
+
+const parseBlocks = (parser: Parser) => {
+  for (let line = peek(parser); line !== undefined; line = peek(parser)) {
+    const current = line;
+    BLOCK_PARSERS.some((parse) => parse(parser, current));
+  }
+};
+
+const unitPassages = (unit: ArticleUnit, footnotes: ReadonlyMap<string, string>) => {
   const passages: ArticlePassage[] = [];
-  for (const unit of units) {
-    let count = 0;
-    let plainAt = 0;
-    unit.inlines.forEach((inline, at) => {
-      const start = plainAt;
-      plainAt += plainOf([inline]).length;
-      if (inline.kind !== "highlight") return;
-      count++;
-      const next = unit.inlines[at + 1];
-      const label = next?.kind === "note" && next.label.startsWith(GLOSE_NOTE) ? next.label : null;
-      passages.push({
-        id: `${unit.n}.${count}`,
-        n: unit.n,
-        at: start,
-        text: plainOf(inline.children).replace(/\s+/g, " ").trim(),
-        words: label === null ? null : (footnotes.get(label) ?? null),
-      });
+  let plainAt = 0;
+  unit.inlines.forEach((inline, at) => {
+    const start = plainAt;
+    plainAt += plainOf([inline]).length;
+    if (inline.kind !== "highlight") return;
+    const next = unit.inlines[at + 1];
+    const label = next?.kind === "note" && next.label.startsWith(GLOSE_NOTE) ? next.label : null;
+    passages.push({
+      id: `${unit.n}.${passages.length + 1}`,
+      n: unit.n,
+      at: start,
+      text: plainOf(inline.children).replace(/\s+/g, " ").trim(),
+      words: label === null ? null : (footnotes.get(label) ?? null),
     });
-  }
+  });
+  return passages;
+};
 
-  const sections: ArticleSection[] = headings.map((heading, at) => {
-    const nextFirst = headings[at + 1]?.firstUnit ?? units.length + 1;
+const sectionsOf = (headings: ReadonlyArray<Heading>, unitCount: number): ArticleSection[] =>
+  headings.map((heading, at) => {
+    const nextFirst = headings[at + 1]?.firstUnit ?? unitCount + 1;
     const last = nextFirst - 1;
     return {
       title: heading.title,
@@ -270,11 +341,26 @@ export const parseArticle = (markdown: string): Article => {
     };
   });
 
-  const words = units.reduce(
+const wordCount = (units: ReadonlyArray<ArticleUnit>) =>
+  units.reduce(
     (sum, unit) =>
       sum + unit.plain.split(/\s+/u).filter((word) => /[\p{L}\p{N}]/u.test(word)).length,
     0,
   );
 
-  return { blocks, units, passages, sections, footnotes, words };
+export const parseArticle = (markdown: string): Article => {
+  const frontmatter = FRONTMATTER.exec(markdown);
+  const parser: Parser = {
+    lines: linesOf(markdown, frontmatter === null ? 0 : frontmatter[0].length),
+    index: 0,
+    blocks: [],
+    units: [],
+    footnotes: new Map(),
+    headings: [],
+  };
+  parseBlocks(parser);
+  const { blocks, units, footnotes, headings } = parser;
+  const passages = units.flatMap((unit) => unitPassages(unit, footnotes));
+  const sections = sectionsOf(headings, units.length);
+  return { blocks, units, passages, sections, footnotes, words: wordCount(units) };
 };

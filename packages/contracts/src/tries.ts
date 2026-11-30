@@ -106,8 +106,7 @@ const normalize = (group: TryGroup): TryGroup | null => {
 
 const nearest = (
   body: string,
-  text: string,
-  at: number,
+  { text, at }: { readonly text: string; readonly at: number },
   free: (start: number, end: number) => boolean,
 ) => {
   let best: number | null = null;
@@ -137,7 +136,7 @@ export const anchorTries = (
   }
   for (const group of clean) {
     if (kept.includes(group)) continue;
-    const at = nearest(body, shownTry(group), group.at, free);
+    const at = nearest(body, { text: shownTry(group), at: group.at }, free);
     if (at !== null) kept.push({ ...group, at });
   }
   return kept.sort((a, b) => a.at - b.at);

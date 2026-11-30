@@ -39,9 +39,9 @@ so it also opens as an Obsidian vault.
 
 `pnpm dev:demo:large` uses its own temp folder. It copies `demo/Vault` and adds generated
 Sources, Notes, People and Passages until the Graph has 10,000 nodes (`-- --nodes 50000` for
-another size). The generated files are not kept in the repo: `scripts/generate-vault.mjs` writes
+another size). The generated files are not kept in the repo: `scripts/generate-vault.ts` writes
 them from the word lists in `scripts/sample-words.json`, and the same seed always gives the same
-files. Run it alone to fill any folder: `node scripts/generate-vault.mjs <folder> --nodes 10000`.
+files. Run it alone to fill any folder: `node scripts/generate-vault.ts <folder> --nodes 10000`.
 
 The app as it ships, where Electron starts the built server itself:
 

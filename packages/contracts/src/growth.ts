@@ -37,8 +37,9 @@ export const localDay = (time: number): string => {
 const DAY = /^(\d{4}-\d{2}-\d{2})(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/;
 
 export const dayOf = (value: unknown): string | null => {
-  if (value instanceof Date)
+  if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? null : localDay(value.getTime());
+  }
   if (typeof value !== "string") return null;
   return DAY.exec(value.trim())?.[1] ?? null;
 };

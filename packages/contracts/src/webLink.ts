@@ -31,6 +31,22 @@ const closingBracket = (body: string, open: number) => {
   return -1;
 };
 
+const bareDestinationEnd = (body: string, from: number) => {
+  let depth = 0;
+  let at = from;
+  for (; at < body.length; at++) {
+    const char = body[at] ?? "";
+    if (char === "\\") {
+      at += 1;
+      continue;
+    }
+    if (/\s/u.test(char) || (char === ")" && depth === 0)) break;
+    if (char === "(") depth += 1;
+    if (char === ")") depth -= 1;
+  }
+  return depth === 0 ? at : -1;
+};
+
 const destination = (
   body: string,
   open: number,
@@ -44,23 +60,10 @@ const destination = (
     address = body.slice(at + 1, close);
     at = close + 1;
   } else {
-    const from = at;
-    let depth = 0;
-    for (; at < body.length; at++) {
-      const char = body[at] ?? "";
-      if (char === "\\") {
-        at += 1;
-        continue;
-      }
-      if (/\s/u.test(char)) break;
-      if (char === "(") depth += 1;
-      else if (char === ")") {
-        if (depth === 0) break;
-        depth -= 1;
-      }
-    }
-    if (depth !== 0) return null;
-    address = body.slice(from, at);
+    const end = bareDestinationEnd(body, at);
+    if (end < 0) return null;
+    address = body.slice(at, end);
+    at = end;
   }
   const title = TITLE.exec(body.slice(at));
   if (title !== null && /\s/u.test(body[at] ?? "")) at += title[0].length;
@@ -73,8 +76,9 @@ export const findWebLinks = (body: string): ReadonlyArray<WebLinkToken> => {
   const hide = (from: number, to: number) => {
     text = text.slice(0, from) + " ".repeat(to - from) + text.slice(to);
   };
-  for (const match of body.matchAll(MARKDOWN_CODE))
+  for (const match of body.matchAll(MARKDOWN_CODE)) {
     hide(match.index, match.index + match[0].length);
+  }
   for (const token of findReferences(body)) hide(token.start, token.end);
   const out: Array<WebLinkToken> = [];
   for (let at = 0; at < text.length; at++) {
@@ -125,14 +129,17 @@ export const webLinkCount = (body: string): number =>
 export const opensAsLink = (address: string): boolean =>
   /^(?:https?:\/\/[^\s]|mailto:)/iu.test(address);
 
+const schemed = (trimmed: string): string | null => {
+  if (/^[A-Za-z][A-Za-z0-9+.-]*:/u.test(trimmed)) return trimmed;
+  return /^[^\s/]+\.[^\s/]{2,}/u.test(trimmed) ? `https://${trimmed.replace(/^\/+/u, "")}` : null;
+};
+
+const percentParen = (char: string) => (char === "(" ? "%28" : "%29");
+
 export const webAddress = (typed: string): string | null => {
   const trimmed = typed.trim();
   if (trimmed === "") return null;
-  const withScheme = /^[A-Za-z][A-Za-z0-9+.-]*:/u.test(trimmed)
-    ? trimmed
-    : /^[^\s/]+\.[^\s/]{2,}/u.test(trimmed)
-      ? `https://${trimmed.replace(/^\/+/u, "")}`
-      : null;
+  const withScheme = schemed(trimmed);
   if (withScheme === null || !/^https?:\/\/[^\s/]+/iu.test(withScheme)) return null;
   let depth = 0;
   let paired = true;
@@ -145,7 +152,7 @@ export const webAddress = (typed: string): string | null => {
   return withScheme
     .replace(/\s/gu, "%20")
     .replace(/[<>]/gu, (char) => (char === "<" ? "%3C" : "%3E"))
-    .replace(/[()]/gu, (char) => (paired ? char : char === "(" ? "%28" : "%29"));
+    .replace(/[()]/gu, (char) => (paired ? char : percentParen(char)));
 };
 
 export const webLinkWords = (body: string, blank = " "): string => {
