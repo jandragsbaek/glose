@@ -1,15 +1,13 @@
 import { assert, describe, it } from "@effect/vitest";
 
+import { bibliographyEntry, noteCitation, shortCitation } from "./citation.ts";
 import {
   type CitedSource,
   findReferences,
-  bibliographyEntry,
-  noteCitation,
   postFileName,
   renderBlogPost,
   referenceToken,
   resolveReferences,
-  shortCitation,
   unresolvedReferences,
 } from "./writing.ts";
 
