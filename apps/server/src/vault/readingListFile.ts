@@ -62,7 +62,7 @@ const readingsOf = (items: ReadonlyArray<unknown>): ReadonlyArray<Reading> => {
 
 export const parseReadingListFile = (markdown: string): Option.Option<ReadingListContent> => {
   const match = FRONTMATTER.exec(markdown.replace(/\r\n?/g, "\n"));
-  if (!match) return Option.none();
+  if (match === null) return Option.none();
   return decodeFrontmatter(parseYaml(match[1] ?? "")).pipe(
     Option.filter((data) => String(data.question).trim() !== ""),
     Option.map((data) => ({

@@ -94,7 +94,11 @@ it.layer(NodeServices.layer)("Sessions: saving a researched Note", (it) => {
           text: "",
           session: session.id,
           restsOn: "w1",
-          quotes: pages.map((page) => ({ page: page.id, ...page.quotes[0]! })),
+          quotes: pages.map((page) => {
+            const [quote] = page.quotes;
+            assert.isDefined(quote);
+            return { page: page.id, ...quote };
+          }),
           links: [],
         });
         return yield* (yield* Sources.Sources).list;
@@ -180,7 +184,7 @@ it.layer(NodeServices.layer)("Sessions: saving a researched Note", (it) => {
       ]);
       const told = bodies()
         .flatMap((body) => body.input)
-        .filter((item) => item.type === "function_call_output")
+        .filter((item) => item["type"] === "function_call_output")
         .map((item) => String(item["output"]))
         .join("\n");
       assert.notInclude(told, "older copy");

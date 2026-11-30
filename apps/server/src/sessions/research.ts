@@ -233,224 +233,259 @@ const UNKNOWN = new UnknownAddress();
 const UNKNOWN_ADDRESS =
   "Glose reads only addresses that your web searches found, that the user gave, or that a page you read moved to. Use one of those, exactly as it appears. If your searches gave you no addresses, ask the user for the addresses of pages to read.";
 
-export const tools = ({
-  webPages,
-  sources,
-  articleText,
-  pages,
-  propose,
-  known,
-  remember,
-  purpose = "note",
-}: Context): AgentTool[] => {
-  const forList = purpose === "reading-list";
-  const movedFrom = new Map<string, Set<string>>();
-  const firstAddresses = (url: string): ReadonlyArray<string> => {
-    const href = webUrl(url)?.href;
-    return href === undefined ? [] : [...(movedFrom.get(href) ?? [])];
+interface Proposer extends Context {
+  readonly forList: boolean;
+  readonly movedFrom: Map<string, Set<string>>;
+}
+
+type AskedPage = (typeof ProposeArguments.Type)["pages"][number];
+
+interface PageAsk {
+  readonly asked: AskedPage;
+  readonly which: string;
+  readonly before: ReadonlyArray<{ readonly url: string }>;
+  readonly library: ReadonlyArray<Source>;
+  readonly notes: Array<string>;
+}
+
+const firstAddresses = (
+  movedFrom: ReadonlyMap<string, ReadonlySet<string>>,
+  url: string,
+): ReadonlyArray<string> => {
+  const href = webUrl(url)?.href;
+  return href === undefined ? [] : [...(movedFrom.get(href) ?? [])];
+};
+
+const readPage = ({ webPages, known, remember, movedFrom }: Proposer, url: string) =>
+  Effect.flatMap(
+    known(url) ? Effect.void : Effect.fail(UNKNOWN),
+    (): Effect.Effect<WebPages.WebPage, WebPages.PageUnreadable | UnknownAddress> =>
+      webPages.read(url),
+  ).pipe(
+    Effect.map((page) => {
+      remember(page.url);
+      const from = webUrl(url)?.href;
+      const to = webUrl(page.url)?.href;
+      if (from !== undefined && to !== undefined && from !== to) {
+        movedFrom.set(to, (movedFrom.get(to) ?? new Set()).add(from));
+      }
+      const text = articleForAi(parseArticle(page.markdown));
+      return {
+        url: page.url,
+        title: page.title,
+        author: page.author,
+        site: page.site,
+        published: page.published,
+        text: text.slice(0, MAX_PAGE_TEXT),
+        ...(text.length > MAX_PAGE_TEXT ? { cut: "Only the start of the page is shown." } : {}),
+      };
+    }),
+    Effect.catchTags({
+      PageUnreadable: (error) => Effect.succeed({ error: UNREADABLE[error.reason] }),
+      UnknownAddress: () => Effect.succeed({ error: UNKNOWN_ADDRESS }),
+    }),
+  );
+
+const readPageTool = (proposer: Proposer): AgentTool => ({
+  name: "read_web_page",
+  entry: "read-web-page",
+  description:
+    "Read a web page's main text, as Glose stores it if the user keeps the page: every paragraph after its number (¶ 8). Quote only from this text.",
+  parameters: {
+    type: "object",
+    properties: {
+      url: { type: "string", description: "The page's full http or https address." },
+    },
+    required: ["url"],
+    additionalProperties: false,
+  },
+  detail: (args) => Option.getOrUndefined(decodeReadPage(args))?.url.trim(),
+  run: (args) =>
+    Option.match(decodeReadPage(args), {
+      onNone: () => Effect.succeed({ error: "Give the page's address." }),
+      onSome: ({ url }) => readPage(proposer, url),
+    }),
+});
+
+const libraryCopy = (library: ReadonlyArray<Source>, addresses: ReadonlyArray<string>) =>
+  library.find(({ url }) => url !== null && addresses.some((address) => sameUrl(url, address)));
+
+const keptQuotes = (
+  articleText: Context["articleText"],
+  source: Source | undefined,
+  onPage: ReadonlyArray<FoundQuote>,
+): Effect.Effect<ReadonlyArray<FoundQuote>> => {
+  if (source === undefined) return Effect.succeed(onPage);
+  return articleText(source.id).pipe(
+    Effect.map((stored) =>
+      stored === null
+        ? []
+        : checkQuotes(
+            stored,
+            onPage.map((quote) => quote.text),
+          ).found,
+    ),
+  );
+};
+
+const proposePage = Effect.fn("Research.proposePage")(function* (
+  proposer: Proposer,
+  { asked, which, before, library, notes }: PageAsk,
+) {
+  if (before.some((page) => sameUrl(page.url, asked.url))) {
+    notes.push(`${which} was proposed before.`);
+    return null;
+  }
+  if (!proposer.known(asked.url)) {
+    notes.push(`${which}: ${UNKNOWN_ADDRESS}`);
+    return null;
+  }
+  const read = yield* proposer.webPages.read(asked.url).pipe(Effect.option);
+  if (Option.isNone(read)) {
+    notes.push(`${which} could not be read, so it is not shown.`);
+    return null;
+  }
+  const page = read.value;
+  proposer.remember(page.url);
+  if (before.some((other) => sameUrl(other.url, page.url))) {
+    notes.push(`${which} was proposed before.`);
+    return null;
+  }
+  const { found: onPage, missing } = checkQuotes(page.markdown, asked.quotes);
+  if (onPage.length === 0) {
+    notes.push(
+      `${which} is not shown: none of its quotes is word for word on the page. Read it again and copy whole sentences exactly.`,
+    );
+    return null;
+  }
+  const source = libraryCopy(library, [
+    page.url,
+    asked.url,
+    ...firstAddresses(proposer.movedFrom, page.url),
+    ...firstAddresses(proposer.movedFrom, asked.url),
+  ]);
+  const found = yield* keptQuotes(proposer.articleText, source, onPage);
+  if (missing > 0) {
+    notes.push(`${missing} quote(s) of ${which} are not word for word, so they are not shown.`);
+  }
+  return {
+    url: page.url,
+    title: page.title,
+    site: page.site ?? new URL(page.url).hostname,
+    author: page.author,
+    published: page.published,
+    articleType: asked.kind satisfies ArticleType,
+    stance: (asked.stance ?? "context") satisfies Stance,
+    why: asked.why.trim(),
+    quotes: found,
+    source: source?.id ?? null,
+    ...(proposer.forList
+      ? {
+          place: (asked.place ?? "core") satisfies ReadingPlace,
+          minutes: readingMinutes(page.markdown),
+        }
+      : {}),
+  } satisfies ProposedPage;
+});
+
+const notShown = (notes: ReadonlyArray<string>) => {
+  const said = notes.join(" ");
+  return said === "" ? "No page could be shown." : said;
+};
+
+const proposePages = Effect.fn("Research.proposePages")(function* (
+  proposer: Proposer,
+  args: unknown,
+) {
+  const proposed = Option.getOrNull(decodePropose(args))?.pages;
+  if (proposed === undefined || proposed.length === 0) {
+    return { error: "Give at least one page." };
+  }
+  const shownBefore = yield* proposer.pages;
+  const library = yield* proposer.sources;
+  const shown: Array<ProposedPage> = [];
+  const notes: Array<string> = [];
+  for (const [index, asked] of proposed.slice(0, MAX_PAGES).entries()) {
+    const which = `Page ${index + 1} of this call`;
+    const before = [...shownBefore, ...shown];
+    const page = yield* proposePage(proposer, { asked, which, before, library, notes });
+    if (page !== null) shown.push(page);
+  }
+  if (shown.length === 0) return { error: notShown(notes) };
+  const ids = yield* proposer.propose(shown);
+  return {
+    shown: ids.map((id, index) => ({ page: Number(id.slice(1)), url: shown[index]?.url })),
+    ...(notes.length === 0 ? {} : { notes }),
+    ...(proposed.length > MAX_PAGES ? { skipped: `Only the first ${MAX_PAGES} were read.` } : {}),
+    next: "The user now keeps or drops each page. You will hear what they decided.",
   };
-  return [
-    {
-      name: "read_web_page",
-      entry: "read-web-page",
-      description:
-        "Read a web page's main text, as Glose stores it if the user keeps the page: every paragraph after its number (¶ 8). Quote only from this text.",
-      parameters: {
-        type: "object",
-        properties: {
-          url: { type: "string", description: "The page's full http or https address." },
-        },
-        required: ["url"],
-        additionalProperties: false,
-      },
-      detail: (args) => Option.getOrUndefined(decodeReadPage(args))?.url.trim(),
-      run: (args) =>
-        Option.match(decodeReadPage(args), {
-          onNone: () => Effect.succeed({ error: "Give the page's address." }),
-          onSome: ({ url }) =>
-            Effect.flatMap(
-              known(url) ? Effect.void : Effect.fail(UNKNOWN),
-              (): Effect.Effect<WebPages.WebPage, WebPages.PageUnreadable | UnknownAddress> =>
-                webPages.read(url),
-            ).pipe(
-              Effect.map((page) => {
-                remember(page.url);
-                const from = webUrl(url)?.href;
-                const to = webUrl(page.url)?.href;
-                if (from !== undefined && to !== undefined && from !== to) {
-                  movedFrom.set(to, (movedFrom.get(to) ?? new Set()).add(from));
-                }
-                const text = articleForAi(parseArticle(page.markdown));
-                return {
-                  url: page.url,
-                  title: page.title,
-                  author: page.author,
-                  site: page.site,
-                  published: page.published,
-                  text: text.slice(0, MAX_PAGE_TEXT),
-                  ...(text.length > MAX_PAGE_TEXT
-                    ? { cut: "Only the start of the page is shown." }
-                    : {}),
-                };
-              }),
-              Effect.catchTags({
-                PageUnreadable: (error) => Effect.succeed({ error: UNREADABLE[error.reason] }),
-                UnknownAddress: () => Effect.succeed({ error: UNKNOWN_ADDRESS }),
-              }),
-            ),
-        }),
-    },
-    {
-      name: "propose_pages",
-      entry: null,
-      description: forList
-        ? `Show web pages to the user, who keeps or drops each one. A kept page becomes a Source on their reading list at once. At most ${MAX_PAGES} per call; read each with read_web_page first.`
-        : `Show web pages to the user, who keeps or drops each one. A kept page becomes a Source in their Graph when they save the Note. At most ${MAX_PAGES} per call; read each with read_web_page first.`,
-      parameters: {
-        type: "object",
-        properties: {
-          pages: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                url: { type: "string", description: "The address you read with read_web_page." },
-                ...(forList
-                  ? {
-                      place: {
-                        type: "string",
-                        enum: ["start", "core", "deeper"],
-                        description:
-                          "start: read it first, a clear introduction. core: the core of the answer. deeper: a primary source, a standard, a detailed or critical piece.",
-                      },
-                    }
-                  : {
-                      stance: {
-                        type: "string",
-                        enum: ["supports", "pulls-against", "context"],
-                        description:
-                          "Whether the page supports the Note's idea or claim, pulls against it, or gives context.",
-                      },
-                    }),
-                kind: {
-                  type: "string",
-                  enum: ["paper", "web", "press"],
-                  description:
-                    "paper: a research paper or its abstract. press: a newspaper or magazine piece. web: any other web page.",
-                },
-                why: {
-                  type: "string",
-                  description: forList
-                    ? "One sentence on what the reader gets from this page."
-                    : "One sentence on why it matters for this Note.",
-                },
-                quotes: {
-                  type: "array",
-                  items: { type: "string" },
-                  description: `1 to ${MAX_QUOTES} exact quotes from the page's text, character for character.`,
-                },
-              },
-              required: ["url", forList ? "place" : "stance", "kind", "why", "quotes"],
-              additionalProperties: false,
-            },
+});
+
+const pageParameters = (forList: boolean) => ({
+  type: "object",
+  properties: {
+    url: { type: "string", description: "The address you read with read_web_page." },
+    ...(forList
+      ? {
+          place: {
+            type: "string",
+            enum: ["start", "core", "deeper"],
+            description:
+              "start: read it first, a clear introduction. core: the core of the answer. deeper: a primary source, a standard, a detailed or critical piece.",
           },
-        },
-        required: ["pages"],
-        additionalProperties: false,
-      },
-      run: Effect.fn("Research.proposePages")(function* (args: unknown) {
-        const proposed = Option.getOrNull(decodePropose(args))?.pages;
-        if (proposed === undefined || proposed.length === 0) {
-          return { error: "Give at least one page." };
         }
-        const shownBefore = yield* pages;
-        const library = yield* sources;
-        const shown: Array<ProposedPage> = [];
-        const notes: Array<string> = [];
-        for (const [index, asked] of proposed.slice(0, MAX_PAGES).entries()) {
-          const which = `Page ${index + 1} of this call`;
-          const before = [...shownBefore, ...shown];
-          if (before.some((page) => sameUrl(page.url, asked.url))) {
-            notes.push(`${which} was proposed before.`);
-            continue;
-          }
-          if (!known(asked.url)) {
-            notes.push(`${which}: ${UNKNOWN_ADDRESS}`);
-            continue;
-          }
-          const read = yield* webPages.read(asked.url).pipe(Effect.option);
-          if (Option.isNone(read)) {
-            notes.push(`${which} could not be read, so it is not shown.`);
-            continue;
-          }
-          const page = read.value;
-          remember(page.url);
-          if (before.some((other) => sameUrl(other.url, page.url))) {
-            notes.push(`${which} was proposed before.`);
-            continue;
-          }
-          const { found: onPage, missing } = checkQuotes(page.markdown, asked.quotes);
-          if (onPage.length === 0) {
-            notes.push(
-              `${which} is not shown: none of its quotes is word for word on the page. Read it again and copy whole sentences exactly.`,
-            );
-            continue;
-          }
-          const addresses = [
-            page.url,
-            asked.url,
-            ...firstAddresses(page.url),
-            ...firstAddresses(asked.url),
-          ];
-          const source = library.find(
-            (other) =>
-              other.url !== null && addresses.some((address) => sameUrl(other.url!, address)),
-          );
-          const stored = source === undefined ? null : yield* articleText(source.id);
-          const found =
-            source === undefined
-              ? onPage
-              : stored === null
-                ? []
-                : checkQuotes(
-                    stored,
-                    onPage.map((quote) => quote.text),
-                  ).found;
-          if (missing > 0) {
-            notes.push(
-              `${missing} quote(s) of ${which} are not word for word, so they are not shown.`,
-            );
-          }
-          shown.push({
-            url: page.url,
-            title: page.title,
-            site: page.site ?? new URL(page.url).hostname,
-            author: page.author,
-            published: page.published,
-            articleType: asked.kind satisfies ArticleType,
-            stance: (asked.stance ?? "context") satisfies Stance,
-            why: asked.why.trim(),
-            quotes: found,
-            source: source?.id ?? null,
-            ...(forList
-              ? {
-                  place: (asked.place ?? "core") satisfies ReadingPlace,
-                  minutes: readingMinutes(page.markdown),
-                }
-              : {}),
-          });
-        }
-        if (shown.length === 0) return { error: notes.join(" ") || "No page could be shown." };
-        const ids = yield* propose(shown);
-        return {
-          shown: ids.map((id, index) => ({ page: Number(id.slice(1)), url: shown[index]?.url })),
-          ...(notes.length === 0 ? {} : { notes }),
-          ...(proposed.length > MAX_PAGES
-            ? { skipped: `Only the first ${MAX_PAGES} were read.` }
-            : {}),
-          next: "The user now keeps or drops each page. You will hear what they decided.",
-        };
-      }),
+      : {
+          stance: {
+            type: "string",
+            enum: ["supports", "pulls-against", "context"],
+            description:
+              "Whether the page supports the Note's idea or claim, pulls against it, or gives context.",
+          },
+        }),
+    kind: {
+      type: "string",
+      enum: ["paper", "web", "press"],
+      description:
+        "paper: a research paper or its abstract. press: a newspaper or magazine piece. web: any other web page.",
     },
-  ];
+    why: {
+      type: "string",
+      description: forList
+        ? "One sentence on what the reader gets from this page."
+        : "One sentence on why it matters for this Note.",
+    },
+    quotes: {
+      type: "array",
+      items: { type: "string" },
+      description: `1 to ${MAX_QUOTES} exact quotes from the page's text, character for character.`,
+    },
+  },
+  required: ["url", forList ? "place" : "stance", "kind", "why", "quotes"],
+  additionalProperties: false,
+});
+
+const proposePagesTool = (proposer: Proposer): AgentTool => ({
+  name: "propose_pages",
+  entry: null,
+  description: proposer.forList
+    ? `Show web pages to the user, who keeps or drops each one. A kept page becomes a Source on their reading list at once. At most ${MAX_PAGES} per call; read each with read_web_page first.`
+    : `Show web pages to the user, who keeps or drops each one. A kept page becomes a Source in their Graph when they save the Note. At most ${MAX_PAGES} per call; read each with read_web_page first.`,
+  parameters: {
+    type: "object",
+    properties: {
+      pages: { type: "array", items: pageParameters(proposer.forList) },
+    },
+    required: ["pages"],
+    additionalProperties: false,
+  },
+  run: (args) => proposePages(proposer, args),
+});
+
+export const tools = (context: Context): AgentTool[] => {
+  const proposer: Proposer = {
+    ...context,
+    forList: context.purpose === "reading-list",
+    movedFrom: new Map(),
+  };
+  return [readPageTool(proposer), proposePagesTool(proposer)];
 };

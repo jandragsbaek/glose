@@ -94,6 +94,7 @@ const decoderFor = (encoding: string | undefined): NodeStream.Transform | null =
       return NodeZlib.createInflate();
     case "br":
       return NodeZlib.createBrotliDecompress();
+    case undefined:
     default:
       return null;
   }
@@ -124,51 +125,54 @@ export const readCapped = async (response: NodeHttp.IncomingMessage): Promise<st
   }
 };
 
-const reasonOf = (cause: unknown): UnreadableReason =>
-  cause instanceof Refused ? cause.reason : cause instanceof AddressRefused ? "address" : "failed";
-
-const fetchPage = async (start: URL): Promise<WebPage> => {
-  let url = start;
-  const signal = AbortSignal.timeout(TIMEOUT_MS);
-  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const host = literalHost(url);
-    if (NodeNet.isIP(host) !== 0 && !isPublicAddress(host)) throw new Refused("address");
-    if (host === "localhost" || host.endsWith(".localhost")) throw new Refused("address");
-    const response = await get(url, signal);
-    const status = response.statusCode ?? 0;
-    const location = response.headers.location;
-    if (status >= 300 && status < 400 && location !== undefined) {
-      response.resume();
-      const next = webUrl(new URL(location, url).href);
-      if (next === null) throw new Refused("address");
-      url = next;
-      continue;
-    }
-    if (status === 401 || status === 403 || status === 451) throw new Refused("blocked");
-    if (status === 404 || status === 410) throw new Refused("not-found");
-    if (status < 200 || status >= 300) throw new Refused("failed");
-    const type = (response.headers["content-type"] ?? "text/html").toLowerCase();
-    const html = type.includes("html") || type.includes("xml");
-    const text = type.startsWith("text/plain") || type.includes("markdown");
-    if (!html && !text) {
-      response.destroy();
-      throw new Refused("not-text");
-    }
-    const body = await readCapped(response);
-    if (body === null) throw new Refused("too-large");
-    const page = html ? pageFromHtml(body, url.href) : pageFromText(body, url.href);
-    if (page === null) throw new Refused("no-text");
-    return page;
-  }
-  throw new Refused("failed");
+const reasonOf = (cause: unknown): UnreadableReason => {
+  if (cause instanceof Refused) return cause.reason;
+  if (cause instanceof AddressRefused) return "address";
+  return "failed";
 };
+
+const fetchFrom = async (url: URL, signal: AbortSignal, hop: number): Promise<WebPage> => {
+  if (hop > MAX_REDIRECTS) throw new Refused("failed");
+  const host = literalHost(url);
+  if (NodeNet.isIP(host) !== 0 && !isPublicAddress(host)) throw new Refused("address");
+  if (host === "localhost" || host.endsWith(".localhost")) throw new Refused("address");
+  const response = await get(url, signal);
+  const status = response.statusCode ?? 0;
+  const location = response.headers.location;
+  if (status >= 300 && status < 400 && location !== undefined) {
+    response.resume();
+    const next = webUrl(new URL(location, url).href);
+    if (next === null) throw new Refused("address");
+    return fetchFrom(next, signal, hop + 1);
+  }
+  if (status === 401 || status === 403 || status === 451) throw new Refused("blocked");
+  if (status === 404 || status === 410) throw new Refused("not-found");
+  if (status < 200 || status >= 300) throw new Refused("failed");
+  const type = (response.headers["content-type"] ?? "text/html").toLowerCase();
+  const html = type.includes("html") || type.includes("xml");
+  const text = type.startsWith("text/plain") || type.includes("markdown");
+  if (!html && !text) {
+    response.destroy();
+    throw new Refused("not-text");
+  }
+  const body = await readCapped(response);
+  if (body === null) throw new Refused("too-large");
+  const page = html ? pageFromHtml(body, url.href) : pageFromText(body, url.href);
+  if (page === null) throw new Refused("no-text");
+  return page;
+};
+
+const fetchPage = (start: URL) => fetchFrom(start, AbortSignal.timeout(TIMEOUT_MS), 0);
 
 export const make = Effect.sync(() => {
   const cache = new Map<string, WebPage>();
   const remember = (key: string, page: WebPage) => {
     cache.delete(key);
     cache.set(key, page);
-    while (cache.size > CACHED) cache.delete(cache.keys().next().value!);
+    for (const oldest of cache.keys()) {
+      if (cache.size <= CACHED) break;
+      cache.delete(oldest);
+    }
   };
   return WebPages.of({
     read: (text) => {

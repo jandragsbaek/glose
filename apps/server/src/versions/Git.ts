@@ -49,15 +49,16 @@ export const environment = (
 ): NodeJS.ProcessEnv => {
   const env: NodeJS.ProcessEnv = { ...base, ...extra };
   for (const name of REPOSITORY_VARIABLES) delete env[name];
-  let index = Number(env.GIT_CONFIG_COUNT ?? 0) || 0;
+  const count = Number(env["GIT_CONFIG_COUNT"] ?? 0);
+  let index = Number.isNaN(count) ? 0 : count;
   for (const [key, value] of Object.entries(config)) {
     env[`GIT_CONFIG_KEY_${index}`] = key;
     env[`GIT_CONFIG_VALUE_${index}`] = value;
     index++;
   }
-  if (index > 0) env.GIT_CONFIG_COUNT = String(index);
-  env.GIT_TERMINAL_PROMPT = "0";
-  env.GIT_OPTIONAL_LOCKS = "0";
+  if (index > 0) env["GIT_CONFIG_COUNT"] = String(index);
+  env["GIT_TERMINAL_PROMPT"] = "0";
+  env["GIT_OPTIONAL_LOCKS"] = "0";
   return env;
 };
 
@@ -79,11 +80,15 @@ export const make = (extraEnv: Readonly<Record<string, string>> = {}) =>
           },
           (error, stdout, stderr) => {
             if (error === null) return resume(Effect.succeed(stdout));
-            if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+            if (error.code === "ENOENT") {
               return resume(Effect.fail(new GitMissing()));
             }
             const code = typeof error.code === "number" ? error.code : null;
-            resume(Effect.fail(new GitFailed({ args, code, stderr: stderr || error.message })));
+            resume(
+              Effect.fail(
+                new GitFailed({ args, code, stderr: stderr === "" ? error.message : stderr }),
+              ),
+            );
           },
         );
       }),

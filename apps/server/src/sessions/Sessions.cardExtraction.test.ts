@@ -1,16 +1,17 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import type { Session } from "@glose/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import * as Cards from "../cards/Cards.ts";
 import {
   afterTurn,
   answer,
-  type Body,
   isChecks,
   MODEL_LIST,
   MODELS,
@@ -20,6 +21,10 @@ import {
   toolCall,
 } from "../testkit/sessions.ts";
 import { Sessions } from "./Sessions.ts";
+
+const decodeRequest = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ input: Schema.Unknown })),
+);
 
 it.layer(NodeServices.layer)("Sessions", (it) => {
   it.effect("proposes Cards from a passage of a Note, and saves the ones the user keeps", () =>
@@ -81,11 +86,13 @@ it.layer(NodeServices.layer)("Sessions", (it) => {
         { _tag: "AiMessage", text: "Two Cards on the finding." },
       ]);
       const [first, afterRead] = bodies();
+      assert.isDefined(first);
+      assert.isDefined(afterRead);
       assert.include(
-        String(first!.input.at(-1)?.["content"]),
+        String(first.input.at(-1)?.["content"]),
         "Leroy found that attention lingers.",
       );
-      const noteRead = afterRead!.input.find((item) => item.type === "function_call_output");
+      const noteRead = afterRead.input.find((item) => item["type"] === "function_call_output");
       assert.include(String(noteRead?.["output"]), "Leroy found that attention lingers.");
 
       const kept = yield* Effect.gen(function* () {
@@ -127,7 +134,9 @@ it.layer(NodeServices.layer)("Sessions", (it) => {
         ],
       );
 
-      const [decisions, message] = bodies().at(-1)!.input.slice(-2);
+      const last = bodies().at(-1);
+      assert.isDefined(last);
+      const [decisions, message] = last.input.slice(-2);
       assert.strictEqual(decisions?.["role"], "developer");
       assert.include(String(decisions?.["content"]), "Sophie Leroy, in 2009.");
       assert.include(String(decisions?.["content"]), 'Dropped "What lingers after a switch?"');
@@ -233,11 +242,13 @@ it.layer(NodeServices.layer)("Sessions", (it) => {
         const [blind, judge] = fake.requests.filter(
           (request) => request.url === RESPONSES && isChecks(request.body),
         );
-        const blindInput = JSON.stringify((JSON.parse(blind!.body) as Body).input);
+        assert.isDefined(blind);
+        assert.isDefined(judge);
+        const blindInput = JSON.stringify(decodeRequest(blind.body).input);
         assert.include(blindInput, "What did Leroy find about switching tasks?");
         assert.include(blindInput, "Leroy found that attention lingers.");
         assert.notInclude(blindInput, "expectedAnswer");
-        const judgeInput = JSON.stringify((JSON.parse(judge!.body) as Body).input);
+        const judgeInput = JSON.stringify(decodeRequest(judge.body).input);
         assert.include(judgeInput, "expectedAnswer");
         assert.include(judgeInput, "Performance drops.");
       }).pipe(Effect.scoped),
@@ -254,13 +265,10 @@ it.layer(NodeServices.layer)("Sessions", (it) => {
         }),
         answer("One Card."),
       );
-      const judgeOf = (session: { readonly entries: ReadonlyArray<unknown> }) =>
-        (
-          session.entries as Array<{
-            _tag: string;
-            proposals?: Array<{ score?: { judge: string } }>;
-          }>
-        ).flatMap((entry) => entry.proposals ?? [])[0]?.score?.judge;
+      const judgeOf = (session: Session) =>
+        session.entries.flatMap((entry) =>
+          entry._tag === "CardProposals" ? entry.proposals : [],
+        )[0]?.score?.judge;
 
       const final = yield* Effect.gen(function* () {
         const sessions = yield* Sessions;

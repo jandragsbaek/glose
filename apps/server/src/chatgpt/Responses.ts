@@ -34,11 +34,11 @@ export class Responses extends Context.Service<
   Responses,
   {
     readonly stream: (
-      token: Redacted.Redacted<string>,
+      token: Redacted.Redacted,
       body: Readonly<Record<string, unknown>>,
     ) => Stream.Stream<ResponseEvent, ResponsesError>;
     readonly models: (
-      token: Redacted.Redacted<string>,
+      token: Redacted.Redacted,
     ) => Effect.Effect<ReadonlyArray<Model>, ResponsesError>;
   }
 >()("glose/chatgpt/Responses") {}
@@ -105,30 +105,29 @@ const toEvents = (data: string): Effect.Effect<ReadonlyArray<ResponseEvent>, Res
   Option.match(decodeStreamEvent(data), {
     onNone: () => Effect.succeed([]),
     onSome: (event) => {
-      switch (event.type) {
-        case "response.output_text.delta":
-          return Effect.succeed([{ _tag: "TextDelta", delta: event.delta }]);
-        case "response.output_item.done":
-          return Effect.succeed([{ _tag: "ItemDone", item: event.item }]);
-        case "response.completed":
-          return Effect.succeed([{ _tag: "Completed" }]);
-        case "error":
-          return Effect.fail(
-            new ResponsesError({
-              status: null,
-              code: event.code ?? null,
-              detail: event.message ?? "",
-            }),
-          );
-        default:
-          return Effect.fail(
-            new ResponsesError({
-              status: null,
-              code: event.response.error?.code ?? event.type,
-              detail: event.response.error?.message ?? JSON.stringify(event.response),
-            }),
-          );
+      if (event.type === "response.output_text.delta") {
+        return Effect.succeed([{ _tag: "TextDelta", delta: event.delta }]);
       }
+      if (event.type === "response.output_item.done") {
+        return Effect.succeed([{ _tag: "ItemDone", item: event.item }]);
+      }
+      if (event.type === "response.completed") return Effect.succeed([{ _tag: "Completed" }]);
+      if (event.type === "error") {
+        return Effect.fail(
+          new ResponsesError({
+            status: null,
+            code: event.code ?? null,
+            detail: event.message ?? "",
+          }),
+        );
+      }
+      return Effect.fail(
+        new ResponsesError({
+          status: null,
+          code: event.response.error?.code ?? event.type,
+          detail: event.response.error?.message ?? JSON.stringify(event.response),
+        }),
+      );
     },
   });
 

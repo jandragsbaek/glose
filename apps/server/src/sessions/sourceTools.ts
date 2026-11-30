@@ -60,6 +60,12 @@ const findText = (source: Source) =>
     .normalize("NFC")
     .toLocaleLowerCase("und");
 
+const wordHits = (whole: ReadonlySet<string>, text: string, word: string) => {
+  if (whole.has(word)) return 2;
+  if (text.includes(word)) return 1;
+  return 0;
+};
+
 export const listSources = (all: ReadonlyArray<Source>, words: string | null) => {
   const asked = [...new Set(wordsOf(words ?? ""))];
   const found =
@@ -69,10 +75,7 @@ export const listSources = (all: ReadonlyArray<Source>, words: string | null) =>
           .map((source) => {
             const text = findText(source);
             const whole = new Set(wordsOf(text));
-            const hits = asked.reduce(
-              (sum, word) => sum + (whole.has(word) ? 2 : text.includes(word) ? 1 : 0),
-              0,
-            );
+            const hits = asked.reduce((sum, word) => sum + wordHits(whole, text, word), 0);
             return { source, hits };
           })
           .filter(({ hits }) => hits > 0)

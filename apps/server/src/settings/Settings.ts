@@ -54,6 +54,39 @@ const encodeComputer = Schema.encodeEffect(ComputerJson);
 
 const storageError = (cause: unknown) => new StorageError({ detail: String(cause) });
 
+const readSettings = Effect.fn("Settings.read")(function* (
+  fs: FileSystem.FileSystem,
+  file: string,
+) {
+  if (!(yield* fs.exists(file))) return EMPTY;
+  const text = yield* fs.readFileString(file);
+  const json = yield* Effect.try({
+    try: (): unknown => JSON.parse(text),
+    catch: (cause) => cause,
+  });
+  return yield* decodeSettings(fromGraphFolderKey(json));
+}, Effect.mapError(storageError));
+
+const readComputerId = Effect.fn("Settings.computerId")(function* (
+  fs: FileSystem.FileSystem,
+  dataDir: string,
+  computerFile: string,
+) {
+  if (yield* fs.exists(computerFile)) {
+    return (yield* decodeComputer(yield* fs.readFileString(computerFile))).id;
+  }
+  const id = NodeCrypto.randomBytes(4).toString("hex");
+  yield* fs.makeDirectory(dataDir, { recursive: true });
+  yield* writeFileAtomic(fs, computerFile, yield* encodeComputer({ id }));
+  return id;
+}, Effect.mapError(storageError));
+
+const isFolder = (fs: FileSystem.FileSystem, target: string) =>
+  fs.stat(target).pipe(
+    Effect.map((info) => info.type === "Directory"),
+    Effect.orElseSucceed(() => false),
+  );
+
 export const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -61,15 +94,7 @@ export const make = Effect.gen(function* () {
   const file = path.join(dataDir, "settings.json");
   const suggestedVaultFolder = path.join(homeDir, "Glose");
 
-  const read = Effect.gen(function* () {
-    if (!(yield* fs.exists(file))) return EMPTY;
-    const text = yield* fs.readFileString(file);
-    const json = yield* Effect.try({
-      try: (): unknown => JSON.parse(text),
-      catch: (cause) => cause,
-    });
-    return yield* decodeSettings(fromGraphFolderKey(json));
-  }).pipe(Effect.mapError(storageError));
+  const read = readSettings(fs, file);
 
   const write = Effect.fn("Settings.write")(function* (settings: SettingsData) {
     yield* fs.makeDirectory(dataDir, { recursive: true });
@@ -88,16 +113,7 @@ export const make = Effect.gen(function* () {
       }),
     );
 
-  const computerFile = path.join(dataDir, "computer.json");
-  const computerId = Effect.gen(function* () {
-    if (yield* fs.exists(computerFile)) {
-      return (yield* decodeComputer(yield* fs.readFileString(computerFile))).id;
-    }
-    const id = NodeCrypto.randomBytes(4).toString("hex");
-    yield* fs.makeDirectory(dataDir, { recursive: true });
-    yield* writeFileAtomic(fs, computerFile, yield* encodeComputer({ id }));
-    return id;
-  }).pipe(Effect.mapError(storageError));
+  const computerId = readComputerId(fs, dataDir, path.join(dataDir, "computer.json"));
 
   const vaultFolders = VaultFolder.make(fs, path);
 
@@ -125,13 +141,10 @@ export const make = Effect.gen(function* () {
       const unavailable = (reason: SiteFolderUnavailable["reason"]) =>
         new SiteFolderUnavailable({ path: folder, reason });
       if (!path.isAbsolute(folder)) return yield* unavailable("not-absolute");
-      const isFolder = (target: string) =>
-        fs.stat(target).pipe(
-          Effect.map((info) => info.type === "Directory"),
-          Effect.orElseSucceed(() => false),
-        );
-      if (!(yield* isFolder(folder))) return yield* unavailable("not-found");
-      if (!(yield* isFolder(path.join(folder, "src")))) return yield* unavailable("not-bridgetown");
+      if (!(yield* isFolder(fs, folder))) return yield* unavailable("not-found");
+      if (!(yield* isFolder(fs, path.join(folder, "src")))) {
+        return yield* unavailable("not-bridgetown");
+      }
       return yield* update((settings) => ({ ...settings, siteFolder: path.resolve(folder) }));
     }),
   });

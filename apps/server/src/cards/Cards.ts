@@ -56,16 +56,22 @@ interface Indexed {
 
 const toCard = (file: string, content: CardFileContent): Card => ({ file, ...content });
 
-export const make = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const settings = yield* Settings.Settings;
+interface CardIndex {
+  readonly folder: string;
+  readonly files: Map<string, Indexed>;
+}
 
-  let index: { folder: string; files: Map<string, Indexed> } = { folder: "", files: new Map() };
-  const reading = yield* Semaphore.make(1);
-  const writing = yield* Semaphore.make(1);
+interface Keeper {
+  readonly fs: FileSystem.FileSystem;
+  readonly path: Path.Path;
+  readonly settings: Settings.Settings["Service"];
+  index: CardIndex;
+}
 
-  const cardsFolder = settings.get.pipe(
+type CardList = Cards["Service"]["list"];
+
+const cardsFolderOf = ({ settings, path }: Keeper) =>
+  settings.get.pipe(
     Effect.flatMap(({ settings: { vaultFolder } }) =>
       vaultFolder === null
         ? Effect.fail(new VaultFolderNotSet())
@@ -73,19 +79,119 @@ export const make = Effect.gen(function* () {
     ),
   );
 
-  const fileOf = (folder: string, file: string) => path.join(folder, `${file}${MARKDOWN}`);
+const fileOf = ({ path }: Keeper, folder: string, file: string) =>
+  path.join(folder, `${file}${MARKDOWN}`);
 
-  const stampOf = (info: FileSystem.File.Info) =>
-    `${Option.getOrElse(info.mtime, () => new Date(0)).getTime()}:${info.size}`;
+const stampOf = (info: FileSystem.File.Info) =>
+  `${Option.getOrElse(info.mtime, () => new Date(0)).getTime()}:${info.size}`;
 
-  const readCard = Effect.fn("Cards.readCard")(function* (folder: string, file: string) {
-    const markdown = yield* fs.readFileString(fileOf(folder, file));
-    return Option.getOrNull(Option.map(parseCardFile(markdown), (card) => toCard(file, card)));
-  });
+const readCard = Effect.fn("Cards.readCard")(function* (
+  keeper: Keeper,
+  folder: string,
+  file: string,
+) {
+  const markdown = yield* keeper.fs.readFileString(fileOf(keeper, folder, file));
+  return Option.getOrNull(Option.map(parseCardFile(markdown), (card) => toCard(file, card)));
+});
+
+const refreshCard = Effect.fn("Cards.refreshCard")(function* (
+  keeper: Keeper,
+  { folder, files }: CardIndex,
+  name: string,
+) {
+  const stamp = stampOf(yield* keeper.fs.stat(fileOf(keeper, folder, name)));
+  if (files.get(name)?.stamp === stamp) return;
+  files.set(name, { stamp, card: yield* readCard(keeper, folder, name) });
+});
+
+const freeName = (question: string, id: string, taken: ReadonlyArray<string>) => {
+  const named = toFileName(question).slice(0, NAME_ROOM).trimEnd();
+  const base = named === "" ? id : named;
+  const free = (name: string) => !taken.some((entry) => sameFileName(entry, `${name}${MARKDOWN}`));
+  if (free(base)) return base;
+  for (let n = 2; ; n += 1) if (free(`${base} ${n}`)) return `${base} ${n}`;
+};
+
+const write = Effect.fn("Cards.write")(function* (
+  keeper: Keeper,
+  { folder, file, text }: { readonly folder: string; readonly file: string; readonly text: string },
+) {
+  yield* writeFileAtomic(keeper.fs, fileOf(keeper, folder, file), text).pipe(
+    Effect.mapError(storageError),
+  );
+  const card = yield* readCard(keeper, folder, file).pipe(Effect.mapError(storageError));
+  if (card === null) return yield* Effect.die(`Card ${file} did not read back.`);
+  return card;
+});
+
+const existing = Effect.fn("Cards.existing")(function* (keeper: Keeper, file: string) {
+  const folder = yield* cardsFolderOf(keeper);
+  const notFound = new CardNotFound({ file });
+  if (!isFileName(file)) return yield* notFound;
+  const target = fileOf(keeper, folder, file);
+  if (!(yield* keeper.fs.exists(target).pipe(Effect.mapError(storageError)))) {
+    return yield* notFound;
+  }
+  const markdown = yield* keeper.fs.readFileString(target).pipe(Effect.mapError(storageError));
+  return { folder, markdown, notFound };
+});
+
+const editIn = (keeper: Keeper, list: CardList, writing: Semaphore.Semaphore) =>
+  Effect.fn("Cards.edit")(
+    function* (file: string, change: { readonly text?: CardText; readonly clearAiMark?: boolean }) {
+      const { folder, markdown, notFound } = yield* existing(keeper, file);
+      const card = Option.getOrNull(parseCardFile(markdown));
+      if (card === null) return yield* notFound;
+      const ids = card.id === null ? new Set((yield* list).map((other) => other.id)) : null;
+      let id = card.id ?? newId();
+      while (ids?.has(id) === true) id = newId();
+      const today = localDay(yield* Clock.currentTimeMillis);
+      const edited = editCardFile(markdown, {
+        ...change,
+        today,
+        ...(card.id === null ? { id } : {}),
+      });
+      if (Option.isNone(edited)) return yield* notFound;
+      return yield* write(keeper, { folder, file, text: edited.value });
+    },
+    (effect) => writing.withPermit(effect),
+  );
+
+const createIn = (keeper: Keeper, list: CardList, writing: Semaphore.Semaphore) =>
+  Effect.fn("Cards.create")(
+    function* ({ from, question, answer, ai }: Parameters<Cards["Service"]["create"]>[0]) {
+      const folder = yield* cardsFolderOf(keeper);
+      const cards = yield* list;
+      const ids = new Set(cards.map((card) => card.id));
+      let id = newId();
+      while (ids.has(id)) id = newId();
+      yield* keeper.fs
+        .makeDirectory(folder, { recursive: true })
+        .pipe(Effect.mapError(storageError));
+      const taken = yield* keeper.fs.readDirectory(folder).pipe(Effect.mapError(storageError));
+      const file = freeName(question, id, taken);
+      const today = localDay(yield* Clock.currentTimeMillis);
+      const text = renderCardFile({ id, from, question, answer, ai }, today);
+      return yield* write(keeper, { folder, file, text });
+    },
+    (effect) => writing.withPermit(effect),
+  );
+
+export const make = Effect.gen(function* () {
+  const keeper: Keeper = {
+    fs: yield* FileSystem.FileSystem,
+    path: yield* Path.Path,
+    settings: yield* Settings.Settings,
+    index: { folder: "", files: new Map() },
+  };
+  const { fs } = keeper;
+  const reading = yield* Semaphore.make(1);
+  const writing = yield* Semaphore.make(1);
 
   const list = Effect.gen(function* () {
-    const folder = yield* cardsFolder;
-    if (index.folder !== folder) index = { folder, files: new Map() };
+    const folder = yield* cardsFolderOf(keeper);
+    if (keeper.index.folder !== folder) keeper.index = { folder, files: new Map() };
+    const index = keeper.index;
     const files = index.files;
     if (!(yield* fs.exists(folder))) {
       files.clear();
@@ -96,16 +202,10 @@ export const make = Effect.gen(function* () {
       .map((entry) => entry.slice(0, -MARKDOWN.length));
     const present = new Set(names);
     for (const name of files.keys()) if (!present.has(name)) files.delete(name);
-    yield* Effect.forEach(
-      names,
-      (name) =>
-        Effect.gen(function* () {
-          const stamp = stampOf(yield* fs.stat(fileOf(folder, name)));
-          if (files.get(name)?.stamp === stamp) return;
-          files.set(name, { stamp, card: yield* readCard(folder, name) });
-        }),
-      { concurrency: 16, discard: true },
-    );
+    yield* Effect.forEach(names, (name) => refreshCard(keeper, index, name), {
+      concurrency: 16,
+      discard: true,
+    });
     return names
       .sort((a, b) => a.localeCompare(b, "en"))
       .flatMap((name) => {
@@ -118,73 +218,12 @@ export const make = Effect.gen(function* () {
     Effect.withSpan("Cards.list"),
   );
 
-  const freeName = (question: string, id: string, taken: ReadonlyArray<string>) => {
-    const base = toFileName(question).slice(0, NAME_ROOM).trimEnd() || id;
-    const free = (name: string) =>
-      !taken.some((entry) => sameFileName(entry, `${name}${MARKDOWN}`));
-    if (free(base)) return base;
-    for (let n = 2; ; n += 1) if (free(`${base} ${n}`)) return `${base} ${n}`;
-  };
-
-  const write = Effect.fn("Cards.write")(function* (folder: string, file: string, text: string) {
-    yield* writeFileAtomic(fs, fileOf(folder, file), text).pipe(Effect.mapError(storageError));
-    const card = yield* readCard(folder, file).pipe(Effect.mapError(storageError));
-    if (card === null) return yield* Effect.die(`Card ${file} did not read back.`);
-    return card;
-  });
-
-  const existing = Effect.fn("Cards.existing")(function* (file: string) {
-    const folder = yield* cardsFolder;
-    const notFound = new CardNotFound({ file });
-    if (!isFileName(file)) return yield* notFound;
-    const target = fileOf(folder, file);
-    if (!(yield* fs.exists(target).pipe(Effect.mapError(storageError)))) return yield* notFound;
-    const markdown = yield* fs.readFileString(target).pipe(Effect.mapError(storageError));
-    return { folder, markdown, notFound };
-  });
-
-  const edit = Effect.fn("Cards.edit")(
-    function* (file: string, change: { readonly text?: CardText; readonly clearAiMark?: boolean }) {
-      const { folder, markdown, notFound } = yield* existing(file);
-      const card = Option.getOrNull(parseCardFile(markdown));
-      if (card === null) return yield* notFound;
-      const ids = card.id === null ? new Set((yield* list).map((other) => other.id)) : null;
-      let id = card.id ?? newId();
-      while (ids?.has(id)) id = newId();
-      const today = localDay(yield* Clock.currentTimeMillis);
-      const edited = editCardFile(markdown, {
-        ...change,
-        today,
-        ...(card.id === null ? { id } : {}),
-      });
-      if (Option.isNone(edited)) return yield* notFound;
-      return yield* write(folder, file, edited.value);
-    },
-    (effect) => writing.withPermit(effect),
-  );
+  const edit = editIn(keeper, list, writing);
 
   return Cards.of({
     list,
 
-    create: Effect.fn("Cards.create")(
-      function* ({ from, question, answer, ai }) {
-        const folder = yield* cardsFolder;
-        const cards = yield* list;
-        const ids = new Set(cards.map((card) => card.id));
-        let id = newId();
-        while (ids.has(id)) id = newId();
-        yield* fs.makeDirectory(folder, { recursive: true }).pipe(Effect.mapError(storageError));
-        const taken = yield* fs.readDirectory(folder).pipe(Effect.mapError(storageError));
-        const file = freeName(question, id, taken);
-        const today = localDay(yield* Clock.currentTimeMillis);
-        return yield* write(
-          folder,
-          file,
-          renderCardFile({ id, from, question, answer, ai }, today),
-        );
-      },
-      (effect) => writing.withPermit(effect),
-    ),
+    create: createIn(keeper, list, writing),
 
     update: ({ file, question, answer }) => edit(file, { text: { question, answer } }),
 
@@ -198,8 +237,8 @@ export const make = Effect.gen(function* () {
 
     remove: Effect.fn("Cards.remove")(
       function* (file: string) {
-        const { folder } = yield* existing(file);
-        yield* fs.remove(fileOf(folder, file)).pipe(Effect.mapError(storageError));
+        const { folder } = yield* existing(keeper, file);
+        yield* fs.remove(fileOf(keeper, folder, file)).pipe(Effect.mapError(storageError));
       },
       (effect) => writing.withPermit(effect),
     ),

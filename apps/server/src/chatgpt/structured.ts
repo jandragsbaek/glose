@@ -6,8 +6,9 @@ import * as Stream from "effect/Stream";
 import { type Responses, ResponsesError } from "./Responses.ts";
 
 export const outputText = (item: Readonly<Record<string, unknown>>): string => {
-  if (item.type !== "message" || !Array.isArray(item.content)) return "";
-  return item.content
+  const content = item["content"];
+  if (item["type"] !== "message" || !Array.isArray(content)) return "";
+  return content
     .map((part: unknown) =>
       typeof part === "object" &&
       part !== null &&
@@ -31,7 +32,7 @@ export const strictObject = (properties: Record<string, unknown>) => ({
 export const askStructured = Effect.fn("askStructured")(function* <A>(
   responses: Responses["Service"],
   request: {
-    readonly token: Redacted.Redacted<string>;
+    readonly token: Redacted.Redacted;
     readonly model: string;
     readonly instructions: string;
     readonly input: string;

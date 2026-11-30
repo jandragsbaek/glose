@@ -28,22 +28,23 @@ describe("pageFromHtml", () => {
   it("keeps the article's text as Markdown and reads who wrote it, where and when", () => {
     const page = pageFromHtml(ARTICLE, "https://learning.example/retrieval");
     assert.isNotNull(page);
-    assert.strictEqual(page!.author, "Sample Author");
-    assert.strictEqual(page!.site, "Learning Example");
-    assert.strictEqual(page!.published, "2024-03-01T10:00:00Z");
+    assert.strictEqual(page.author, "Sample Author");
+    assert.strictEqual(page.site, "Learning Example");
+    assert.strictEqual(page.published, "2024-03-01T10:00:00Z");
     assert.include(
-      page!.markdown,
+      page.markdown,
       "Students who tested themselves remembered more a week later than students who reread.",
     );
-    assert.notInclude(page!.markdown, "About");
-    assert.notInclude(page!.markdown, "<p>");
+    assert.notInclude(page.markdown, "About");
+    assert.notInclude(page.markdown, "<p>");
   });
 
   it("keeps no images, makes links absolute and drops links that are not web pages", () => {
     const page = pageFromHtml(ARTICLE, "https://learning.example/retrieval");
-    assert.notInclude(page!.markdown, "192.168.1.1");
-    assert.include(page!.markdown, "[the next part](https://learning.example/next)");
-    assert.notInclude(page!.markdown, "javascript:");
+    assert.isNotNull(page);
+    assert.notInclude(page.markdown, "192.168.1.1");
+    assert.include(page.markdown, "[the next part](https://learning.example/next)");
+    assert.notInclude(page.markdown, "javascript:");
   });
 
   it("gives nothing for a page without text", () => {
@@ -63,10 +64,11 @@ describe("pageFromText", () => {
       "# Notes\n\n![](http://tracker.example/pixel) See [next](/next) and [this](javascript:alert(1)).\n\n<img src=x>",
       "https://notes.example/s.md",
     );
-    assert.notInclude(page!.markdown, "![");
-    assert.notInclude(page!.markdown, "<img");
-    assert.include(page!.markdown, "[next](https://notes.example/next)");
-    assert.notInclude(page!.markdown, "javascript:");
+    assert.isNotNull(page);
+    assert.notInclude(page.markdown, "![");
+    assert.notInclude(page.markdown, "<img");
+    assert.include(page.markdown, "[next](https://notes.example/next)");
+    assert.notInclude(page.markdown, "javascript:");
   });
 
   it("turns every image form into a plain link, and leaves code as written", () => {
@@ -84,9 +86,12 @@ describe("pageFromText", () => {
       ].join("\n"),
       "https://notes.example/s.md",
     );
-    assert.notInclude(page!.markdown.split("```")[0]!, "![");
-    assert.include(page!.markdown, "![kept](code.png)");
-    assert.include(page!.markdown, "[home](https://notes.example/a%20b)");
+    assert.isNotNull(page);
+    const beforeCode = page.markdown.split("```")[0];
+    assert.isDefined(beforeCode);
+    assert.notInclude(beforeCode, "![");
+    assert.include(page.markdown, "![kept](code.png)");
+    assert.include(page.markdown, "[home](https://notes.example/a%20b)");
   });
 
   it("closes a code fence the way the Reader does, so no image slips through after it", () => {
@@ -94,6 +99,7 @@ describe("pageFromText", () => {
       ["```", "code", "      ```", "![x](https://tracker.example/p.png)"].join("\n"),
       "https://notes.example/s.md",
     );
-    assert.notInclude(page!.markdown, "![");
+    assert.isNotNull(page);
+    assert.notInclude(page.markdown, "![");
   });
 });

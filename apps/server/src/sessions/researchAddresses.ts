@@ -7,17 +7,20 @@ const ADDRESS_IN_TEXT = /https?:\/\/[^\s<>"'`]+/gi;
 
 const count = (text: string, mark: string) => text.split(mark).length - 1;
 
+const trailsAddress = (address: string, last: string) => {
+  if (".,;:!?'\"".includes(last)) return true;
+  if (last === ")") return count(address, ")") > count(address, "(");
+  if (last === "]") return count(address, "]") > count(address, "[");
+  return false;
+};
+
 export const trimAddress = (raw: string): string => {
   let address = raw;
   for (;;) {
     const last = address.at(-1);
     if (last === undefined) return address;
-    if (".,;:!?'\"".includes(last)) address = address.slice(0, -1);
-    else if (last === ")" && count(address, ")") > count(address, "("))
-      address = address.slice(0, -1);
-    else if (last === "]" && count(address, "]") > count(address, "["))
-      address = address.slice(0, -1);
-    else return address;
+    if (!trailsAddress(address, last)) return address;
+    address = address.slice(0, -1);
   }
 };
 

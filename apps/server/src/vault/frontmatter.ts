@@ -17,14 +17,15 @@ import { FRONTMATTER } from "./sourceFile.ts";
 const fieldsOf = (markdown: string | null) => {
   if (markdown === null) return null;
   const match = FRONTMATTER.exec(markdown.replace(/\r\n?/g, "\n"));
-  if (!match) return null;
+  if (match === null) return null;
   const document = Yaml.parseDocument(match[1] ?? "");
   return document.errors.length === 0 && Yaml.isMap(document.contents) ? document.contents : null;
 };
 
 const keyOf = (pair: Yaml.Pair): unknown => (Yaml.isScalar(pair.key) ? pair.key.value : pair.key);
 
-export interface Stamps {
+export interface Keeping {
+  readonly owned: ReadonlySet<string>;
   readonly today: string;
   readonly created: boolean;
 }
@@ -32,11 +33,10 @@ export interface Stamps {
 export const keepOtherFields = (
   previous: string | null,
   rendered: string,
-  owned: ReadonlySet<string>,
-  { today, created }: Stamps,
+  { owned, today, created }: Keeping,
 ): string => {
   const match = FRONTMATTER.exec(rendered);
-  if (!match) return rendered;
+  if (match === null) return rendered;
   const document = Yaml.parseDocument(match[1] ?? "");
   const before = fieldsOf(previous);
   if (created) {
@@ -53,29 +53,41 @@ export const keepOtherFields = (
   return `---\n${document.toString()}---\n${match[2] ?? ""}`;
 };
 
+export interface FieldsWrite {
+  readonly file: string;
+  readonly rendered: string;
+  readonly owned: ReadonlySet<string>;
+  readonly created: boolean;
+  readonly from?: string;
+}
+
 export const writeKeepingFields = Effect.fn("writeKeepingFields")(function* (
   fs: FileSystem.FileSystem,
-  file: string,
-  rendered: string,
-  owned: ReadonlySet<string>,
-  created: boolean,
-  from: string = file,
+  { file, rendered, owned, created, from = file }: FieldsWrite,
 ) {
   const previous = (yield* fs.exists(from)) ? yield* fs.readFileString(from) : null;
   const today = localDay(yield* Clock.currentTimeMillis);
-  yield* writeFileAtomic(fs, file, keepOtherFields(previous, rendered, owned, { today, created }));
+  yield* writeFileAtomic(fs, file, keepOtherFields(previous, rendered, { owned, today, created }));
 });
 
 const asText = (value: unknown): string => {
   if (value === null || value === undefined) return "";
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? "" : value.toISOString();
-  if (typeof value === "object") return JSON.stringify(value);
-  return String(value);
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
+    return String(value);
+  }
+  if (typeof value === "symbol" || typeof value === "function") return value.toString();
+  return JSON.stringify(value);
 };
 
+const isTextList = (value: unknown): value is ReadonlyArray<string> =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
 const asValue = (value: unknown, kind: PropertyKind): PropertyValue => {
-  if (kind === "list") return value as ReadonlyArray<string>;
-  if (kind === "number" || kind === "checkbox") return value as number | boolean;
+  if (kind === "list" && isTextList(value)) return value;
+  const scalar = typeof value === "number" || typeof value === "boolean";
+  if ((kind === "number" || kind === "checkbox") && scalar) return value;
   return asText(value);
 };
 

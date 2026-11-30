@@ -74,8 +74,11 @@ const TEXT_NOTE =
 const VIDEO_NOTE =
   "This Source is a Video (a talk or another video on YouTube) that the user watched in Glose. You have not seen it, and Glose holds no transcript. Its Free text is the user's watch notes, where [12:34] marks the time in the video the words after it are about. Plan your topics from the notes and question the user on what they say and on the subject they cover. Teach only what you truly know of the subject, and say plainly that you have not seen the talk; when a teaching rests on the user's notes, name the timestamp.";
 
-const kindNote = (kind: SourceKind) =>
-  kind === "video" ? ` ${VIDEO_NOTE}` : hasOwnText(kind) ? ` ${TEXT_NOTE}` : "";
+const kindNote = (kind: SourceKind) => {
+  if (kind === "video") return ` ${VIDEO_NOTE}`;
+  if (hasOwnText(kind)) return ` ${TEXT_NOTE}`;
+  return "";
+};
 
 export const kickoff = (
   language: Language,
@@ -127,6 +130,7 @@ export const answerMessage = (
   }
   const choice = question?.choice;
   const chosen = answer.choice ?? [];
+  const words = answerWords(answer);
   const picked =
     choice === undefined
       ? null
@@ -142,7 +146,7 @@ export const answerMessage = (
   return [
     `(Answer to question ${answer.question})`,
     ...(picked === null
-      ? [`My answer, with how I got there:\n${answerWords(answer) || "(none given)"}`]
+      ? [`My answer, with how I got there:\n${words === "" ? "(none given)" : words}`]
       : [
           `My Reasoning:\n${answer.reasoning === "" ? "(none given)" : answer.reasoning}`,
           `My choice:\n${picked}`,

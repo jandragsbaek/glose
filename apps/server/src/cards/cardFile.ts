@@ -2,7 +2,7 @@ import { type CardText, hasAiCallout, parseWikilink } from "@glose/contracts";
 import * as Option from "effect/Option";
 import * as Yaml from "yaml";
 
-import { FRONTMATTER } from "../vault/sourceFile.ts";
+import { FRONTMATTER, isObject } from "../vault/sourceFile.ts";
 
 export interface CardFileContent extends CardText {
   readonly id: string | null;
@@ -16,9 +16,7 @@ const WIKILINK_VALUE = /^\s*\[\[([^[\]\n]+)\]\]\s*$/;
 const YAML_OPTIONS = { flowCollectionPadding: false } as const;
 
 const record = (value: unknown): Readonly<Record<string, unknown>> | null =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null;
+  isObject(value) && !Array.isArray(value) ? value : null;
 
 const splitBody = (body: string): CardText => {
   const match = SEPARATOR.exec(body);
@@ -36,20 +34,20 @@ const parseDocument = (yaml: string) => {
 
 export const parseCardFile = (markdown: string): Option.Option<CardFileContent> => {
   const match = FRONTMATTER.exec(markdown);
-  if (!match) return Option.none();
+  if (match === null) return Option.none();
   const data = record(parseDocument(match[1] ?? "")?.toJS());
-  if (data === null || data.glose !== "card") return Option.none();
+  if (data === null || data["glose"] !== "card") return Option.none();
   const body = match[2] ?? "";
   const text = splitBody(body);
   if (text.question === "") return Option.none();
-  const link = typeof data.from === "string" ? WIKILINK_VALUE.exec(data.from) : null;
+  const link = typeof data["from"] === "string" ? WIKILINK_VALUE.exec(data["from"]) : null;
   const from = link === null ? "" : parseWikilink(link[1] ?? "").target;
-  const id = typeof data.id === "string" && data.id.trim() !== "" ? data.id.trim() : null;
+  const id = typeof data["id"] === "string" && data["id"].trim() !== "" ? data["id"].trim() : null;
   return Option.some({
     ...text,
     id,
     from: from === "" ? null : from,
-    ai: data.ai === true || hasAiCallout(body),
+    ai: data["ai"] === true || hasAiCallout(body),
   });
 };
 
@@ -78,7 +76,7 @@ export const editCardFile = (
   },
 ): Option.Option<string> => {
   const match = FRONTMATTER.exec(markdown);
-  if (!match || Option.isNone(parseCardFile(markdown))) return Option.none();
+  if (match === null || Option.isNone(parseCardFile(markdown))) return Option.none();
   const document = parseDocument(match[1] ?? "");
   if (document === null) return Option.none();
   if (change.id !== undefined) document.set("id", change.id);

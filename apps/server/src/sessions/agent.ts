@@ -6,7 +6,12 @@ import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
-import { type OutputItem, Responses, ResponsesError } from "../chatgpt/Responses.ts";
+import {
+  type OutputItem,
+  type ResponseEvent,
+  Responses,
+  ResponsesError,
+} from "../chatgpt/Responses.ts";
 
 export type InputItem = Readonly<Record<string, unknown>>;
 
@@ -92,7 +97,7 @@ const messageText = (item: OutputItem) =>
   );
 
 export interface Turn {
-  readonly token: Redacted.Redacted<string>;
+  readonly token: Redacted.Redacted;
   readonly model: string;
   readonly instructions: string;
   readonly tools: ReadonlyArray<AgentTool>;
@@ -107,139 +112,184 @@ export interface Turn {
   readonly onOutput?: (output: ReadonlyArray<OutputItem>) => void;
 }
 
-export const runTurn = Effect.fn("agent.runTurn")(function* (turn: Turn) {
-  const responses = yield* Responses;
-  const tools = new Map(turn.tools.map((tool) => [tool.name, tool]));
-  const toolSpec = {
-    type: "namespace",
-    name: NAMESPACE,
-    description: "Glose: the user's Sources, Notes and Cards.",
-    tools: turn.tools.map((tool) => ({
-      type: "function",
-      name: tool.name,
-      description: tool.description,
-      parameters: tool.parameters,
-      strict: true,
-    })),
-  };
-  const items: Array<InputItem> = [...turn.items];
-  let summaries = turn.summaries;
-  let webSearch = turn.webSearch ?? null;
+interface Running {
+  readonly turn: Turn;
+  readonly responses: Responses["Service"];
+  readonly tools: ReadonlyMap<string, AgentTool>;
+  readonly toolSpec: InputItem;
+  readonly items: Array<InputItem>;
+  summaries: boolean;
+  webSearch: WebSearch | null;
+}
 
-  for (let round = 0; round < (turn.maxRounds ?? MAX_ROUNDS); round++) {
-    let output: Array<OutputItem> = [];
-    let completed = false;
-    const request = Effect.fn("agent.request")(function* (withSummaries: boolean) {
-      output = [];
-      const started = yield* Clock.currentTimeMillis;
-      yield* responses
-        .stream(turn.token, {
-          model: turn.model,
-          instructions: turn.instructions,
-          input: items,
-          tools: [
-            ...(turn.tools.length === 0 ? [] : [toolSpec]),
-            ...(webSearch === null ? [] : [{ type: "web_search" }]),
-          ],
-          tool_choice: "auto",
-          parallel_tool_calls: false,
-          ...(withSummaries ? { reasoning: { summary: "auto" } } : {}),
-          include: [
-            "reasoning.encrypted_content",
-            ...(webSearch === null ? [] : ["web_search_call.action.sources"]),
-          ],
-          store: false,
-          stream: true,
-        })
-        .pipe(
-          Stream.runForEach((event) => {
-            switch (event._tag) {
-              case "TextDelta":
-                return turn.onDelta(event.delta);
-              case "ItemDone":
-                output.push(event.item);
-                if (Option.isSome(decodeWebSearchCall(event.item))) {
-                  const query = Option.getOrUndefined(decodeWebSearchCall(event.item))?.action
-                    ?.query;
-                  return turn.onEntry({
-                    _tag: "ToolUse",
-                    tool: "search-web",
-                    ...(query === undefined || query.trim() === "" ? {} : { detail: query.trim() }),
-                  });
-                }
-                return Option.match(messageText(event.item), {
-                  onSome: (text) => turn.onEntry({ _tag: "AiMessage", text }),
-                  onNone: () =>
-                    Option.match(summaryText(event.item), {
-                      onNone: () => Effect.void,
-                      onSome: (text) =>
-                        Clock.currentTimeMillis.pipe(
-                          Effect.flatMap((now) =>
-                            turn.onEntry({ _tag: "Thinking", text, ms: now - started }),
-                          ),
-                        ),
-                    }),
-                });
-              case "Completed":
-                completed = true;
-                return Effect.void;
-            }
-          }),
-        );
-    });
-    const offWebSearch = Effect.fn("agent.offWebSearch")(function* (search: WebSearch) {
-      webSearch = null;
-      items.push(...(yield* search.onRefused));
-      yield* request(summaries);
-    });
-    yield* request(summaries).pipe(
-      Effect.catchIf(
-        (error) => summaries && output.length === 0 && refusesSummaries(error),
-        () => {
-          summaries = false;
-          return turn.onSummariesRefused.pipe(Effect.andThen(request(false)));
-        },
-      ),
-      Effect.catchIf(
-        (error) => webSearch !== null && output.length === 0 && refusesWebSearch(error),
-        () => (webSearch === null ? Effect.void : offWebSearch(webSearch)),
-      ),
-    );
-    if (!completed) {
-      return yield* new ResponsesError({ status: null, code: null, detail: "stream ended early" });
-    }
+interface Round {
+  output: Array<OutputItem>;
+  completed: boolean;
+}
 
-    turn.onOutput?.(output);
-    const results: Array<InputItem> = [];
-    for (const item of output) {
-      const call = decodeFunctionCall(item);
-      if (Option.isNone(call)) continue;
-      const tool = tools.get(call.value.name);
-      const args = decodeArguments(call.value.arguments);
-      if (tool !== undefined && tool.entry !== null) {
-        const detail = Option.isSome(args) ? tool.detail?.(args.value) : undefined;
-        yield* turn.onEntry({
-          _tag: "ToolUse",
-          tool: tool.entry,
-          ...(detail === undefined || detail === "" ? {} : { detail }),
+const toolSpecOf = (tools: ReadonlyArray<AgentTool>): InputItem => ({
+  type: "namespace",
+  name: NAMESPACE,
+  description: "Glose: the user's Sources, Notes and Cards.",
+  tools: tools.map((tool) => ({
+    type: "function",
+    name: tool.name,
+    description: tool.description,
+    parameters: tool.parameters,
+    strict: true,
+  })),
+});
+
+const requestBody = ({ turn, items, toolSpec, webSearch }: Running, withSummaries: boolean) => ({
+  model: turn.model,
+  instructions: turn.instructions,
+  input: items,
+  tools: [
+    ...(turn.tools.length === 0 ? [] : [toolSpec]),
+    ...(webSearch === null ? [] : [{ type: "web_search" }]),
+  ],
+  tool_choice: "auto",
+  parallel_tool_calls: false,
+  ...(withSummaries ? { reasoning: { summary: "auto" } } : {}),
+  include: [
+    "reasoning.encrypted_content",
+    ...(webSearch === null ? [] : ["web_search_call.action.sources"]),
+  ],
+  store: false,
+  stream: true,
+});
+
+const thinkingOf = (turn: Turn, item: OutputItem, started: number) =>
+  Option.match(summaryText(item), {
+    onNone: () => Effect.void,
+    onSome: (text) =>
+      Clock.currentTimeMillis.pipe(
+        Effect.flatMap((now) => turn.onEntry({ _tag: "Thinking", text, ms: now - started })),
+      ),
+  });
+
+const itemDone = (turn: Turn, item: OutputItem, started: number) => {
+  const search = decodeWebSearchCall(item);
+  if (Option.isSome(search)) {
+    const query = search.value.action?.query;
+    return turn.onEntry({
+      _tag: "ToolUse",
+      tool: "search-web",
+      ...(query === undefined || query.trim() === "" ? {} : { detail: query.trim() }),
+    });
+  }
+  return Option.match(messageText(item), {
+    onSome: (text) => turn.onEntry({ _tag: "AiMessage", text }),
+    onNone: () => thinkingOf(turn, item, started),
+  });
+};
+
+const onEvent = (turn: Turn, round: Round, started: number) => (event: ResponseEvent) => {
+  if (event._tag === "TextDelta") return turn.onDelta(event.delta);
+  if (event._tag === "ItemDone") {
+    round.output.push(event.item);
+    return itemDone(turn, event.item, started);
+  }
+  round.completed = true;
+  return Effect.void;
+};
+
+const request = Effect.fn("agent.request")(function* (
+  running: Running,
+  round: Round,
+  withSummaries: boolean,
+) {
+  round.output = [];
+  const started = yield* Clock.currentTimeMillis;
+  yield* running.responses
+    .stream(running.turn.token, requestBody(running, withSummaries))
+    .pipe(Stream.runForEach(onEvent(running.turn, round, started)));
+});
+
+const offWebSearch = Effect.fn("agent.offWebSearch")(function* (
+  running: Running,
+  round: Round,
+  search: WebSearch,
+) {
+  running.webSearch = null;
+  running.items.push(...(yield* search.onRefused));
+  yield* request(running, round, running.summaries);
+});
+
+const requestRound = (running: Running, round: Round) =>
+  request(running, round, running.summaries).pipe(
+    Effect.catchIf(
+      (error) => running.summaries && round.output.length === 0 && refusesSummaries(error),
+      () => {
+        running.summaries = false;
+        return running.turn.onSummariesRefused.pipe(Effect.andThen(request(running, round, false)));
+      },
+    ),
+    Effect.catchIf(
+      (error) => running.webSearch !== null && round.output.length === 0 && refusesWebSearch(error),
+      () =>
+        running.webSearch === null ? Effect.void : offWebSearch(running, round, running.webSearch),
+    ),
+  );
+
+const runTool = Effect.fn("agent.runTool")(function* (
+  { turn, tools }: Running,
+  call: typeof FunctionCall.Type,
+) {
+  const tool = tools.get(call.name);
+  const args = decodeArguments(call.arguments);
+  if (tool !== undefined && tool.entry !== null) {
+    const detail = Option.isSome(args) ? tool.detail?.(args.value) : undefined;
+    yield* turn.onEntry({
+      _tag: "ToolUse",
+      tool: tool.entry,
+      ...(detail === undefined || detail === "" ? {} : { detail }),
+    });
+  }
+  const result =
+    tool === undefined
+      ? { error: `There is no tool named ${call.name}.` }
+      : yield* Option.match(args, {
+          onNone: () => Effect.succeed({ error: "The arguments are not valid JSON." }),
+          onSome: tool.run,
         });
-      }
-      const result = tool
-        ? yield* Option.match(args, {
-            onNone: () => Effect.succeed({ error: "The arguments are not valid JSON." }),
-            onSome: tool.run,
-          })
-        : { error: `There is no tool named ${call.value.name}.` };
-      results.push({
-        type: "function_call_output",
-        call_id: call.value.call_id,
-        output: JSON.stringify(result),
-      });
-    }
+  return {
+    type: "function_call_output",
+    call_id: call.call_id,
+    output: JSON.stringify(result),
+  };
+});
 
-    items.push(...output.map(toInput), ...results);
-    yield* turn.onItems([...items]);
-    if (results.length === 0) return items;
+const runRound = Effect.fn("agent.round")(function* (running: Running) {
+  const round: Round = { output: [], completed: false };
+  yield* requestRound(running, round);
+  if (!round.completed) {
+    return yield* new ResponsesError({ status: null, code: null, detail: "stream ended early" });
+  }
+  running.turn.onOutput?.(round.output);
+  const results: Array<InputItem> = [];
+  for (const item of round.output) {
+    const call = decodeFunctionCall(item);
+    if (Option.isSome(call)) results.push(yield* runTool(running, call.value));
+  }
+  running.items.push(...round.output.map(toInput), ...results);
+  yield* running.turn.onItems([...running.items]);
+  return results.length === 0;
+});
+
+export const runTurn = Effect.fn("agent.runTurn")(function* (turn: Turn) {
+  const running: Running = {
+    turn,
+    responses: yield* Responses,
+    tools: new Map(turn.tools.map((tool) => [tool.name, tool])),
+    toolSpec: toolSpecOf(turn.tools),
+    items: [...turn.items],
+    summaries: turn.summaries,
+    webSearch: turn.webSearch ?? null,
+  };
+  for (let round = 0; round < (turn.maxRounds ?? MAX_ROUNDS); round++) {
+    const done = yield* runRound(running);
+    if (done) return running.items;
   }
   return yield* new ResponsesError({ status: null, code: null, detail: "too many tool rounds" });
 });

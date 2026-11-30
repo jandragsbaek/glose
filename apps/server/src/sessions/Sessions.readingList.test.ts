@@ -78,17 +78,19 @@ it.layer(NodeServices.layer)("Sessions: a Reading list", (it) => {
       }).pipe(Effect.provide(layer));
 
       const [first, , , more] = bodies();
+      assert.isDefined(first);
+      assert.isDefined(more);
       assert.deepStrictEqual(
-        first!.tools.map((tool) => tool.type),
+        first.tools.map((tool) => tool.type),
         ["namespace", "web_search"],
       );
-      assert.notInclude(JSON.stringify(first!.tools), "read_note");
-      assert.include(JSON.stringify(first!.tools), '"place"');
-      const kickoff = String(first!.input.at(-1)?.["content"]);
+      assert.notInclude(JSON.stringify(first.tools), "read_note");
+      assert.include(JSON.stringify(first.tools), '"place"');
+      const kickoff = String(first.input.at(-1)?.["content"]);
       assert.include(kickoff, `My question: ${QUESTION}`);
       assert.include(kickoff, "What I already know: I reread my notes.");
-      assert.include(JSON.stringify(more!.input), "Find more pages for my reading list. On exams.");
-      const decided = more!.input.find((item) => item["role"] === "developer");
+      assert.include(JSON.stringify(more.input), "Find more pages for my reading list. On exams.");
+      const decided = more.input.find((item) => item["role"] === "developer");
       assert.strictEqual(
         String(decided?.["content"]),
         "Since your last answer, the user decided on the pages you proposed:\n- Kept page 1.\n- Dropped page 2.",
@@ -109,13 +111,14 @@ it.layer(NodeServices.layer)("Sessions: a Reading list", (it) => {
         return yield* (yield* Sources.Sources).list;
       }).pipe(Effect.provide(layer));
       const source = sources.find((other) => other.url === URL_A);
-      assert.strictEqual(source?.kind, "article");
-      assert.isTrue(source?.hasText);
+      assert.isDefined(source);
+      assert.strictEqual(source.kind, "article");
+      assert.isTrue(source.hasText);
       assert.isFalse(sources.some((other) => other.url === URL_B));
-      assert.strictEqual(pages[0]?.source, source?.id);
+      assert.strictEqual(pages[0]?.source, source.id);
 
       assert.strictEqual(list.id, "Does testing yourself beat rereading");
-      assert.deepStrictEqual(kept.readings, [{ source: source!.id, place: "start", minutes: 1 }]);
+      assert.deepStrictEqual(kept.readings, [{ source: source.id, place: "start", minutes: 1 }]);
       assert.deepStrictEqual(again.readings, kept.readings);
 
       const fs = yield* FileSystem.FileSystem;
@@ -125,7 +128,7 @@ it.layer(NodeServices.layer)("Sessions: a Reading list", (it) => {
       );
       assert.include(file, "glose: reading-list");
       assert.include(file, `question: ${QUESTION}`);
-      assert.include(file, `- source: "[[${source!.id}]]"\n    place: start\n    minutes: 1`);
+      assert.include(file, `- source: "[[${source.id}]]"\n    place: start\n    minutes: 1`);
       assert.include(
         file,
         `# ${QUESTION}\n\nWhat I already know: I reread my notes.\n\nMy own line.`,

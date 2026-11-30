@@ -18,20 +18,19 @@ export class ServerConfig extends Context.Service<
 >()("glose/ServerConfig") {}
 
 const defaultDataDir = (homeDir: string) => {
-  switch (process.platform) {
-    case "win32":
-      return NodePath.join(
-        process.env.APPDATA ?? NodePath.join(homeDir, "AppData", "Roaming"),
-        "Glose",
-      );
-    case "darwin":
-      return NodePath.join(homeDir, "Library", "Application Support", "Glose");
-    default:
-      return NodePath.join(
-        process.env.XDG_CONFIG_HOME ?? NodePath.join(homeDir, ".config"),
-        "Glose",
-      );
+  if (process.platform === "win32") {
+    return NodePath.join(
+      process.env["APPDATA"] ?? NodePath.join(homeDir, "AppData", "Roaming"),
+      "Glose",
+    );
   }
+  if (process.platform === "darwin") {
+    return NodePath.join(homeDir, "Library", "Application Support", "Glose");
+  }
+  return NodePath.join(
+    process.env["XDG_CONFIG_HOME"] ?? NodePath.join(homeDir, ".config"),
+    "Glose",
+  );
 };
 
 export const layer = Layer.effect(

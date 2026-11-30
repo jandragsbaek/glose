@@ -1,27 +1,27 @@
 import {
   type BookPassageNotFound,
-  isDraftId,
   NoteNotFound,
-  parseArticle,
   PassageRefused,
   type Card,
   type Confidence,
+  type Language,
   type NoteNameTaken,
   openQuestion,
   type PageRefused,
+  type Point,
   type PointNotFound,
   type ProposalNotOpen,
   type ReadingList,
   type ReadingListNotFound,
   QuestionNotOpen,
-  linkKey,
   type Session,
   SessionBusy,
+  type SessionEntry,
   type SessionKind,
   SessionNotFound,
+  type Source,
   type SourceNotFound,
 } from "@glose/contracts";
-import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FiberMap from "effect/FiberMap";
@@ -29,13 +29,13 @@ import * as Layer from "effect/Layer";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import * as NodeCrypto from "node:crypto";
 
 import * as ChatGpt from "../chatgpt/ChatGpt.ts";
 import * as Graph from "../vault/Graph.ts";
 import * as ReadingLists from "../vault/ReadingLists.ts";
 import * as Sources from "../vault/Sources.ts";
 import * as Settings from "../settings/Settings.ts";
+import type { InputItem } from "./agent.ts";
 import * as PassagePoints from "./passagePoints.ts";
 import * as CardDecisions from "./cardDecisions.ts";
 import * as CardExtraction from "./cardExtraction.ts";
@@ -49,8 +49,19 @@ import * as ProbeAnswers from "./probeAnswers.ts";
 import * as ReadingReset from "./readingReset.ts";
 import * as ReadingListSessions from "./readingListSessions.ts";
 import { pointsOf } from "./sessionEntries.ts";
-import { type VaultError, type SessionRecord, viewOf } from "./sessionRecord.ts";
+import type { VaultError, SessionRecord } from "./sessionRecord.ts";
 import * as SessionStore from "./sessionStore.ts";
+import {
+  adopt,
+  find,
+  latestOrNew,
+  latestRecord,
+  load,
+  newSession,
+  passageOf,
+  type SessionsDeps,
+  subjectOf,
+} from "./sessionOpening.ts";
 import * as SessionTurn from "./sessionTurn.ts";
 
 export class Sessions extends Context.Service<
@@ -176,305 +187,280 @@ export class Sessions extends Context.Service<
   } & PageDecisions.PageDecisions
 >()("glose/sessions/Sessions") {}
 
-export const make = Effect.gen(function* () {
+interface Opening {
+  readonly entries: ReadonlyArray<SessionEntry>;
+  readonly items: ReadonlyArray<InputItem>;
+}
+
+interface OpeningAsked {
+  readonly subject: string;
+  readonly passage: string | undefined;
+  readonly language: Language;
+  readonly source: Source | null;
+}
+
+const openingOf = (
+  kind: SessionKind,
+  { subject, passage, language, source }: OpeningAsked,
+): Opening => {
+  if (kind === "extraction") return { entries: [], items: [Extraction.kickoff(language)] };
+  if (kind === "probe") {
+    return {
+      entries: [],
+      items: [Probe.kickoff(language, source?.readingStart ?? "write", source?.kind ?? "book")],
+    };
+  }
+  return {
+    entries: passage === undefined ? [] : [{ _tag: "Passage" as const, text: passage }],
+    items: [
+      CardExtraction.kickoff(subject, language),
+      ...(passage === undefined ? [] : [CardExtraction.passageMessage(passage)]),
+    ],
+  };
+};
+
+const resumeExtraction = Effect.fn("Sessions.resumeExtraction")(function* (
+  deps: SessionsDeps,
+  waiting: SessionRecord,
+  language: Language,
+) {
+  const session = yield* adopt(deps, waiting);
+  yield* deps
+    .beginTurn(session, [], [Extraction.kickoff(language)])
+    .pipe(Effect.catchTags({ SessionBusy: () => Effect.void }));
+  yield* patch(session, (view) => ({
+    ...view,
+    started: session.items.some(Extraction.isKickoff),
+  }));
+  return yield* SubscriptionRef.get(session.view);
+});
+
+interface StartAsked {
+  readonly kind: SessionKind;
+  readonly subject: string;
+  readonly passage?: string;
+}
+
+const start = Effect.fn("Sessions.start")(function* (
+  deps: SessionsDeps,
+  { kind, subject: asked, passage }: StartAsked,
+) {
+  const subject = yield* subjectOf(deps, kind, asked);
+  const { language } = (yield* deps.settings.get).settings;
+  if (kind === "extraction") {
+    const waiting = yield* latestRecord(deps, kind, subject);
+    if (waiting !== null && !waiting.items.some(Extraction.isKickoff)) {
+      return yield* resumeExtraction(deps, waiting, language ?? "en");
+    }
+  }
+  if (kind === "note-research" || kind === "reading-list") {
+    return yield* new NoteNotFound({ id: subject });
+  }
+  const session = yield* newSession(deps, kind, subject);
+  const source = kind === "card-extraction" ? null : yield* deps.sources.get(subject);
+  const opening = openingOf(kind, { subject, passage, language: language ?? "en", source });
+  yield* deps
+    .beginTurn(session, opening.entries, opening.items)
+    .pipe(Effect.catchTags({ SessionBusy: () => Effect.void }));
+  if (kind === "extraction") yield* patch(session, (view) => ({ ...view, started: true }));
+  return yield* SubscriptionRef.get(session.view);
+});
+
+interface Sent {
+  readonly text: string;
+  readonly point: Point | undefined;
+  readonly judged: number | null;
+  readonly open: { readonly number: number } | null;
+  readonly entries: ReadonlyArray<SessionEntry>;
+}
+
+const sentContent = ({ text, point, judged, open, entries }: Sent) => {
+  if (point !== undefined) return Extraction.aboutMessage(point, text);
+  if (judged !== null) {
+    return Probe.judgmentMessage(judged, text, openQuestion(entries)?.number ?? null);
+  }
+  if (open !== null) return Probe.openMessage(open.number, text);
+  return text;
+};
+
+interface SendAsked {
+  readonly id: string;
+  readonly text: string;
+  readonly about?: string;
+  readonly judgment?: number;
+}
+
+const send = Effect.fn("Sessions.send")(function* (
+  deps: SessionsDeps,
+  { id, text, about, judgment }: SendAsked,
+) {
+  const session = yield* load(deps, id);
+  const view = yield* SubscriptionRef.get(session.view);
+  const point = pointsOf(view.entries).find((other) => other.id === about);
+  const judged =
+    view.kind === "probe" &&
+    judgment !== undefined &&
+    view.entries.some((entry) => entry._tag === "ProbeJudgment" && entry.question === judgment)
+      ? judgment
+      : null;
+  const open = view.kind === "probe" && judged === null ? openQuestion(view.entries) : null;
+  const question = judged ?? open?.number ?? null;
+  yield* deps.beginTurn(
+    session,
+    [
+      {
+        _tag: "UserMessage",
+        text,
+        ...(point === undefined ? {} : { about: point.id }),
+        ...(question === null ? {} : { question }),
+      },
+    ],
+    [
+      {
+        type: "message",
+        role: "user",
+        content: sentContent({ text, point, judged, open, entries: view.entries }),
+      },
+    ],
+  );
+});
+
+interface DeeperAsked {
+  readonly source: string;
+  readonly passage: string;
+}
+
+const goDeeper = Effect.fn("Sessions.goDeeper")(function* (
+  deps: SessionsDeps,
+  { source: asked, passage: id }: DeeperAsked,
+) {
+  const source = yield* deps.sources.get(asked);
+  const passage = yield* passageOf(deps, source.id, id);
+  const { language } = (yield* deps.settings.get).settings;
+  const existing = yield* latestRecord(deps, "probe", source.id);
+  const session =
+    existing === null ? yield* newSession(deps, "probe", source.id) : yield* adopt(deps, existing);
+  const view = yield* SubscriptionRef.get(session.view);
+  if (view.working) return yield* new SessionBusy({ id: view.id });
+  const focus = { _tag: "ProbeFocus" as const, paragraph: passage.n, text: passage.text };
+  if (openQuestion(view.entries) !== null) return yield* new SessionBusy({ id: view.id });
+  yield* deps.beginTurn(
+    session,
+    [focus],
+    [
+      ...(existing === null ? [Probe.readingKickoff(language ?? "en")] : []),
+      {
+        type: "message",
+        role: "user",
+        content: Probe.focusMessage({
+          paragraph: passage.n,
+          text: passage.text,
+          words: passage.words,
+        }),
+      },
+    ],
+  );
+  return yield* SubscriptionRef.get(session.view);
+});
+
+const sessionMethods = (deps: SessionsDeps, turns: FiberMap.FiberMap<string>) => ({
+  find: (input: Parameters<typeof find>[1]) => find(deps, input),
+  start: (input: StartAsked) => start(deps, input),
+  watch: (id: string) =>
+    Stream.unwrap(Effect.map(load(deps, id), (session) => SubscriptionRef.changes(session.view))),
+  send: (input: SendAsked) => send(deps, input),
+  retry: Effect.fn("Sessions.retry")(function* (id: string) {
+    yield* deps.beginTurn(yield* load(deps, id), [], []);
+  }),
+  stop: (id: string) => FiberMap.remove(turns, id),
+  sendPassage: Effect.fn("Sessions.sendPassage")(function* (input: {
+    readonly id: string;
+    readonly passage: string;
+  }) {
+    yield* deps.beginTurn(
+      yield* load(deps, input.id),
+      [{ _tag: "Passage", text: input.passage }],
+      [CardExtraction.passageMessage(input.passage)],
+    );
+  }),
+  goDeeper: (input: DeeperAsked) => goDeeper(deps, input),
+  continueProbe: Effect.fn("Sessions.continueProbe")(function* (id: string) {
+    yield* deps.beginTurn(
+      yield* load(deps, id),
+      [{ _tag: "ProbeFocusDone", paragraph: 0 }],
+      [Probe.continueMessage],
+    );
+  }),
+});
+
+const sessionsDeps = Effect.gen(function* () {
   const settings = yield* Settings.Settings;
   const sources = yield* Sources.Sources;
   const graph = yield* Graph.Graph;
-  const readingLists = yield* ReadingLists.ReadingLists;
   const chatGpt = yield* ChatGpt.ChatGpt;
-
   const live = new Map<string, Live>();
   const loading = yield* Semaphore.make(1);
   const deciding = yield* Semaphore.make(1);
   const turns = yield* FiberMap.make<string>();
   yield* chatGpt.beforeSignOut(FiberMap.clear(turns));
-
   const store = yield* SessionStore.make;
-  const { save, readRecords, readRecord } = store;
+  const { save, readRecords } = store;
   const { propose, pendingProposals } = yield* CardJudging.make({ turns, save });
   const { beginTurn } = yield* SessionTurn.make({ live, turns, save, readRecords, propose });
+  const deps: SessionsDeps = {
+    settings,
+    sources,
+    graph,
+    live,
+    loading,
+    store,
+    pendingProposals,
+    beginTurn,
+  };
+  return { deps, deciding, turns };
+});
 
-  const adopt = Effect.fn("Sessions.adopt")(function* (record: SessionRecord) {
-    const existing = live.get(record.id);
-    if (existing) {
-      yield* pendingProposals(existing, ["off", "failed"]);
-      return existing;
-    }
-    const session: Live = {
-      view: yield* SubscriptionRef.make(viewOf(record)),
-      items: record.items,
-      decisions: [...(record.decisions ?? [])],
-    };
-    live.set(record.id, session);
-    yield* pendingProposals(session, ["pending", "off", "failed"]);
-    return session;
-  });
-
-  const load = Effect.fn("Sessions.load")(
-    function* (id: string) {
-      const existing = live.get(id);
-      if (existing) return existing;
-      return yield* adopt(yield* readRecord(id));
-    },
-    (effect) => loading.withPermit(effect),
-  );
-
-  const cardDecisions = yield* CardDecisions.make({ load, save, deciding });
-  const pointDecisions = yield* PointDecisions.make({ load, save, deciding });
-
-  const subjectOf = Effect.fn("Sessions.subjectOf")(function* (kind: SessionKind, name: string) {
-    switch (kind) {
-      case "extraction":
-      case "probe":
-        return (yield* sources.get(name)).id;
-      case "card-extraction": {
-        const view = yield* graph.read;
-        const node = view.nodes.find((other) => linkKey(other.id) === linkKey(name));
-        if (node === undefined) return yield* new NoteNotFound({ id: name });
-        return node.id;
-      }
-      case "note-research":
-        return isDraftId(name) ? name : yield* new NoteNotFound({ id: name });
-      case "reading-list":
-        return yield* new NoteNotFound({ id: name });
-    }
-  });
-
-  const latestRecord = Effect.fn("Sessions.latestRecord")(function* (
-    kind: SessionKind,
-    subject: string,
-  ) {
-    const [latest] = (yield* readRecords)
-      .filter((record) => record.kind === kind && linkKey(record.subject) === linkKey(subject))
-      .sort((a, b) => b.created - a.created);
-    return latest ?? null;
-  });
-
-  const newSession = Effect.fn("Sessions.newSession")(function* (
-    kind: SessionKind,
-    subject: string,
-  ) {
-    const created = yield* Clock.currentTimeMillis;
-    const stamp = new Date(created).toISOString().replace(/[:.]/g, "-");
-    const record: SessionRecord = {
-      version: 2,
-      id: `${stamp}-${NodeCrypto.randomBytes(3).toString("hex")}`,
-      kind,
-      subject,
-      model: null,
-      created,
-      entries: [],
-      items: [],
-    };
-    return yield* adopt(record);
-  });
-
+export const make = Effect.gen(function* () {
+  const readingLists = yield* ReadingLists.ReadingLists;
+  const { deps, deciding, turns } = yield* sessionsDeps;
+  const { settings, live, store, beginTurn } = deps;
+  const { save } = store;
+  const sessionLoad = (id: string) => load(deps, id);
+  const cardDecisions = yield* CardDecisions.make({ load: sessionLoad, save, deciding });
+  const pointDecisions = yield* PointDecisions.make({ load: sessionLoad, save, deciding });
   const readingReset = ReadingReset.make({ live, turns, deciding, store });
-  const probeAnswers = ProbeAnswers.make({ load, save, deciding, beginTurn });
-
+  const probeAnswers = ProbeAnswers.make({ load: sessionLoad, save, deciding, beginTurn });
   const pageDecisions = yield* PageDecisions.make({
-    load,
+    load: sessionLoad,
     save,
     deciding,
     beginTurn,
-    open: (subject) =>
-      Effect.flatMap(latestRecord("note-research", subject), (existing) =>
-        existing === null ? newSession("note-research", subject) : adopt(existing),
-      ),
+    open: (subject) => latestOrNew(deps, "note-research", subject),
   });
-
-  const passageOf = Effect.fn("Sessions.passageOf")(function* (source: string, id: string) {
-    const article = parseArticle(yield* sources.articleText(source));
-    const passage = article.passages.find((other) => other.id === id);
-    if (passage === undefined) return yield* new PassageRefused({ reason: "not-found" });
-    return passage;
-  });
-
   const passagePoints = yield* PassagePoints.make({
-    open: (source) =>
-      Effect.flatMap(latestRecord("extraction", source), (existing) =>
-        existing === null ? newSession("extraction", source) : adopt(existing),
-      ),
+    open: (source) => latestOrNew(deps, "extraction", source),
     save,
     deciding,
-    passageOf,
+    passageOf: (source, id) => passageOf(deps, source, id),
   });
-
   const readingListSessions = ReadingListSessions.make({
     settings,
     readingLists,
-    latestRecord,
-    newSession,
-    adopt,
+    latestRecord: (kind, subject) => latestRecord(deps, kind, subject),
+    newSession: (kind, subject) => newSession(deps, kind, subject),
+    adopt: (record) => adopt(deps, record),
     beginTurn,
     pageDecisions,
   });
-
   return Sessions.of({
-    find: Effect.fn("Sessions.find")(function* ({ kind, subject }) {
-      const latest = yield* latestRecord(kind, subject);
-      if (latest === null) return null;
-      return yield* SubscriptionRef.get((yield* adopt(latest)).view);
-    }),
-
-    start: Effect.fn("Sessions.start")(function* ({ kind, subject: asked, passage }) {
-      const subject = yield* subjectOf(kind, asked);
-      const { language } = (yield* settings.get).settings;
-      if (kind === "extraction") {
-        const waiting = yield* latestRecord(kind, subject);
-        if (waiting !== null && !waiting.items.some(Extraction.isKickoff)) {
-          const session = yield* adopt(waiting);
-          yield* beginTurn(session, [], [Extraction.kickoff(language ?? "en")]).pipe(
-            Effect.catchTags({ SessionBusy: () => Effect.void }),
-          );
-          yield* patch(session, (view) => ({
-            ...view,
-            started: session.items.some(Extraction.isKickoff),
-          }));
-          return yield* SubscriptionRef.get(session.view);
-        }
-      }
-      if (kind === "note-research" || kind === "reading-list") {
-        return yield* new NoteNotFound({ id: subject });
-      }
-      const session = yield* newSession(kind, subject);
-      const source = kind === "card-extraction" ? null : yield* sources.get(subject);
-      const opening =
-        kind === "extraction"
-          ? { entries: [], items: [Extraction.kickoff(language ?? "en")] }
-          : kind === "probe"
-            ? {
-                entries: [],
-                items: [
-                  Probe.kickoff(
-                    language ?? "en",
-                    source?.readingStart ?? "write",
-                    source?.kind ?? "book",
-                  ),
-                ],
-              }
-            : {
-                entries: passage === undefined ? [] : [{ _tag: "Passage" as const, text: passage }],
-                items: [
-                  CardExtraction.kickoff(subject, language ?? "en"),
-                  ...(passage === undefined ? [] : [CardExtraction.passageMessage(passage)]),
-                ],
-              };
-      yield* beginTurn(session, opening.entries, opening.items).pipe(
-        Effect.catchTags({ SessionBusy: () => Effect.void }),
-      );
-      if (kind === "extraction") yield* patch(session, (view) => ({ ...view, started: true }));
-      return yield* SubscriptionRef.get(session.view);
-    }),
-
-    watch: (id) =>
-      Stream.unwrap(Effect.map(load(id), (session) => SubscriptionRef.changes(session.view))),
-
-    send: Effect.fn("Sessions.send")(function* ({ id, text, about, judgment }) {
-      const session = yield* load(id);
-      const view = yield* SubscriptionRef.get(session.view);
-      const point = pointsOf(view.entries).find((other) => other.id === about);
-      const judged =
-        view.kind === "probe" &&
-        judgment !== undefined &&
-        view.entries.some((entry) => entry._tag === "ProbeJudgment" && entry.question === judgment)
-          ? judgment
-          : null;
-      const open = view.kind === "probe" && judged === null ? openQuestion(view.entries) : null;
-      const question = judged ?? open?.number ?? null;
-      yield* beginTurn(
-        session,
-        [
-          {
-            _tag: "UserMessage",
-            text,
-            ...(point === undefined ? {} : { about: point.id }),
-            ...(question === null ? {} : { question }),
-          },
-        ],
-        [
-          {
-            type: "message",
-            role: "user",
-            content:
-              point !== undefined
-                ? Extraction.aboutMessage(point, text)
-                : judged !== null
-                  ? Probe.judgmentMessage(judged, text, openQuestion(view.entries)?.number ?? null)
-                  : open !== null
-                    ? Probe.openMessage(open.number, text)
-                    : text,
-          },
-        ],
-      );
-    }),
-
-    retry: Effect.fn("Sessions.retry")(function* (id) {
-      yield* beginTurn(yield* load(id), [], []);
-    }),
-
-    stop: (id) => FiberMap.remove(turns, id),
-
-    sendPassage: Effect.fn("Sessions.sendPassage")(function* ({ id, passage }) {
-      yield* beginTurn(
-        yield* load(id),
-        [{ _tag: "Passage", text: passage }],
-        [CardExtraction.passageMessage(passage)],
-      );
-    }),
-
+    ...sessionMethods(deps, turns),
     ...cardDecisions,
-
     ...pointDecisions,
-
     ...pageDecisions,
-
     ...probeAnswers,
-
-    goDeeper: Effect.fn("Sessions.goDeeper")(function* ({ source: asked, passage: id }) {
-      const source = yield* sources.get(asked);
-      const passage = yield* passageOf(source.id, id);
-      const { language } = (yield* settings.get).settings;
-      const existing = yield* latestRecord("probe", source.id);
-      const session =
-        existing === null ? yield* newSession("probe", source.id) : yield* adopt(existing);
-      const view = yield* SubscriptionRef.get(session.view);
-      if (view.working) return yield* new SessionBusy({ id: view.id });
-      const focus = { _tag: "ProbeFocus" as const, paragraph: passage.n, text: passage.text };
-      if (openQuestion(view.entries) !== null) return yield* new SessionBusy({ id: view.id });
-      yield* beginTurn(
-        session,
-        [focus],
-        [
-          ...(existing === null ? [Probe.readingKickoff(language ?? "en")] : []),
-          {
-            type: "message",
-            role: "user",
-            content: Probe.focusMessage({
-              paragraph: passage.n,
-              text: passage.text,
-              words: passage.words,
-            }),
-          },
-        ],
-      );
-      return yield* SubscriptionRef.get(session.view);
-    }),
-
-    continueProbe: Effect.fn("Sessions.continueProbe")(function* (id) {
-      yield* beginTurn(
-        yield* load(id),
-        [{ _tag: "ProbeFocusDone", paragraph: 0 }],
-        [Probe.continueMessage],
-      );
-    }),
-
     addPassagePoint: passagePoints.addPassagePoint,
-
     ...readingReset,
-
     addBookPassagesPoint: passagePoints.addBookPassagesPoint,
-
     ...readingListSessions,
   });
 });

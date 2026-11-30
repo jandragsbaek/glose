@@ -27,12 +27,13 @@ export const addPoints = (session: Live, added: ReadonlyArray<Omit<Point, "id">>
     return [points, { ...view, entries: [...view.entries, { _tag: "Points" as const, points }] }];
   });
 
-export const changeNumbered = (
-  session: Live,
-  number: number,
-  states: ReadonlyArray<PointState>,
-  change: (point: Point) => Point,
-) =>
+interface NumberedChange {
+  readonly number: number;
+  readonly states: ReadonlyArray<PointState>;
+  readonly change: (point: Point) => Point;
+}
+
+export const changeNumbered = (session: Live, { number, states, change }: NumberedChange) =>
   SubscriptionRef.modify(session.view, (view) => {
     const point = pointsOf(view.entries).find((other) => other.id === `p${number}`);
     if (point === undefined || !states.includes(point.state)) return [false, view];

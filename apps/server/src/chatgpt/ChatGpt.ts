@@ -25,7 +25,7 @@ import * as Signature from "effect/crypto/Signature";
 
 import * as Settings from "../settings/Settings.ts";
 import { Browser } from "./Browser.ts";
-import { listen } from "./callback.ts";
+import { clientIdOf, codeOf, ConnectFailed, failed, listen } from "./callback.ts";
 import {
   type Account,
   activeAccount,
@@ -54,11 +54,6 @@ export class ChatGptUnavailable extends Data.TaggedError("ChatGptUnavailable")<{
   readonly reason: "not-connected" | "plan-not-allowed" | "unavailable";
 }> {}
 
-class ConnectFailed extends Data.TaggedError("ConnectFailed")<{
-  readonly problem: ChatGptProblem;
-  readonly detail: string;
-}> {}
-
 export class ChatGpt extends Context.Service<
   ChatGpt,
   {
@@ -71,7 +66,7 @@ export class ChatGpt extends Context.Service<
     readonly disconnect: Effect.Effect<{ readonly revoked: boolean }, StorageError>;
     readonly beforeSignOut: (stop: Effect.Effect<void>) => Effect.Effect<void>;
     readonly dismissPlanNotice: Effect.Effect<void, StorageError>;
-    readonly accessToken: Effect.Effect<Redacted.Redacted<string>, ChatGptUnavailable>;
+    readonly accessToken: Effect.Effect<Redacted.Redacted, ChatGptUnavailable>;
   }
 >()("glose/chatgpt/ChatGpt") {}
 
@@ -81,13 +76,29 @@ const IdTokenClaims = Schema.Struct({
   nonce: Schema.optionalKey(Schema.String),
 });
 
+type IdTokenClaims = typeof IdTokenClaims.Type;
+
 const REFRESH_MARGIN_MS = 5 * 60 * 1000;
 
 const SIGN_IN_TIME_LIMIT = "10 minutes";
 
+interface ChatGptContext {
+  readonly credentials: Credentials["Service"];
+  readonly settings: Settings.Settings["Service"];
+  readonly openAi: (typeof OpenAi)["Service"];
+  readonly browser: (typeof Browser)["Service"];
+  readonly http: HttpClient.HttpClient;
+  readonly jwks: Jwks.Jwks["Service"];
+  readonly signature: Signature.Signature["Service"];
+  readonly status: SubscriptionRef.SubscriptionRef<ChatGptStatus>;
+  readonly attempt: FiberHandle.FiberHandle<void, never>;
+  readonly refreshLock: Semaphore.Semaphore;
+  readonly signOutSteps: Array<Effect.Effect<void>>;
+}
+
 const statusOf = (data: CredentialsData, problem: ChatGptProblem | null): ChatGptStatus => {
   const account = activeAccount(data);
-  if (account?.tokens) {
+  if (account !== undefined && account.tokens !== null) {
     return {
       _tag: "Connected",
       email: account.email,
@@ -111,7 +122,286 @@ const tokensFrom = (response: TokenResponse, now: number, previous?: Tokens): To
   };
 };
 
-const failed = (detail: string) => new ConnectFailed({ problem: "failed", detail });
+const publish = (ctx: ChatGptContext, problem: ChatGptProblem | null) =>
+  ctx.credentials.get.pipe(
+    Effect.flatMap((data) => SubscriptionRef.set(ctx.status, statusOf(data, problem))),
+    Effect.catch(() =>
+      SubscriptionRef.set(ctx.status, { _tag: "Disconnected", email: null, problem: "failed" }),
+    ),
+  );
+
+const verifyIdToken = (
+  ctx: ChatGptContext,
+  expected: { readonly idToken: string; readonly clientId: string; readonly nonce: string },
+) =>
+  Jwt.verifyWithKeySet(IdTokenClaims, expected.idToken, {
+    algorithms: ["RS256"],
+    issuer: ctx.openAi.issuer,
+    audience: expected.clientId,
+    requiredClaims: ["sub", "exp"],
+    clockTolerance: "1 minute",
+  }).pipe(
+    Effect.provideService(Jwks.Jwks, ctx.jwks),
+    Effect.provideService(Signature.Signature, ctx.signature),
+    Effect.mapError((error) => failed(`ID token: ${String(error)}`)),
+    Effect.flatMap(({ claims }) =>
+      claims.nonce === expected.nonce
+        ? Effect.succeed(claims)
+        : Effect.fail(failed("ID token nonce")),
+    ),
+  );
+
+interface Authorization {
+  readonly data: CredentialsData;
+  readonly saved: Account | undefined;
+  readonly secrets: ReturnType<typeof makeAttemptSecrets>;
+  readonly redirectUri: string;
+  readonly consent: boolean;
+}
+
+const authorizeUrlOf = (ctx: ChatGptContext, authorization: Authorization) => {
+  const { data, saved, secrets } = authorization;
+  const query = new URLSearchParams({
+    client_id: saved?.clientId ?? REGISTRATION_CLIENT_ID,
+    response_type: "code",
+    redirect_uri: authorization.redirectUri,
+    scope: SCOPES.join(" "),
+    resource: ctx.openAi.apiUrl,
+    state: secrets.state,
+    nonce: secrets.nonce,
+    code_challenge: secrets.challenge,
+    code_challenge_method: "S256",
+    ext_agent_host_id: data.hostId,
+  });
+  if (saved === undefined) {
+    query.set("agent_name_hint", AGENT_NAME);
+  } else {
+    query.set("login_hint", saved.email);
+    if (saved.tokens !== null) query.set("id_token_hint", saved.tokens.idToken);
+  }
+  if (authorization.consent) query.set("prompt", "consent");
+  return `${ctx.openAi.authorizeUrl}?${query.toString()}`;
+};
+
+const exchangeCode = Effect.fn("ChatGpt.exchangeCode")(function* (
+  ctx: ChatGptContext,
+  grant: {
+    readonly clientId: string;
+    readonly code: string;
+    readonly verifier: string;
+    readonly redirectUri: string;
+  },
+) {
+  const response = yield* requestTokens(ctx.openAi.tokenUrl, {
+    grant_type: "authorization_code",
+    client_id: grant.clientId,
+    code: grant.code,
+    code_verifier: grant.verifier,
+    redirect_uri: grant.redirectUri,
+    resource: ctx.openAi.apiUrl,
+  }).pipe(
+    Effect.provideService(HttpClient.HttpClient, ctx.http),
+    Effect.mapError((error) => failed(String(error))),
+  );
+  const tokens = tokensFrom(response, yield* Clock.currentTimeMillis);
+  if (tokens === null) return yield* failed("token response without ID or refresh token");
+  return tokens;
+});
+
+const confirmSubject = (saved: Account | undefined, claims: IdTokenClaims) =>
+  saved !== undefined && claims.sub !== saved.subject
+    ? Effect.fail(new ConnectFailed({ problem: "other-account", detail: "subject changed" }))
+    : Effect.void;
+
+const saveAccount = (
+  ctx: ChatGptContext,
+  signedIn: {
+    readonly data: CredentialsData;
+    readonly saved: Account | undefined;
+    readonly claims: IdTokenClaims;
+    readonly clientId: string;
+    readonly tokens: Tokens;
+  },
+) => {
+  const { data, saved, claims } = signedIn;
+  const previous = data.accounts.find((account) => account.subject === claims.sub);
+  return ctx.credentials.update((current) => ({
+    ...putAccount(current, {
+      subject: claims.sub,
+      email: claims.email ?? previous?.email ?? saved?.email ?? "",
+      clientId: signedIn.clientId,
+      tokens: signedIn.tokens,
+      planNoticeSeen: previous?.planNoticeSeen ?? false,
+    }),
+    active: claims.sub,
+  }));
+};
+
+const signIn = Effect.fn("ChatGpt.signIn")(function* (
+  ctx: ChatGptContext,
+  choice: ChatGptAccountChoice,
+  consent: boolean,
+) {
+  const data = yield* ctx.credentials.get;
+  const saved: Account | undefined = choice === "saved" ? activeAccount(data) : undefined;
+  const { language } = (yield* ctx.settings.get).settings;
+  const secrets = makeAttemptSecrets();
+
+  const listener = yield* listen(
+    saved === undefined ? ctx.openAi.registrationPort : 0,
+    secrets.state,
+    language ?? "en",
+  ).pipe(
+    Effect.catchTags({
+      PortBusy: () => Effect.fail(new ConnectFailed({ problem: "port-busy", detail: "" })),
+      ListenFailed: (error) => Effect.fail(failed(String(error.cause))),
+    }),
+  );
+  const redirectUri = `http://127.0.0.1:${listener.port}${CALLBACK_PATH}`;
+  const authorizeUrl = authorizeUrlOf(ctx, { data, saved, secrets, redirectUri, consent });
+
+  yield* SubscriptionRef.set(ctx.status, { _tag: "Connecting", authorizeUrl });
+  yield* ctx.browser.open(authorizeUrl);
+
+  const callback = yield* listener.callback.pipe(
+    Effect.timeoutOrElse({
+      duration: SIGN_IN_TIME_LIMIT,
+      orElse: () => Effect.fail(new ConnectFailed({ problem: "timed-out", detail: "" })),
+    }),
+  );
+  const code = yield* codeOf(callback);
+  const clientId = yield* clientIdOf(callback, saved);
+  const tokens = yield* exchangeCode(ctx, {
+    clientId,
+    code,
+    verifier: secrets.verifier,
+    redirectUri,
+  });
+  const claims = yield* verifyIdToken(ctx, {
+    idToken: tokens.idToken,
+    clientId,
+    nonce: secrets.nonce,
+  });
+  yield* confirmSubject(saved, claims);
+  yield* saveAccount(ctx, { data, saved, claims, clientId, tokens });
+});
+
+const runAttempt = (ctx: ChatGptContext, choice: ChatGptAccountChoice, consent: boolean) =>
+  Effect.scoped(signIn(ctx, choice, consent)).pipe(
+    Effect.andThen(publish(ctx, null)),
+    Effect.catchTags({
+      ConnectFailed: (error) =>
+        Effect.logWarning("ChatGPT sign-in failed", error.detail).pipe(
+          Effect.andThen(publish(ctx, error.problem)),
+        ),
+      StorageError: (error) =>
+        Effect.logWarning("ChatGPT sign-in failed", error.detail).pipe(
+          Effect.andThen(publish(ctx, "failed")),
+        ),
+    }),
+    Effect.onInterrupt(() => publish(ctx, null)),
+  );
+
+const forgetTokens = (ctx: ChatGptContext) =>
+  ctx.credentials.update((data) => {
+    const account = activeAccount(data);
+    return account === undefined ? data : putAccount(data, { ...account, tokens: null });
+  });
+
+const refresh = Effect.fn("ChatGpt.refresh")(function* (
+  ctx: ChatGptContext,
+  account: Account,
+  tokens: Tokens,
+) {
+  const response = yield* requestTokens(ctx.openAi.tokenUrl, {
+    grant_type: "refresh_token",
+    client_id: account.clientId,
+    refresh_token: tokens.refreshToken,
+    resource: ctx.openAi.apiUrl,
+  }).pipe(
+    Effect.provideService(HttpClient.HttpClient, ctx.http),
+    Effect.catchTags({
+      TokenRejected: (error) =>
+        UNUSABLE_REFRESH_CODES.has(error.code)
+          ? forgetTokens(ctx).pipe(
+              Effect.andThen(publish(ctx, "expired")),
+              Effect.ignore,
+              Effect.andThen(Effect.fail(new ChatGptUnavailable({ reason: "not-connected" }))),
+            )
+          : Effect.fail(new ChatGptUnavailable({ reason: "unavailable" })),
+      TokenUnavailable: () => Effect.fail(new ChatGptUnavailable({ reason: "unavailable" })),
+    }),
+  );
+  const next = tokensFrom(response, yield* Clock.currentTimeMillis, tokens);
+  if (next === null) return yield* new ChatGptUnavailable({ reason: "unavailable" });
+  yield* ctx.credentials
+    .update((data) => putAccount(data, { ...account, tokens: next }))
+    .pipe(Effect.mapError(() => new ChatGptUnavailable({ reason: "unavailable" })));
+  return next;
+});
+
+const revokeAnswer = (status: number) => {
+  if (status === 200) return Effect.succeed(true);
+  if (status >= 500) return Effect.fail(status);
+  return Effect.succeed(false);
+};
+
+const revoke = (ctx: ChatGptContext, account: Account, tokens: Tokens) =>
+  ctx.http
+    .execute(
+      HttpClientRequest.post(ctx.openAi.revokeUrl).pipe(
+        HttpClientRequest.bodyUrlParams({
+          token: tokens.refreshToken,
+          token_type_hint: "refresh_token",
+          client_id: account.clientId,
+        }),
+      ),
+    )
+    .pipe(
+      Effect.flatMap((response) => revokeAnswer(response.status)),
+      Effect.retry({ schedule: Schedule.exponential("200 millis"), times: 2 }),
+      Effect.orElseSucceed(() => false),
+    );
+
+const disconnect = Effect.fn("ChatGpt.disconnect")(function* (ctx: ChatGptContext) {
+  yield* FiberHandle.clear(ctx.attempt);
+  yield* Effect.all(ctx.signOutSteps, { discard: true });
+  const account = activeAccount(yield* ctx.credentials.get);
+  const revoked =
+    account?.tokens === undefined || account.tokens === null
+      ? true
+      : yield* revoke(ctx, account, account.tokens);
+  yield* forgetTokens(ctx);
+  yield* publish(ctx, null);
+  return { revoked };
+});
+
+const dismissPlanNotice = Effect.fn("ChatGpt.dismissPlanNotice")(function* (ctx: ChatGptContext) {
+  yield* ctx.credentials.update((data) => {
+    const account = activeAccount(data);
+    return account === undefined ? data : putAccount(data, { ...account, planNoticeSeen: true });
+  });
+  yield* publish(ctx, null);
+});
+
+const currentAccessToken = Effect.fn("ChatGpt.accessToken")(function* (ctx: ChatGptContext) {
+  const data = yield* ctx.credentials.get.pipe(
+    Effect.mapError(() => new ChatGptUnavailable({ reason: "unavailable" })),
+  );
+  const account = activeAccount(data);
+  if (account === undefined || account.tokens === null) {
+    return yield* new ChatGptUnavailable({ reason: "not-connected" });
+  }
+  if (!account.tokens.scopes.includes(PLAN_SCOPE)) {
+    return yield* new ChatGptUnavailable({ reason: "plan-not-allowed" });
+  }
+  const now = yield* Clock.currentTimeMillis;
+  const tokens =
+    account.tokens.expiresAt - REFRESH_MARGIN_MS > now
+      ? account.tokens
+      : yield* refresh(ctx, account, account.tokens);
+  return Redacted.make(tokens.accessToken);
+});
 
 export const make = Effect.gen(function* () {
   const credentials = yield* Credentials;
@@ -130,260 +420,38 @@ export const make = Effect.gen(function* () {
       problem: null,
     })),
   );
-  const status = yield* SubscriptionRef.make<ChatGptStatus>(initial);
-  const attempt = yield* FiberHandle.make<void, never>();
-  const refreshLock = yield* Semaphore.make(1);
-  const signOutSteps: Array<Effect.Effect<void>> = [];
-
-  const publish = (problem: ChatGptProblem | null) =>
-    credentials.get.pipe(
-      Effect.flatMap((data) => SubscriptionRef.set(status, statusOf(data, problem))),
-      Effect.catch(() =>
-        SubscriptionRef.set(status, { _tag: "Disconnected", email: null, problem: "failed" }),
-      ),
-    );
-
-  const verifyIdToken = (idToken: string, clientId: string, nonce: string) =>
-    Jwt.verifyWithKeySet(IdTokenClaims, idToken, {
-      algorithms: ["RS256"],
-      issuer: openAi.issuer,
-      audience: clientId,
-      requiredClaims: ["sub", "exp"],
-      clockTolerance: "1 minute",
-    }).pipe(
-      Effect.provideService(Jwks.Jwks, jwks),
-      Effect.provideService(Signature.Signature, signature),
-      Effect.mapError((error) => failed(`ID token: ${String(error)}`)),
-      Effect.flatMap(({ claims }) =>
-        claims.nonce === nonce ? Effect.succeed(claims) : Effect.fail(failed("ID token nonce")),
-      ),
-    );
-
-  const signIn = Effect.fn("ChatGpt.signIn")(function* (
-    choice: ChatGptAccountChoice,
-    consent: boolean,
-  ) {
-    const data = yield* credentials.get;
-    const saved: Account | undefined = choice === "saved" ? activeAccount(data) : undefined;
-    const { language } = (yield* settings.get).settings;
-    const secrets = makeAttemptSecrets();
-
-    const listener = yield* listen(
-      saved ? 0 : openAi.registrationPort,
-      secrets.state,
-      language ?? "en",
-    ).pipe(
-      Effect.catchTags({
-        PortBusy: () => Effect.fail(new ConnectFailed({ problem: "port-busy", detail: "" })),
-        ListenFailed: (error) => Effect.fail(failed(String(error.cause))),
-      }),
-    );
-    const redirectUri = `http://127.0.0.1:${listener.port}${CALLBACK_PATH}`;
-
-    const query = new URLSearchParams({
-      client_id: saved?.clientId ?? REGISTRATION_CLIENT_ID,
-      response_type: "code",
-      redirect_uri: redirectUri,
-      scope: SCOPES.join(" "),
-      resource: openAi.apiUrl,
-      state: secrets.state,
-      nonce: secrets.nonce,
-      code_challenge: secrets.challenge,
-      code_challenge_method: "S256",
-      ext_agent_host_id: data.hostId,
-    });
-    if (saved) {
-      query.set("login_hint", saved.email);
-      if (saved.tokens) query.set("id_token_hint", saved.tokens.idToken);
-    } else {
-      query.set("agent_name_hint", AGENT_NAME);
-    }
-    if (consent) query.set("prompt", "consent");
-    const authorizeUrl = `${openAi.authorizeUrl}?${query.toString()}`;
-
-    yield* SubscriptionRef.set(status, { _tag: "Connecting", authorizeUrl });
-    yield* browser.open(authorizeUrl);
-
-    const callback = yield* listener.callback.pipe(
-      Effect.timeoutOrElse({
-        duration: SIGN_IN_TIME_LIMIT,
-        orElse: () => Effect.fail(new ConnectFailed({ problem: "timed-out", detail: "" })),
-      }),
-    );
-    const error = callback.get("error");
-    if (error !== null) {
-      return yield* new ConnectFailed({
-        problem: error === "access_denied" ? "declined" : "failed",
-        detail: `callback error ${error}`,
-      });
-    }
-    const code = callback.get("code");
-    if (code === null) return yield* failed("callback without code");
-
-    const returnedClientId = callback.get("client_id");
-    const clientId = saved?.clientId ?? returnedClientId;
-    if (clientId === null || clientId === REGISTRATION_CLIENT_ID) {
-      return yield* failed("registration returned no client ID");
-    }
-    if (returnedClientId !== null && returnedClientId !== clientId) {
-      return yield* new ConnectFailed({ problem: "other-account", detail: "client ID changed" });
-    }
-
-    const response = yield* requestTokens(openAi.tokenUrl, {
-      grant_type: "authorization_code",
-      client_id: clientId,
-      code,
-      code_verifier: secrets.verifier,
-      redirect_uri: redirectUri,
-      resource: openAi.apiUrl,
-    }).pipe(
-      Effect.provideService(HttpClient.HttpClient, http),
-      Effect.mapError((error) => failed(String(error))),
-    );
-    const tokens = tokensFrom(response, yield* Clock.currentTimeMillis);
-    if (tokens === null) return yield* failed("token response without ID or refresh token");
-
-    const claims = yield* verifyIdToken(tokens.idToken, clientId, secrets.nonce);
-    if (saved && claims.sub !== saved.subject) {
-      return yield* new ConnectFailed({ problem: "other-account", detail: "subject changed" });
-    }
-    const previous = data.accounts.find((account) => account.subject === claims.sub);
-    yield* credentials.update((current) => ({
-      ...putAccount(current, {
-        subject: claims.sub,
-        email: claims.email ?? previous?.email ?? saved?.email ?? "",
-        clientId,
-        tokens,
-        planNoticeSeen: previous?.planNoticeSeen ?? false,
-      }),
-      active: claims.sub,
-    }));
-  });
-
-  const runAttempt = (choice: ChatGptAccountChoice, consent: boolean) =>
-    Effect.scoped(signIn(choice, consent)).pipe(
-      Effect.andThen(publish(null)),
-      Effect.catchTags({
-        ConnectFailed: (error) =>
-          Effect.logWarning("ChatGPT sign-in failed", error.detail).pipe(
-            Effect.andThen(publish(error.problem)),
-          ),
-        StorageError: (error) =>
-          Effect.logWarning("ChatGPT sign-in failed", error.detail).pipe(
-            Effect.andThen(publish("failed")),
-          ),
-      }),
-      Effect.onInterrupt(() => publish(null)),
-    );
-
-  const forgetTokens = credentials.update((data) => {
-    const account = activeAccount(data);
-    return account ? putAccount(data, { ...account, tokens: null }) : data;
-  });
-
-  const refresh = Effect.fn("ChatGpt.refresh")(function* (account: Account, tokens: Tokens) {
-    const response = yield* requestTokens(openAi.tokenUrl, {
-      grant_type: "refresh_token",
-      client_id: account.clientId,
-      refresh_token: tokens.refreshToken,
-      resource: openAi.apiUrl,
-    }).pipe(
-      Effect.provideService(HttpClient.HttpClient, http),
-      Effect.catchTags({
-        TokenRejected: (error) =>
-          UNUSABLE_REFRESH_CODES.has(error.code)
-            ? forgetTokens.pipe(
-                Effect.andThen(publish("expired")),
-                Effect.ignore,
-                Effect.andThen(Effect.fail(new ChatGptUnavailable({ reason: "not-connected" }))),
-              )
-            : Effect.fail(new ChatGptUnavailable({ reason: "unavailable" })),
-        TokenUnavailable: () => Effect.fail(new ChatGptUnavailable({ reason: "unavailable" })),
-      }),
-    );
-    const next = tokensFrom(response, yield* Clock.currentTimeMillis, tokens);
-    if (next === null) return yield* new ChatGptUnavailable({ reason: "unavailable" });
-    yield* credentials
-      .update((data) => putAccount(data, { ...account, tokens: next }))
-      .pipe(Effect.mapError(() => new ChatGptUnavailable({ reason: "unavailable" })));
-    return next;
-  });
-
-  const revoke = (account: Account, tokens: Tokens) =>
-    http
-      .execute(
-        HttpClientRequest.post(openAi.revokeUrl).pipe(
-          HttpClientRequest.bodyUrlParams({
-            token: tokens.refreshToken,
-            token_type_hint: "refresh_token",
-            client_id: account.clientId,
-          }),
-        ),
-      )
-      .pipe(
-        Effect.flatMap((response) =>
-          response.status === 200
-            ? Effect.succeed(true)
-            : response.status >= 500
-              ? Effect.fail(response.status)
-              : Effect.succeed(false),
-        ),
-        Effect.retry({ schedule: Schedule.exponential("200 millis"), times: 2 }),
-        Effect.orElseSucceed(() => false),
-      );
+  const ctx: ChatGptContext = {
+    credentials,
+    settings,
+    openAi,
+    browser,
+    http,
+    jwks,
+    signature,
+    status: yield* SubscriptionRef.make<ChatGptStatus>(initial),
+    attempt: yield* FiberHandle.make<void, never>(),
+    refreshLock: yield* Semaphore.make(1),
+    signOutSteps: [],
+  };
 
   return ChatGpt.of({
-    status: SubscriptionRef.changes(status),
+    status: SubscriptionRef.changes(ctx.status),
 
     connect: ({ account, consent }) =>
-      FiberHandle.clear(attempt).pipe(
-        Effect.andThen(FiberHandle.run(attempt, runAttempt(account, consent))),
+      FiberHandle.clear(ctx.attempt).pipe(
+        Effect.andThen(FiberHandle.run(ctx.attempt, runAttempt(ctx, account, consent))),
         Effect.asVoid,
       ),
 
-    cancel: FiberHandle.clear(attempt),
+    cancel: FiberHandle.clear(ctx.attempt),
 
-    disconnect: Effect.gen(function* () {
-      yield* FiberHandle.clear(attempt);
-      yield* Effect.all(signOutSteps, { discard: true });
-      const account = activeAccount(yield* credentials.get);
-      const revoked =
-        account?.tokens === undefined || account.tokens === null
-          ? true
-          : yield* revoke(account, account.tokens);
-      yield* forgetTokens;
-      yield* publish(null);
-      return { revoked };
-    }),
+    disconnect: disconnect(ctx),
 
-    beforeSignOut: (stop) => Effect.sync(() => void signOutSteps.push(stop)),
+    beforeSignOut: (stop) => Effect.sync(() => void ctx.signOutSteps.push(stop)),
 
-    dismissPlanNotice: Effect.gen(function* () {
-      yield* credentials.update((data) => {
-        const account = activeAccount(data);
-        return account ? putAccount(data, { ...account, planNoticeSeen: true }) : data;
-      });
-      yield* publish(null);
-    }),
+    dismissPlanNotice: dismissPlanNotice(ctx),
 
-    accessToken: refreshLock.withPermit(
-      Effect.gen(function* () {
-        const data = yield* credentials.get.pipe(
-          Effect.mapError(() => new ChatGptUnavailable({ reason: "unavailable" })),
-        );
-        const account = activeAccount(data);
-        if (!account?.tokens) return yield* new ChatGptUnavailable({ reason: "not-connected" });
-        if (!account.tokens.scopes.includes(PLAN_SCOPE)) {
-          return yield* new ChatGptUnavailable({ reason: "plan-not-allowed" });
-        }
-        const now = yield* Clock.currentTimeMillis;
-        const tokens =
-          account.tokens.expiresAt - REFRESH_MARGIN_MS > now
-            ? account.tokens
-            : yield* refresh(account, account.tokens);
-        return Redacted.make(tokens.accessToken);
-      }),
-    ),
+    accessToken: ctx.refreshLock.withPermit(currentAccessToken(ctx)),
   });
 });
 

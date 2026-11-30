@@ -15,6 +15,41 @@ import { addPoints, type Live } from "./liveSession.ts";
 import type { VaultError } from "./sessionRecord.ts";
 import type { SessionStore } from "./sessionStore.ts";
 
+interface PassagePointAsked {
+  readonly source: string;
+  readonly passage: string;
+  readonly title: string;
+}
+
+interface BookPassagesPointAsked {
+  readonly source: string;
+  readonly passages: ReadonlyArray<string>;
+  readonly title: string;
+}
+
+const keptPoint = (title: string) =>
+  ({
+    title,
+    origin: "passage",
+    repeats: null,
+    pullsAgainst: null,
+    links: [],
+    draft: null,
+    state: "kept",
+    note: null,
+  }) as const;
+
+const bookPassageOf = (passages: Passages.Passages["Service"], source: string, id: string) =>
+  Effect.flatMap(passages.get(id), (passage) =>
+    linkKey(passage.source) === linkKey(source)
+      ? Effect.succeed(passage)
+      : Effect.fail(new BookPassageNotFound({ id })),
+  );
+
+const citedWords = (
+  cited: ReadonlyArray<{ readonly page: string | null; readonly words: string }>,
+) => cited.map(({ page, words }) => `${page === null ? "" : `p. ${page}: `}"${words}"`).join("; ");
+
 export const make = Effect.fn("Sessions.makePassagePoints")(function* ({
   open,
   save,
@@ -33,31 +68,12 @@ export const make = Effect.fn("Sessions.makePassagePoints")(function* ({
   const passages = yield* Passages.Passages;
 
   const addPassagePoint = Effect.fn("Sessions.addPassagePoint")(
-    function* ({
-      source: asked,
-      passage: id,
-      title,
-    }: {
-      readonly source: string;
-      readonly passage: string;
-      readonly title: string;
-    }) {
+    function* ({ source: asked, passage: id, title }: PassagePointAsked) {
       const source = yield* sources.get(asked);
       const passage = yield* passageOf(source.id, id);
       const session = yield* open(source.id);
       const [point] = yield* addPoints(session, [
-        {
-          title,
-          origin: "passage",
-          quote: passage.text,
-          repeats: null,
-          pullsAgainst: null,
-          links: [],
-          draft: null,
-          state: "kept",
-          note: null,
-          page: `¶ ${passage.n}`,
-        },
+        { ...keptPoint(title), quote: passage.text, page: `¶ ${passage.n}` },
       ]);
       if (point !== undefined) {
         session.decisions.push(
@@ -70,46 +86,21 @@ export const make = Effect.fn("Sessions.makePassagePoints")(function* ({
   );
 
   const addBookPassagesPoint = Effect.fn("Sessions.addBookPassagesPoint")(
-    function* ({
-      source: asked,
-      passages: ids,
-      title,
-    }: {
-      readonly source: string;
-      readonly passages: ReadonlyArray<string>;
-      readonly title: string;
-    }) {
+    function* ({ source: asked, passages: ids, title }: BookPassagesPointAsked) {
       const source = yield* sources.get(asked);
-      const cited = yield* Effect.forEach(ids, (id) =>
-        Effect.flatMap(passages.get(id), (passage) =>
-          linkKey(passage.source) === linkKey(source.id)
-            ? Effect.succeed(passage)
-            : Effect.fail(new BookPassageNotFound({ id })),
-        ),
-      );
+      const cited = yield* Effect.forEach(ids, (id) => bookPassageOf(passages, source.id, id));
       const session = yield* open(source.id);
       const [point] = yield* addPoints(session, [
         {
-          title,
-          origin: "passage",
+          ...keptPoint(title),
           quote: null,
-          repeats: null,
-          pullsAgainst: null,
-          links: [],
-          draft: null,
-          state: "kept",
-          note: null,
           page: cited.length === 1 ? (cited[0]?.page ?? null) : null,
           passages: cited.map(({ id, page, words }) => ({ id, page, words })),
         },
       ]);
       if (point === undefined) return yield* Effect.die("The Point was not added.");
       session.decisions.push(
-        `Made point ${point.id.slice(1)} ("${point.title}") from Passages they copied from their copy: ${cited
-          .map(({ page, words }) => `${page === null ? "" : `p. ${page}: `}"${words}"`)
-          .join(
-            "; ",
-          )}. It is theirs to write; a draft, if they ask for one, shows beside their own words.`,
+        `Made point ${point.id.slice(1)} ("${point.title}") from Passages they copied from their copy: ${citedWords(cited)}. It is theirs to write; a draft, if they ask for one, shows beside their own words.`,
       );
       yield* save(session);
       return { session: (yield* SubscriptionRef.get(session.view)).id, point: point.id };

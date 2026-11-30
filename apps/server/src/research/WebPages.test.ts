@@ -1,6 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeHttp from "node:http";
-import type * as NodeNet from "node:net";
 import * as NodeZlib from "node:zlib";
 
 import { isPublicAddress, readCapped, webUrl } from "./WebPages.ts";
@@ -62,7 +61,9 @@ describe("readCapped", () => {
       response.write(NodeZlib.gzipSync("<p>start</p>").subarray(0, 10));
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const { port } = server.address() as NodeNet.AddressInfo;
+    const address = server.address();
+    if (address === null || typeof address === "string") throw new Error("no TCP port");
+    const { port } = address;
     const abort = new AbortController();
     const response = await new Promise<NodeHttp.IncomingMessage>((resolve, reject) =>
       NodeHttp.get(`http://127.0.0.1:${port}/`, { signal: abort.signal }, resolve).on(

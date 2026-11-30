@@ -49,7 +49,7 @@ const turndown = (base: string) => {
   service.addRule("web-links", {
     filter: "a",
     replacement: (content, node) => {
-      const href = absolute((node as HTMLElement).getAttribute("href") ?? "", base);
+      const href = absolute(node.getAttribute("href") ?? "", base);
       return href === null || content.trim() === "" ? content : `[${content}](${href})`;
     },
   });
@@ -71,7 +71,7 @@ export const pageFromHtml = (html: string, url: string): WebPage | null => {
   const metaAuthor = meta(document, "citation_author", "author", "article:author");
   const site = meta(document, "og:site_name", "citation_journal_title", "application-name");
   const metaTitle = meta(document, "citation_title", "og:title");
-  const article = new Readability(document as unknown as Document, { keepClasses: false }).parse();
+  const article = new Readability(document, { keepClasses: false }).parse();
   const content = article?.content ?? null;
   if (content === null) return null;
   const converted = turndown(url)

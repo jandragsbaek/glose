@@ -32,21 +32,18 @@ export const byteRange = (header: string | undefined, size: number): ByteRange |
   return start > end || start >= size ? "bad" : { start, end };
 };
 
-const status = (tag: string) =>
-  tag === "SourceNotFound"
-    ? 404
-    : tag === "NotALesson"
-      ? 409
-      : tag === "NotAVideoFile"
-        ? 415
-        : tag === "VaultFolderNotSet"
-          ? 409
-          : 500;
+const status = (tag: string) => {
+  if (tag === "SourceNotFound") return 404;
+  if (tag === "NotALesson") return 409;
+  if (tag === "NotAVideoFile") return 415;
+  if (tag === "VaultFolderNotSet") return 409;
+  return 500;
+};
 
 const failed = (error: { readonly _tag: string }) =>
   Effect.succeed(HttpServerResponse.empty({ status: status(error._tag) }));
 
-const idOf = HttpRouter.params.pipe(Effect.map((params) => params.id ?? ""));
+const idOf = HttpRouter.params.pipe(Effect.map((params) => params["id"] ?? ""));
 
 const serveVideo = Effect.gen(function* () {
   const sources = yield* Sources;
@@ -55,7 +52,7 @@ const serveVideo = Effect.gen(function* () {
   const file = yield* sources.lessonVideoFile(yield* idOf);
   const size = Number((yield* fs.stat(file)).size);
   const contentType = CONTENT_TYPES[courseVideoExtension(file) ?? ""] ?? "application/octet-stream";
-  const range = byteRange(request.headers.range, size);
+  const range = byteRange(request.headers["range"], size);
   if (range === "bad") {
     return HttpServerResponse.empty({
       status: 416,

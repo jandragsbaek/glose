@@ -82,8 +82,8 @@ const withVault = <A, E>(
   }).pipe(Effect.scoped);
 
 const on = (status: VersionsStatus) => {
-  assert.strictEqual(status._tag, "On");
-  return status as Extract<VersionsStatus, { _tag: "On" }>;
+  if (status._tag !== "On") assert.fail(`Versions are off: ${status.reason}`);
+  return status;
 };
 
 it.layer(NodeServices.layer)("Versions", (it) => {

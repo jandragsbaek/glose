@@ -61,89 +61,171 @@ interface Cache {
   readonly replay: Replay;
 }
 
-export const make = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const settings = yield* Settings.Settings;
-  const cards = yield* Cards.Cards;
-  const vaultFolders = VaultFolder.make(fs, path);
+interface Recaller {
+  readonly fs: FileSystem.FileSystem;
+  readonly path: Path.Path;
+  readonly settings: Settings.Settings["Service"];
+  readonly cards: Cards.Cards["Service"];
+  readonly vaultFolders: ReturnType<typeof VaultFolder.make>;
+  readonly logs: Map<string, LogFile>;
+  cache: Cache | null;
+}
 
-  const logs = new Map<string, LogFile>();
-  let cache: Cache | null = null;
-  const lock = yield* Semaphore.make(1);
-
-  const vaultFolder = settings.get.pipe(
+const vaultFolderOf = ({ settings }: Recaller) =>
+  settings.get.pipe(
     Effect.flatMap(({ settings: { vaultFolder: folder } }) =>
       folder === null ? Effect.fail(new VaultFolderNotSet()) : Effect.succeed(folder),
     ),
   );
 
-  const reviewsFolder = (folder: string) =>
-    path.join(folder, VaultFolder.GLOSE_DIR, ...REVIEWS_FOLDER);
+const reviewsFolder = ({ path }: Recaller, folder: string) =>
+  path.join(folder, VaultFolder.GLOSE_DIR, ...REVIEWS_FOLDER);
 
-  const stampOf = (info: FileSystem.File.Info) =>
-    `${Option.getOrElse(info.mtime, () => new Date(0)).getTime()}:${info.size}`;
+const stampOf = (info: FileSystem.File.Info) =>
+  `${Option.getOrElse(info.mtime, () => new Date(0)).getTime()}:${info.size}`;
 
-  const readLogs = Effect.fn("Recall.readLogs")(function* (folder: string) {
-    const root = reviewsFolder(folder);
-    const files: Array<string> = [];
-    if (yield* fs.exists(root)) {
-      for (const computer of yield* fs.readDirectory(root)) {
-        if (computer.startsWith(".")) continue;
-        const dir = path.join(root, computer);
-        if ((yield* fs.stat(dir)).type !== "Directory") continue;
-        for (const entry of yield* fs.readDirectory(dir)) {
-          if (entry.endsWith(LOG_EXTENSION) && !entry.startsWith(".")) {
-            files.push(path.join(dir, entry));
-          }
-        }
+const logFilesIn = Effect.fn("Recall.logFilesIn")(function* ({ fs, path }: Recaller, root: string) {
+  const files: Array<string> = [];
+  if (!(yield* fs.exists(root))) return files;
+  for (const computer of yield* fs.readDirectory(root)) {
+    if (computer.startsWith(".")) continue;
+    const dir = path.join(root, computer);
+    if ((yield* fs.stat(dir)).type !== "Directory") continue;
+    for (const entry of yield* fs.readDirectory(dir)) {
+      if (entry.endsWith(LOG_EXTENSION) && !entry.startsWith(".")) {
+        files.push(path.join(dir, entry));
       }
     }
-    files.sort();
-    const present = new Set(files);
-    for (const file of logs.keys()) if (!present.has(file)) logs.delete(file);
-    yield* Effect.forEach(
-      files,
-      (file) =>
-        Effect.gen(function* () {
-          const stamp = stampOf(yield* fs.stat(file));
-          if (logs.get(file)?.stamp === stamp) return;
-          logs.set(file, { stamp, reviews: parseReviews(yield* fs.readFileString(file)) });
-        }),
-      { concurrency: 16, discard: true },
-    );
-    return files.map((file) => `${file}=${logs.get(file)?.stamp ?? ""}`).join("\n");
-  });
+  }
+  return files;
+});
 
-  const current = Effect.fn("Recall.current")(function* (folder: string) {
-    const recall = recallSettings((yield* vaultFolders.settings(folder)).recall);
-    const settingsKey = JSON.stringify(recall);
-    const logKey = yield* readLogs(folder).pipe(Effect.mapError(storageError));
-    if (cache?.folder === folder && cache.settingsKey === settingsKey && cache.logKey === logKey) {
-      return { cache, recall };
-    }
-    const scheduler =
-      cache?.settingsKey === settingsKey
-        ? cache.scheduler
-        : yield* Effect.tryPromise({ try: () => makeScheduler(recall), catch: storageError });
-    const reviews = [...logs.values()].flatMap((log) => log.reviews);
-    const next: Cache = {
-      folder,
-      settingsKey,
-      scheduler,
-      logKey,
-      replay: replayReviews(scheduler, reviews),
-    };
-    cache = next;
-    return { cache: next, recall };
-  });
+const refreshLog = Effect.fn("Recall.refreshLog")(function* ({ fs, logs }: Recaller, file: string) {
+  const stamp = stampOf(yield* fs.stat(file));
+  if (logs.get(file)?.stamp === stamp) return;
+  logs.set(file, { stamp, reviews: parseReviews(yield* fs.readFileString(file)) });
+});
 
+const readLogs = Effect.fn("Recall.readLogs")(function* (recaller: Recaller, folder: string) {
+  const { logs } = recaller;
+  const files = yield* logFilesIn(recaller, reviewsFolder(recaller, folder));
+  files.sort();
+  const present = new Set(files);
+  for (const file of logs.keys()) if (!present.has(file)) logs.delete(file);
+  yield* Effect.forEach(files, (file) => refreshLog(recaller, file), {
+    concurrency: 16,
+    discard: true,
+  });
+  return files.map((file) => `${file}=${logs.get(file)?.stamp ?? ""}`).join("\n");
+});
+
+const current = Effect.fn("Recall.current")(function* (recaller: Recaller, folder: string) {
+  const recall = recallSettings((yield* recaller.vaultFolders.settings(folder)).recall);
+  const settingsKey = JSON.stringify(recall);
+  const logKey = yield* readLogs(recaller, folder).pipe(Effect.mapError(storageError));
+  const cache = recaller.cache;
+  if (cache?.folder === folder && cache.settingsKey === settingsKey && cache.logKey === logKey) {
+    return { cache, recall };
+  }
+  const scheduler =
+    cache?.settingsKey === settingsKey
+      ? cache.scheduler
+      : yield* Effect.tryPromise({ try: () => makeScheduler(recall), catch: storageError });
+  const reviews = [...recaller.logs.values()].flatMap((log) => log.reviews);
+  const next: Cache = {
+    folder,
+    settingsKey,
+    scheduler,
+    logKey,
+    replay: replayReviews(scheduler, reviews),
+  };
+  recaller.cache = next;
+  return { cache: next, recall };
+});
+
+interface Appended {
+  readonly dir: string;
+  readonly log: string;
+  readonly review: Review;
+}
+
+const appendReview = Effect.fn("Recall.appendReview")(function* (
+  { fs }: Recaller,
+  { dir, log, review }: Appended,
+) {
+  yield* fs.makeDirectory(dir, { recursive: true });
+  const text = (yield* fs.exists(log)) ? yield* fs.readFileString(log) : "";
+  const lead = text === "" || text.endsWith("\n") ? "" : "\n";
+  yield* fs.writeFileString(log, `${lead}${renderReview(review)}`, { flag: "a" });
+}, Effect.mapError(storageError));
+
+const otherLogs = (key: string, log: string) =>
+  key
+    .split("\n")
+    .filter((line) => !line.startsWith(`${log}=`))
+    .join("\n");
+
+const keepReplay = (
+  recaller: Recaller,
+  {
+    before,
+    log,
+    logKey,
+    review,
+  }: Omit<Appended, "dir"> & { readonly before: Cache; readonly logKey: string },
+) => {
+  const last = recaller.logs.get(log)?.reviews.at(-1);
+  if (
+    recaller.cache === before &&
+    otherLogs(before.logKey, log) === otherLogs(logKey, log) &&
+    last?.card === review.card &&
+    last.at === review.at &&
+    applyReview(before.scheduler, before.replay, review)
+  ) {
+    before.logKey = logKey;
+  }
+};
+
+const reviewIn = (recaller: Recaller, lock: Semaphore.Semaphore) =>
+  Effect.fn("Recall.review")(
+    function* ({ file, rating, answerMs }: RecordReview) {
+      const folder = yield* vaultFolderOf(recaller);
+      const card = yield* recaller.cards.ensureId(file);
+      const id = card.id ?? (yield* Effect.die(`Card ${file} has no id after ensureId.`));
+      const { cache: before } = yield* current(recaller, folder);
+      const at = yield* Clock.currentTimeMillis;
+      const review: Review = { card: id, at, rating, answerMs };
+      const dir = recaller.path.join(
+        reviewsFolder(recaller, folder),
+        yield* recaller.settings.computerId,
+      );
+      const log = recaller.path.join(dir, logFileName(at));
+      yield* appendReview(recaller, { dir, log, review });
+      const logKey = yield* readLogs(recaller, folder).pipe(Effect.mapError(storageError));
+      keepReplay(recaller, { before, log, logKey, review });
+    },
+    (effect) => lock.withPermit(effect),
+  );
+
+export const make = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const recaller: Recaller = {
+    fs,
+    path,
+    settings: yield* Settings.Settings,
+    cards: yield* Cards.Cards,
+    vaultFolders: VaultFolder.make(fs, path),
+    logs: new Map(),
+    cache: null,
+  };
+  const lock = yield* Semaphore.make(1);
   return Recall.of({
     queue: Effect.gen(function* () {
-      const folder = yield* vaultFolder;
-      const { cache: replayed, recall } = yield* current(folder);
+      const folder = yield* vaultFolderOf(recaller);
+      const { cache: replayed, recall } = yield* current(recaller, folder);
       const now = yield* Clock.currentTimeMillis;
-      const queueOf = (all: ReadonlyArray<Card>) =>
+      const queueFrom = (all: ReadonlyArray<Card>) =>
         buildQueue({
           scheduler: replayed.scheduler,
           replay: replayed.replay,
@@ -151,52 +233,14 @@ export const make = Effect.gen(function* () {
           cards: all,
           now,
         });
-      const queue = queueOf(yield* cards.list);
+      const queue = queueFrom(yield* recaller.cards.list);
       if (queue.next === null || queue.next.card.id !== null) return queue;
-      yield* cards
+      yield* recaller.cards
         .ensureId(queue.next.card.file)
         .pipe(Effect.catchTags({ CardNotFound: () => Effect.void }));
-      return queueOf(yield* cards.list);
+      return queueFrom(yield* recaller.cards.list);
     }).pipe((effect) => lock.withPermit(effect), Effect.withSpan("Recall.queue")),
-
-    review: Effect.fn("Recall.review")(
-      function* ({ file, rating, answerMs }) {
-        const folder = yield* vaultFolder;
-        const card = yield* cards.ensureId(file);
-        const id = card.id;
-        if (id === null) return yield* Effect.die(`Card ${file} has no id after ensureId.`);
-        const { cache: before } = yield* current(folder);
-        const at = yield* Clock.currentTimeMillis;
-        const review: Review = { card: id, at, rating, answerMs };
-
-        const dir = path.join(reviewsFolder(folder), yield* settings.computerId);
-        const log = path.join(dir, logFileName(at));
-        yield* Effect.gen(function* () {
-          yield* fs.makeDirectory(dir, { recursive: true });
-          const text = (yield* fs.exists(log)) ? yield* fs.readFileString(log) : "";
-          const lead = text === "" || text.endsWith("\n") ? "" : "\n";
-          yield* fs.writeFileString(log, `${lead}${renderReview(review)}`, { flag: "a" });
-        }).pipe(Effect.mapError(storageError));
-
-        const logKey = yield* readLogs(folder).pipe(Effect.mapError(storageError));
-        const others = (key: string) =>
-          key
-            .split("\n")
-            .filter((line) => !line.startsWith(`${log}=`))
-            .join("\n");
-        const last = logs.get(log)?.reviews.at(-1);
-        if (
-          cache === before &&
-          others(before.logKey) === others(logKey) &&
-          last?.card === id &&
-          last.at === at &&
-          applyReview(before.scheduler, before.replay, review)
-        ) {
-          before.logKey = logKey;
-        }
-      },
-      (effect) => lock.withPermit(effect),
-    ),
+    review: reviewIn(recaller, lock),
   });
 });
 

@@ -31,7 +31,7 @@ export interface CourseFileContent {
 
 export const parseCourseFile = (markdown: string): Option.Option<CourseFileContent> => {
   const match = FRONTMATTER.exec(markdown.replace(/\r\n?/g, "\n"));
-  if (!match) return Option.none();
+  if (match === null) return Option.none();
   return decodeFrontmatter(parseYaml(match[1] ?? "")).pipe(
     Option.flatMap((data) => {
       const name = String(data.name).trim();
