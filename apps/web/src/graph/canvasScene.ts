@@ -36,7 +36,7 @@ const GHOST = 0.5;
 const STOP_FONT = '700 11px "Courier Prime", ui-monospace, monospace';
 const STOP_LOOK = { height: STOP_HEIGHT, font: STOP_FONT } as const;
 
-export interface CanvasState {
+interface CanvasState {
   readonly context: CanvasRenderingContext2D;
   readonly palette: Palette;
   readonly transform: ZoomTransform;
