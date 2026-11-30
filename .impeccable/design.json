@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-23T12:00:00+00:00",
+  "generatedAt": "2026-11-30T12:00:00+00:00",
   "title": "Design System: Glose",
   "extensions": {
     "colorMeta": {
@@ -17,7 +17,8 @@
           "oklch(72% 0.097 269)",
           "oklch(84% 0.075 269)",
           "oklch(95% 0.054 269)"
-        ]
+        ],
+        "cssVar": "--field / --primary / --accent"
       },
       "lapis-raised": {
         "role": "primary",
@@ -32,7 +33,8 @@
           "oklch(72% 0.105 269)",
           "oklch(84% 0.082 269)",
           "oklch(95% 0.059 269)"
-        ]
+        ],
+        "cssVar": "--field-raised / --primary-raised"
       },
       "lapis-line": {
         "role": "primary",
@@ -47,7 +49,8 @@
           "oklch(72% 0.099 271)",
           "oklch(84% 0.077 271)",
           "oklch(95% 0.055 271)"
-        ]
+        ],
+        "cssVar": "--field-line"
       },
       "on-lapis": {
         "role": "primary",
@@ -62,7 +65,8 @@
           "oklch(72% 0.003 90)",
           "oklch(84% 0.002 90)",
           "oklch(95% 0.002 90)"
-        ]
+        ],
+        "cssVar": "--on-field / --on-primary"
       },
       "on-lapis-mute": {
         "role": "primary",
@@ -77,7 +81,8 @@
           "oklch(72% 0.035 275)",
           "oklch(84% 0.027 275)",
           "oklch(95% 0.020 275)"
-        ]
+        ],
+        "cssVar": "--on-field-mute"
       },
       "gold": {
         "role": "secondary",
@@ -92,7 +97,8 @@
           "oklch(72% 0.091 86)",
           "oklch(84% 0.071 86)",
           "oklch(95% 0.051 86)"
-        ]
+        ],
+        "cssVar": "--gold"
       },
       "gold-wash": {
         "role": "secondary",
@@ -107,7 +113,8 @@
           "oklch(72% 0.020 90)",
           "oklch(84% 0.015 90)",
           "oklch(95% 0.011 90)"
-        ]
+        ],
+        "cssVar": "--gold-wash"
       },
       "rubric": {
         "role": "tertiary",
@@ -122,7 +129,8 @@
           "oklch(72% 0.134 29)",
           "oklch(84% 0.104 29)",
           "oklch(95% 0.075 29)"
-        ]
+        ],
+        "cssVar": "--rubric"
       },
       "rubric-wash": {
         "role": "tertiary",
@@ -137,7 +145,8 @@
           "oklch(72% 0.012 22)",
           "oklch(84% 0.010 22)",
           "oklch(95% 0.007 22)"
-        ]
+        ],
+        "cssVar": "--rubric-wash"
       },
       "rubric-line": {
         "role": "tertiary",
@@ -152,7 +161,8 @@
           "oklch(72% 0.012 22)",
           "oklch(84% 0.010 22)",
           "oklch(95% 0.007 22)"
-        ]
+        ],
+        "cssVar": "--rubric-line"
       },
       "verdigris": {
         "role": "tertiary",
@@ -167,7 +177,8 @@
           "oklch(72% 0.063 158)",
           "oklch(84% 0.049 158)",
           "oklch(95% 0.035 158)"
-        ]
+        ],
+        "cssVar": "--verdigris"
       },
       "ground": {
         "role": "neutral",
@@ -182,7 +193,8 @@
           "oklch(72% 0.003 91)",
           "oklch(84% 0.002 91)",
           "oklch(95% 0.002 91)"
-        ]
+        ],
+        "cssVar": "--ground"
       },
       "paper": {
         "role": "neutral",
@@ -197,7 +209,8 @@
           "oklch(72% 0.003 90)",
           "oklch(84% 0.002 90)",
           "oklch(95% 0.002 90)"
-        ]
+        ],
+        "cssVar": "--paper"
       },
       "ink": {
         "role": "neutral",
@@ -212,7 +225,8 @@
           "oklch(72% 0.003 90)",
           "oklch(84% 0.002 90)",
           "oklch(95% 0.002 90)"
-        ]
+        ],
+        "cssVar": "--ink"
       },
       "mute": {
         "role": "neutral",
@@ -227,7 +241,8 @@
           "oklch(72% 0.013 274)",
           "oklch(84% 0.010 274)",
           "oklch(95% 0.008 274)"
-        ]
+        ],
+        "cssVar": "--mute"
       },
       "line": {
         "role": "neutral",
@@ -242,7 +257,8 @@
           "oklch(72% 0.006 294)",
           "oklch(84% 0.005 294)",
           "oklch(95% 0.003 294)"
-        ]
+        ],
+        "cssVar": "--line"
       },
       "line-strong": {
         "role": "neutral",
@@ -257,7 +273,8 @@
           "oklch(72% 0.009 291)",
           "oklch(84% 0.007 291)",
           "oklch(95% 0.005 291)"
-        ]
+        ],
+        "cssVar": "--line-strong"
       },
       "tint": {
         "role": "neutral",
@@ -272,7 +289,8 @@
           "oklch(72% 0.008 275)",
           "oklch(84% 0.006 275)",
           "oklch(95% 0.005 275)"
-        ]
+        ],
+        "cssVar": "--tint"
       },
       "tray": {
         "role": "neutral",
@@ -287,17 +305,18 @@
           "oklch(72% 0.005 95)",
           "oklch(84% 0.004 95)",
           "oklch(96% 0.004 95)"
-        ]
+        ],
+        "cssVar": "--tray"
       }
     },
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "The largest title. The first-start title is one step down (700 28px), plain, with no Initial; there the Initials sit on each step Panel's heading."
+        "purpose": "The largest title. The first-start title (\"Set up Glose\") is one step down (700 28px at the same line height and tracking), plain, with no Initial; in the first start the Initials sit on each step Panel's heading."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "The page title in the white page header."
+        "purpose": "The page title in the white header, and \"Settings\" in the Settings window's head."
       },
       "title": {
         "displayName": "Title",
@@ -305,11 +324,11 @@
       },
       "panel-heading": {
         "displayName": "Panel heading",
-        "purpose": "Every panel's h2, uppercase; its first letter is the Initial. Fieldset legends use the same set in Mute."
+        "purpose": "Every panel's h2, uppercase; its first letter is the Initial. Fieldset legends use the same set in Mute; the Review bar title uses it with a lapis Initial."
       },
       "initial": {
         "displayName": "Initial",
-        "purpose": "The first letter of a panel heading (::first-letter), in rubric or lapis. Never on data, buttons or body."
+        "purpose": "The first letter of a panel heading or the Review bar title (::first-letter), in rubric or lapis. Never on data, buttons or body."
       },
       "body": {
         "displayName": "Body",
@@ -333,7 +352,7 @@
       },
       "call": {
         "displayName": "Call",
-        "purpose": "Call numbers (a Course lesson's ends in its week·day, LIN 2026 1.3), step numbers, the Probe's question numbers, the ¶ numbers in the Reader's apparatus and note numbers in a read text."
+        "purpose": "Call numbers, step numbers and the Probe's question numbers (in Lapis); the Location part of a call number is 400 in Mute. A Course lesson's call number ends in its week·day (LIN 2026 1.3). In the Reader's apparatus the ¶ number of a Passage (Lapis 700 12px/1.4), and in the text a note number (Lapis 700 11px)."
       },
       "review-question": {
         "displayName": "Review question",
@@ -358,18 +377,27 @@
       "paragraph-number": {
         "displayName": "Paragraph number",
         "purpose": "The Location of each paragraph, list item and quote in the Reader's 88px gutter (¶ 8), Mute; Lapis 700 where a Passage sits."
+      },
+      "code-block": {
+        "displayName": "Code in a Note",
+        "purpose": "Code in a Note (Fira Code with its ligatures, names 600; inline 0.86em on Ground in a Hairline 2px box). Code in an Article is the same face at 13.5px/1.55. It is text, not a label: never Courier Prime, and no colors of its own."
       }
     },
     "shadows": [
       {
         "name": "lapis-lift",
         "value": "0 2px 6px rgb(30 47 122 / 22%)",
-        "purpose": "Primary button hover only."
+        "purpose": "Primary button hover only. In code: color-mix(in srgb, var(--primary) 22%, transparent), so it follows the theme."
       },
       {
         "name": "focus-halo",
         "value": "0 0 0 3px rgb(30 47 122 / 18%)",
-        "purpose": "Inputs and the textarea on keyboard focus, with a lapis border."
+        "purpose": "Inputs and the textarea on keyboard focus, with an Accent border. In code: var(--halo) (Accent at 18% light, 30% dark)."
+      },
+      {
+        "name": "crease",
+        "value": "linear-gradient over a 96px band at the fold, var(--crease) at its middle (Ink 18% light, black 72% dark); desk side 48px, Graph side 20px",
+        "purpose": "The one resting shade: the fold between the Writing Desk and the Graph beside it. pointer-events none, does not scroll, hidden in forced colors."
       }
     ],
     "motion": [
@@ -437,6 +465,11 @@
         "name": "markbar-in",
         "value": "140ms ease-out, from 4px off and opacity 0",
         "purpose": "The Mark Bar appearing over (or under) a selection in the Reader; none under prefers-reduced-motion."
+      },
+      {
+        "name": "theme-crossfade",
+        "value": "280ms var(--ease-out), view transition of the root",
+        "purpose": "Changing the theme or the mode crossfades the whole window; under reduced motion it changes at once."
       }
     ],
     "breakpoints": [
@@ -455,6 +488,30 @@
       {
         "name": "reader-one-column",
         "value": "900px"
+      },
+      {
+        "name": "setup-one-column",
+        "value": "860px"
+      },
+      {
+        "name": "graph-beside",
+        "value": "min-width 1200px"
+      },
+      {
+        "name": "focus-key-shown",
+        "value": "min-width 1400px"
+      },
+      {
+        "name": "desk-both-margins",
+        "value": "desk width >= leaf + 424px (1104px at 680), measured on the desk"
+      },
+      {
+        "name": "desk-glosses-beside",
+        "value": "desk width >= leaf + 184px (864px at 680); below, both margins fold"
+      },
+      {
+        "name": "desk-narrow",
+        "value": "@container desk max-width 624px"
       }
     ],
     "layout": {
@@ -474,13 +531,193 @@
       "tray": "padding 14px 12px 12px, gap 10px; head min 36px, padding 0 6px 10px; slips 10px gaps, 50 at a time",
       "settingsWindow": "min(1040px, 100vw - 64px) x min(720px, 100vh - 64px), centred; grid 220px spine | leaf; head min 56px, padding 8px 12px 8px 32px; body padding 24px 32px 40px, column max 760px, gap 20px; at 720px it fills the screen, the spine a wrapping band on top, body padding 16px 16px 32px",
       "reader": "band 14px 32px on Ground (Step Bar up to 560px, keys line); desk grid minmax(190px,240px) | minmax(0,780px) | minmax(300px,360px), gap 32px, padding 0 32px, each column its own scroll; leaf padding 44px 56px 56px 88px, text 66ch; at 1240px Contents becomes a strip above leaf + margin (280-340px) with a 48px edge fade; at 900px one column, the desk scrolls, the foot sticks, gutter 64px",
-      "addSourceKind": "one 760px column for every kind: the kind choice as joined segments with a one-line hint 8px under it, then 20px below one panel for the kind (the way in, then the data under a hairline, then the panel foot)"
+      "addSourceKind": "one 760px column for every kind: the kind choice as joined segments with a one-line hint 8px under it, then 20px below one panel for the kind (the way in, then the data under a hairline, then the panel foot)",
+      "setup": "no rail, no header; grid on Ground centred up to 1120px (56px 32px 72px): 300px sticky step column (32px from top), 48px gap, step Panel; one column below 860px (28px gap, 32px 20px 48px)",
+      "statusBar": "28px running foot under the main area only, Paper, Hairline above, padding 0 12px 0 32px, Mute 13px tabular",
+      "writingDesk": "sticky 56px bar; 1fr | 180-250px | leaf (680px Standard) | 200-290px | 1fr, 32px top; margins fold by the desk's own width (data-fold); Graph beside from a 1200px window splits two equal columns; Focus hides rail, status bar, bar and margins, leaf 56px from top",
+      "readingRoute": "working columns: route in the main column, found pages in the side column; stop rows 96px | 16px | 1fr | auto, 14px gaps, Hairlines between; place 72px below 720px"
     },
     "focus": {
       "onPaper": "2px solid lapis, offset 2px",
       "onLapis": "2px solid gold, offset 2px"
     },
-    "themes": ["light", "dark"]
+    "themes": {
+      "names": ["lapis", "murex", "sepia"],
+      "default": "lapis",
+      "appearances": ["light", "dark", "system"],
+      "defaultAppearance": "system",
+      "selector": "[data-theme][data-appearance] on :root; source apps/web/src/styles/themes/",
+      "roles": {
+        "field": "the one large color field: rail, Source spine, Settings window spine and border, Format Bar, Mark Bar",
+        "primary": "the primary button and the status bar's go item; in dark a step lighter than the field",
+        "accent": "Lapis as a mark on Paper: links, focus, caret, rings, edges, underlines, the trail"
+      },
+      "shared": {
+        "veil": "Ink 32% light, black 58% dark",
+        "halo": "Accent 18% light, 30% dark",
+        "crease": "Ink 18% light, black 72% dark",
+        "mask": "#000"
+      },
+      "palettes": {
+        "lapis-light": {
+          "field": "#1e2f7a",
+          "field-raised": "#2b3e92",
+          "field-line": "#3a4c9c",
+          "on-field": "#ffffff",
+          "on-field-mute": "#c3cbec",
+          "primary": "#1e2f7a",
+          "primary-raised": "#2b3e92",
+          "on-primary": "#ffffff",
+          "accent": "#1e2f7a",
+          "tint": "#eef0f8",
+          "gold": "#c8a040",
+          "gold-wash": "#f6efdc",
+          "rubric": "#b3261e",
+          "rubric-wash": "#fbeceb",
+          "rubric-line": "#e7c9c6",
+          "verdigris": "#3e7c5a",
+          "ground": "#fbfaf7",
+          "paper": "#ffffff",
+          "ink": "#141414",
+          "mute": "#5c5f6a",
+          "line": "#dedde3",
+          "line-strong": "#c9c8d1",
+          "tray": "#f3f2ee"
+        },
+        "lapis-dark": {
+          "field": "#1b2768",
+          "field-raised": "#283686",
+          "field-line": "#34439a",
+          "on-field": "#ffffff",
+          "on-field-mute": "#b3bce6",
+          "primary": "#3a52c6",
+          "primary-raised": "#4660d6",
+          "on-primary": "#ffffff",
+          "accent": "#97a9fa",
+          "tint": "#1c2346",
+          "gold": "#d8b55e",
+          "gold-wash": "#3b3220",
+          "rubric": "#f2836f",
+          "rubric-wash": "#2c1715",
+          "rubric-line": "#5c2d27",
+          "verdigris": "#6dc494",
+          "ground": "#0d0f17",
+          "paper": "#151824",
+          "ink": "#e7e5df",
+          "mute": "#9c9fb2",
+          "line": "#252a3c",
+          "line-strong": "#363c54",
+          "tray": "#090b11"
+        },
+        "murex-light": {
+          "field": "#4a1c50",
+          "field-raised": "#5d2a65",
+          "field-line": "#703a79",
+          "on-field": "#ffffff",
+          "on-field-mute": "#dcc4e0",
+          "primary": "#4a1c50",
+          "primary-raised": "#5d2a65",
+          "on-primary": "#ffffff",
+          "accent": "#5c2463",
+          "tint": "#f6eff6",
+          "gold": "#c8a040",
+          "gold-wash": "#f6efdc",
+          "rubric": "#b3261e",
+          "rubric-wash": "#fbeceb",
+          "rubric-line": "#e7c9c6",
+          "verdigris": "#3e7c5a",
+          "ground": "#fbf9f9",
+          "paper": "#ffffff",
+          "ink": "#171217",
+          "mute": "#635a66",
+          "line": "#e4dde4",
+          "line-strong": "#d0c6d1",
+          "tray": "#f4eff0"
+        },
+        "murex-dark": {
+          "field": "#441a4b",
+          "field-raised": "#57255f",
+          "field-line": "#6a3273",
+          "on-field": "#ffffff",
+          "on-field-mute": "#dcc0e0",
+          "primary": "#8a3d97",
+          "primary-raised": "#9849a6",
+          "on-primary": "#ffffff",
+          "accent": "#dba6e6",
+          "tint": "#2b1b30",
+          "gold": "#d8b55e",
+          "gold-wash": "#3b3220",
+          "rubric": "#f2836f",
+          "rubric-wash": "#2c1715",
+          "rubric-line": "#5c2d27",
+          "verdigris": "#6dc494",
+          "ground": "#110d12",
+          "paper": "#1a141c",
+          "ink": "#e9e3e7",
+          "mute": "#a798a9",
+          "line": "#2d2430",
+          "line-strong": "#3f3343",
+          "tray": "#0c090d"
+        },
+        "sepia-light": {
+          "field": "#3b2a1e",
+          "field-raised": "#4d3828",
+          "field-line": "#604735",
+          "on-field": "#ffffff",
+          "on-field-mute": "#e0cfbd",
+          "primary": "#3b2a1e",
+          "primary-raised": "#4d3828",
+          "on-primary": "#ffffff",
+          "accent": "#283a57",
+          "tint": "#eef1f5",
+          "gold": "#c8a040",
+          "gold-wash": "#f6efdc",
+          "rubric": "#b3261e",
+          "rubric-wash": "#fbeceb",
+          "rubric-line": "#e7c9c6",
+          "verdigris": "#3e7c5a",
+          "ground": "#faf8f4",
+          "paper": "#ffffff",
+          "ink": "#18150f",
+          "mute": "#635b50",
+          "line": "#e3ddd3",
+          "line-strong": "#d0c7b9",
+          "tray": "#f2eee6"
+        },
+        "sepia-dark": {
+          "field": "#3b2b1f",
+          "field-raised": "#4e3929",
+          "field-line": "#614734",
+          "on-field": "#ffffff",
+          "on-field-mute": "#dcc8b2",
+          "primary": "#8a6040",
+          "primary-raised": "#986c4b",
+          "on-primary": "#ffffff",
+          "accent": "#a8bde0",
+          "tint": "#1d2534",
+          "gold": "#d8b55e",
+          "gold-wash": "#3b3220",
+          "rubric": "#f2836f",
+          "rubric-wash": "#2c1715",
+          "rubric-line": "#5c2d27",
+          "verdigris": "#6dc494",
+          "ground": "#100e0b",
+          "paper": "#1a1712",
+          "ink": "#ebe5da",
+          "mute": "#a99f90",
+          "line": "#2e2920",
+          "line-strong": "#40392d",
+          "tray": "#0b0a07"
+        }
+      }
+    },
+    "appIcon": {
+      "name": "The Gloss",
+      "kind": "asset",
+      "master": "assets/icon.svg",
+      "small": "assets/icon-small.svg (16-32px)",
+      "summary": "A white leaf on a Lapis tile (Raised Lapis to Lapis), turned 5° left on a soft shadow, lower right corner turned; an Ink \"G\" in Source Serif 4 Bold, a 9px Rubric rule and a Rubric pilcrow in its margin, a Gilt ribbon over the top edge, three paler Lapis page edges at the foot; 228/1024 corners, no border. Keeps Lapis light colors in every theme and mode."
+    }
   },
   "components": [
     {
@@ -489,7 +726,7 @@
       "refersTo": "button-primary",
       "description": "Lapis button for the next step forward (Add Source, Continue, Start).",
       "html": "<button class=\"ds-btn ds-btn-primary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg>Add Source</button>",
-      "css": ".ds-btn { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 16px; border:1px solid var(--ink,#141414); border-radius:4px; background:var(--paper,#fff); color:var(--ink,#141414); font:600 14px/1.2 'Public Sans',system-ui,sans-serif; white-space:nowrap; cursor:pointer; transition:background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-primary { background:var(--lapis,#1e2f7a); border-color:var(--lapis,#1e2f7a); color:var(--on-lapis,#fff); } .ds-btn-primary:hover { background:var(--lapis-raised,#2b3e92); border-color:var(--lapis-raised,#2b3e92); box-shadow:0 2px 6px rgb(30 47 122 / 22%); } .ds-btn:focus-visible { outline:2px solid var(--lapis,#1e2f7a); outline-offset:2px; } .ds-btn:disabled { opacity:.55; cursor:not-allowed; box-shadow:none; }"
+      "css": ".ds-btn { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 16px; border:1px solid var(--ink,#141414); border-radius:4px; background:var(--paper,#fff); color:var(--ink,#141414); font:600 14px/1.2 'Public Sans',system-ui,sans-serif; white-space:nowrap; cursor:pointer; transition:background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-primary { background:var(--primary,#1e2f7a); border-color:var(--primary,#1e2f7a); color:var(--on-primary,#fff); } .ds-btn-primary:hover { background:var(--primary-raised,#2b3e92); border-color:var(--primary-raised,#2b3e92); box-shadow:0 2px 6px color-mix(in srgb, var(--primary,#1e2f7a) 22%, transparent); } .ds-btn:focus-visible { outline:2px solid var(--accent,#1e2f7a); outline-offset:2px; } .ds-btn:disabled { opacity:.55; cursor:not-allowed; box-shadow:none; }"
     },
     {
       "name": "Secondary Button",
@@ -497,7 +734,7 @@
       "refersTo": "button-secondary",
       "description": "Ink-outlined paper button for every other action (Open, Cancel, Save, Retry).",
       "html": "<button class=\"ds-btn2\">Open</button>",
-      "css": ".ds-btn2 { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 16px; border:1px solid var(--ink,#141414); border-radius:4px; background:var(--paper,#fff); color:var(--ink,#141414); font:600 14px/1.2 'Public Sans',system-ui,sans-serif; cursor:pointer; transition:background-color 160ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn2:hover { background:var(--tint,#eef0f8); } .ds-btn2:focus-visible { outline:2px solid var(--lapis,#1e2f7a); outline-offset:2px; }"
+      "css": ".ds-btn2 { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 16px; border:1px solid var(--ink,#141414); border-radius:4px; background:var(--paper,#fff); color:var(--ink,#141414); font:600 14px/1.2 'Public Sans',system-ui,sans-serif; cursor:pointer; transition:background-color 160ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn2:hover { background:var(--tint,#eef0f8); } .ds-btn2:focus-visible { outline:2px solid var(--accent,#1e2f7a); outline-offset:2px; }"
     },
     {
       "name": "Text Field",
@@ -505,7 +742,7 @@
       "refersTo": "input",
       "description": "Labelled field with hint; error shows a rubric icon and words under a rubric border.",
       "html": "<div class=\"ds-field\"><label class=\"ds-label\" for=\"ds-y\">First published <span class=\"ds-opt\">(optional)</span></label><input id=\"ds-y\" class=\"ds-input\" value=\"19x1\" aria-invalid=\"true\"><span class=\"ds-hint\">The year the work first came out, for example 1958.</span><span class=\"ds-err\"><svg class=\"ds-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\"/><line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\"/></svg>Write the year as digits, for example 1958.</span></div>",
-      "css": ".ds-field { display:flex; flex-direction:column; gap:6px; max-width:340px; font-family:'Public Sans',system-ui,sans-serif; } .ds-label { font-size:14px; font-weight:600; color:var(--ink,#141414); } .ds-opt { font-weight:400; color:var(--mute,#5c5f6a); } .ds-input { padding:8px 12px; border:1px solid var(--line-strong,#c9c8d1); border-radius:4px; background:var(--paper,#fff); color:var(--ink,#141414); font:400 15px/1.5 'Public Sans',system-ui,sans-serif; transition:border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-input:hover { border-color:var(--mute,#5c5f6a); } .ds-input:focus-visible { outline:none; border-color:var(--lapis,#1e2f7a); box-shadow:0 0 0 3px rgb(30 47 122 / 18%); } .ds-input[aria-invalid=true] { border-color:var(--rubric,#b3261e); } .ds-hint { font-size:13px; color:var(--mute,#5c5f6a); } .ds-err { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--rubric,#b3261e); } .ds-ico { width:13px; height:13px; flex:none; }"
+      "css": ".ds-field { display:flex; flex-direction:column; gap:6px; max-width:340px; font-family:'Public Sans',system-ui,sans-serif; } .ds-label { font-size:14px; font-weight:600; color:var(--ink,#141414); } .ds-opt { font-weight:400; color:var(--mute,#5c5f6a); } .ds-input { padding:8px 12px; border:1px solid var(--line-strong,#c9c8d1); border-radius:4px; background:var(--paper,#fff); color:var(--ink,#141414); font:400 15px/1.5 'Public Sans',system-ui,sans-serif; transition:border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-input:hover { border-color:var(--mute,#5c5f6a); } .ds-input:focus-visible { outline:none; border-color:var(--accent,#1e2f7a); box-shadow:0 0 0 3px var(--halo,rgb(30 47 122 / 18%)); } .ds-input[aria-invalid=true] { border-color:var(--rubric,#b3261e); } .ds-hint { font-size:13px; color:var(--mute,#5c5f6a); } .ds-err { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--rubric,#b3261e); } .ds-ico { width:13px; height:13px; flex:none; }"
     },
     {
       "name": "Choice",
@@ -513,7 +750,7 @@
       "refersTo": "choice-selected",
       "description": "Bordered radio row; checked turns lapis border on tint.",
       "html": "<div class=\"ds-choices\"><label class=\"ds-choice\"><input type=\"radio\" name=\"ds-l\" checked> English</label><label class=\"ds-choice\"><input type=\"radio\" name=\"ds-l\"> Dansk</label></div>",
-      "css": ".ds-choices { display:flex; flex-wrap:wrap; gap:10px; } .ds-choice { display:flex; align-items:center; gap:10px; padding:10px 16px; border:1px solid var(--line-strong,#c9c8d1); border-radius:4px; font:600 15px 'Public Sans',system-ui,sans-serif; color:var(--ink,#141414); cursor:pointer; accent-color:var(--lapis,#1e2f7a); } .ds-choice:has(input:checked) { border-color:var(--lapis,#1e2f7a); background:var(--tint,#eef0f8); } .ds-choice:has(input:focus-visible) { outline:2px solid var(--lapis,#1e2f7a); outline-offset:2px; }"
+      "css": ".ds-choices { display:flex; flex-wrap:wrap; gap:10px; } .ds-choice { display:flex; align-items:center; gap:10px; padding:10px 16px; border:1px solid var(--line-strong,#c9c8d1); border-radius:4px; font:600 15px 'Public Sans',system-ui,sans-serif; color:var(--ink,#141414); cursor:pointer; accent-color:var(--accent,#1e2f7a); } .ds-choice:has(input:checked) { border-color:var(--accent,#1e2f7a); background:var(--tint,#eef0f8); } .ds-choice:has(input:focus-visible) { outline:2px solid var(--accent,#1e2f7a); outline-offset:2px; }"
     },
     {
       "name": "Panel",
@@ -529,7 +766,7 @@
       "refersTo": "rail",
       "description": "Lapis rail: 32px icons over labels; Today and Sources above a short rule, the Sections under it; current item raised with a gilt icon. Settings in the foot is a button that opens the Settings window; while it is open, Settings is the only lit item.",
       "html": "<nav class=\"ds-rail\" aria-label=\"Sections\"><span class=\"ds-mark\">GLO</span><a class=\"ds-rail-link\" href=\"#\"><svg class=\"ds-rail-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 2v4\"/><path d=\"M16 2v4\"/><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path d=\"M3 10h18\"/><path d=\"M8 14h.01\"/><path d=\"M12 14h.01\"/><path d=\"M16 14h.01\"/><path d=\"M8 18h.01\"/><path d=\"M12 18h.01\"/><path d=\"M16 18h.01\"/></svg>Today</a><a class=\"ds-rail-link\" href=\"#\" aria-current=\"page\"><svg class=\"ds-rail-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m16 6 4 14\"/><path d=\"M12 6v14\"/><path d=\"M8 8v12\"/><path d=\"M4 4v16\"/></svg>Sources</a><span class=\"ds-rail-rule\"></span><a class=\"ds-rail-link\" href=\"#\"><svg class=\"ds-rail-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/></svg>Recall</a></nav>",
-      "css": ".ds-rail { display:flex; flex-direction:column; gap:4px; width:96px; padding:16px 8px; background:var(--lapis,#1e2f7a); color:var(--on-lapis-mute,#c3cbec); } .ds-mark { align-self:center; margin-bottom:18px; padding:1px 7px; background:var(--paper,#fff); border:1px solid var(--ink,#141414); border-radius:2px; font:700 12px/18px 'Courier Prime',ui-monospace,monospace; color:var(--ink,#141414); } .ds-rail-link { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 4px 10px; border-radius:4px; color:inherit; font:500 12px/1.25 'Public Sans',system-ui,sans-serif; text-align:center; text-decoration:none; hyphens:auto; overflow-wrap:anywhere; transition:background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),color 160ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-rail-link:hover { background:color-mix(in srgb, var(--lapis,#1e2f7a) 50%, var(--lapis-raised,#2b3e92)); color:var(--on-lapis,#fff); } .ds-rail-link[aria-current=page] { background:var(--lapis-raised,#2b3e92); color:var(--on-lapis,#fff); } .ds-rail-link[aria-current=page] .ds-rail-ico { color:var(--gold,#c8a040); } .ds-rail-link:focus-visible { outline:2px solid var(--gold,#c8a040); outline-offset:2px; } .ds-rail-ico { width:32px; height:32px; } .ds-rail-rule { height:1px; margin:6px 12px; background:var(--lapis-line,#3a4c9c); }"
+      "css": ".ds-rail { display:flex; flex-direction:column; gap:4px; width:96px; padding:16px 8px; background:var(--field,#1e2f7a); color:var(--on-field-mute,#c3cbec); } .ds-mark { align-self:center; margin-bottom:18px; padding:1px 7px; background:var(--paper,#fff); border:1px solid var(--ink,#141414); border-radius:2px; font:700 12px/18px 'Courier Prime',ui-monospace,monospace; color:var(--ink,#141414); } .ds-rail-link { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 4px 10px; border-radius:4px; color:inherit; font:500 12px/1.25 'Public Sans',system-ui,sans-serif; text-align:center; text-decoration:none; hyphens:auto; overflow-wrap:anywhere; transition:background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),color 160ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-rail-link:hover { background:color-mix(in srgb, var(--field,#1e2f7a) 50%, var(--field-raised,#2b3e92)); color:var(--on-field,#fff); } .ds-rail-link[aria-current=page] { background:var(--field-raised,#2b3e92); color:var(--on-field,#fff); } .ds-rail-link[aria-current=page] .ds-rail-ico { color:var(--gold,#c8a040); } .ds-rail-link:focus-visible { outline:2px solid var(--gold,#c8a040); outline-offset:2px; } .ds-rail-ico { width:32px; height:32px; } .ds-rail-rule { height:1px; margin:6px 12px; background:var(--field-line,#3a4c9c); }"
     },
     {
       "name": "Call Number",
@@ -545,7 +782,7 @@
       "refersTo": "spine",
       "description": "Lapis book spine with gilt bands and the call number set vertically.",
       "html": "<div class=\"ds-spine\"><span class=\"ds-band\"></span><span class=\"ds-call\">ARE 1958</span></div>",
-      "css": ".ds-spine { display:flex; flex-direction:column; justify-content:space-between; align-items:center; width:56px; min-height:136px; padding:8px 0 10px; border-radius:4px; background:var(--lapis,#1e2f7a); } .ds-band { width:100%; height:3px; border-top:1px solid var(--gold,#c8a040); border-bottom:1px solid var(--gold,#c8a040); } .ds-call { writing-mode:vertical-rl; transform:rotate(180deg); padding:6px 1px; background:var(--paper,#fff); border:1px solid var(--ink,#141414); border-radius:2px; font:700 12px/18px 'Courier Prime',ui-monospace,monospace; color:var(--ink,#141414); }"
+      "css": ".ds-spine { display:flex; flex-direction:column; justify-content:space-between; align-items:center; width:56px; min-height:136px; padding:8px 0 10px; border-radius:4px; background:var(--field,#1e2f7a); } .ds-band { width:100%; height:3px; border-top:1px solid var(--gold,#c8a040); border-bottom:1px solid var(--gold,#c8a040); } .ds-call { writing-mode:vertical-rl; transform:rotate(180deg); padding:6px 1px; background:var(--paper,#fff); border:1px solid var(--ink,#141414); border-radius:2px; font:700 12px/18px 'Courier Prime',ui-monospace,monospace; color:var(--ink,#141414); }"
     },
     {
       "name": "Step Bar",
@@ -577,7 +814,7 @@
       "refersTo": "key-cap",
       "description": "A small hairline box naming the key that does the same as its button; inverted on the primary button.",
       "html": "<button class=\"ds-kbtn\"><kbd class=\"ds-key\">1</kbd>Forgot <span class=\"ds-when\">1 min</span></button> <button class=\"ds-kbtn ds-kbtn-primary\"><kbd class=\"ds-key\">2</kbd>Recalled</button>",
-      "css": ".ds-kbtn { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 16px; border:1px solid var(--ink,#141414); border-radius:4px; background:var(--paper,#fff); color:var(--ink,#141414); font:600 14px/1.2 'Public Sans',system-ui,sans-serif; cursor:pointer; transition:background-color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-kbtn:hover { background:var(--tint,#eef0f8); } .ds-kbtn:focus-visible { outline:2px solid var(--lapis,#1e2f7a); outline-offset:2px; } .ds-kbtn-primary { background:var(--lapis,#1e2f7a); border-color:var(--lapis,#1e2f7a); color:var(--on-lapis,#fff); } .ds-kbtn-primary:hover { background:var(--lapis-raised,#2b3e92); box-shadow:0 2px 6px rgb(30 47 122 / 22%); } .ds-key { display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:22px; padding:0 6px; border:1px solid var(--line-strong,#c9c8d1); border-bottom-width:2px; border-radius:4px; background:var(--paper,#fff); color:var(--mute,#5c5f6a); font:600 12px/1 'Public Sans',system-ui,sans-serif; } .ds-kbtn-primary .ds-key { border-color:rgb(255 255 255 / 45%); background:transparent; color:var(--on-lapis,#fff); } .ds-when { color:var(--mute,#5c5f6a); font-weight:400; font-variant-numeric:tabular-nums; }"
+      "css": ".ds-kbtn { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 16px; border:1px solid var(--ink,#141414); border-radius:4px; background:var(--paper,#fff); color:var(--ink,#141414); font:600 14px/1.2 'Public Sans',system-ui,sans-serif; cursor:pointer; transition:background-color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-kbtn:hover { background:var(--tint,#eef0f8); } .ds-kbtn:focus-visible { outline:2px solid var(--accent,#1e2f7a); outline-offset:2px; } .ds-kbtn-primary { background:var(--primary,#1e2f7a); border-color:var(--primary,#1e2f7a); color:var(--on-primary,#fff); } .ds-kbtn-primary:hover { background:var(--primary-raised,#2b3e92); box-shadow:0 2px 6px color-mix(in srgb, var(--primary,#1e2f7a) 22%, transparent); } .ds-key { display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:22px; padding:0 6px; border:1px solid var(--line-strong,#c9c8d1); border-bottom-width:2px; border-radius:4px; background:var(--paper,#fff); color:var(--mute,#5c5f6a); font:600 12px/1 'Public Sans',system-ui,sans-serif; } .ds-kbtn-primary .ds-key { border-color:rgb(255 255 255 / 45%); background:transparent; color:var(--on-primary,#fff); } .ds-when { color:var(--mute,#5c5f6a); font-weight:400; font-variant-numeric:tabular-nums; }"
     },
     {
       "name": "Quiet Button",
@@ -585,7 +822,7 @@
       "refersTo": "button-quiet",
       "description": "A borderless Mute text button for a way out of a slip (Review's Back), on its own line under the choices.",
       "html": "<button class=\"ds-quiet\"><kbd class=\"ds-quiet-key\">Backspace</kbd>Back</button>",
-      "css": ".ds-quiet { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 12px; border:0; border-radius:4px; background:none; color:var(--mute,#5c5f6a); font:600 13px/1.2 'Public Sans',system-ui,sans-serif; cursor:pointer; } .ds-quiet:hover { color:var(--ink,#141414); text-decoration:underline; text-underline-offset:3px; } .ds-quiet:focus-visible { outline:2px solid var(--lapis,#1e2f7a); outline-offset:2px; } .ds-quiet-key { display:inline-flex; align-items:center; height:22px; padding:0 6px; border:1px solid var(--line-strong,#c9c8d1); border-bottom-width:2px; border-radius:4px; background:var(--paper,#fff); color:var(--mute,#5c5f6a); font:600 12px/1 'Public Sans',system-ui,sans-serif; }"
+      "css": ".ds-quiet { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 12px; border:0; border-radius:4px; background:none; color:var(--mute,#5c5f6a); font:600 13px/1.2 'Public Sans',system-ui,sans-serif; cursor:pointer; } .ds-quiet:hover { color:var(--ink,#141414); text-decoration:underline; text-underline-offset:3px; } .ds-quiet:focus-visible { outline:2px solid var(--accent,#1e2f7a); outline-offset:2px; } .ds-quiet-key { display:inline-flex; align-items:center; height:22px; padding:0 6px; border:1px solid var(--line-strong,#c9c8d1); border-bottom-width:2px; border-radius:4px; background:var(--paper,#fff); color:var(--mute,#5c5f6a); font:600 12px/1 'Public Sans',system-ui,sans-serif; }"
     },
     {
       "name": "Review Leaf",
@@ -607,9 +844,9 @@
       "name": "Settings Window",
       "kind": "custom",
       "refersTo": "settings-window",
-      "description": "All settings in one modal window over the current page (?settings=<section>): Paper, 1px Lapis border, no shadow, over the Ink 32% veil. A 220px Lapis spine with gilt bands lists the sections in the rail's vocabulary (the section in view fills Raised Lapis with a Gilt icon; hover is half a step, Lapis and Raised Lapis mixed); a 56px Paper head with Settings and a quiet Close with an Esc key cap; the panels on Ground in one 760px column.",
-      "html": "<div class=\"ds-sw-veil\"><div class=\"ds-sw\" role=\"dialog\" aria-labelledby=\"ds-sw-t\"><nav class=\"ds-sw-spine\" aria-label=\"Parts of Settings\"><ul><li><button type=\"button\" class=\"ds-sw-section\"><svg class=\"ds-sw-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m5 8 6 6\"/><path d=\"m4 14 6-6 2-3\"/><path d=\"M2 5h12\"/><path d=\"M7 2h1\"/><path d=\"m22 22-5-10-5 10\"/><path d=\"M14 18h6\"/></svg>Interface language</button></li><li><button type=\"button\" class=\"ds-sw-section\"><svg class=\"ds-sw-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\"/></svg>Vault</button></li><li><button type=\"button\" class=\"ds-sw-section\" aria-current=\"true\"><svg class=\"ds-sw-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 13v8\"/><path d=\"M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2\"/><path d=\"m8 17 4-4 4 4\"/></svg>Backup</button></li><li><button type=\"button\" class=\"ds-sw-section\"><svg class=\"ds-sw-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/><path d=\"M13 8H7\"/><path d=\"M17 12H7\"/></svg>ChatGPT</button></li><li><button type=\"button\" class=\"ds-sw-section\"><svg class=\"ds-sw-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/></svg>Your website</button></li></ul></nav><div class=\"ds-sw-leaf\"><header class=\"ds-sw-head\"><h2 id=\"ds-sw-t\">Settings</h2><button type=\"button\" class=\"ds-sw-close\" aria-label=\"Close Settings\" aria-keyshortcuts=\"Escape\"><kbd class=\"ds-key\" aria-hidden=\"true\">Esc</kbd><svg class=\"ds-sw-x\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button></header><div class=\"ds-sw-body\"><section class=\"ds-sw-panel\"><h3 class=\"ds-sw-panel-title\">Backup</h3><p class=\"ds-sw-hint\">Versions: Only on this computer</p></section></div></div></div></div>",
-      "css": ".ds-sw-veil { padding:32px; background:rgb(20 20 20 / 32%); } .ds-sw { display:grid; grid-template-columns:220px minmax(0,1fr); max-width:1040px; height:420px; margin:auto; background:var(--paper,#fff); border:1px solid var(--lapis,#1e2f7a); border-radius:4px; overflow:hidden; color:var(--ink,#141414); font:400 15px/1.5 'Public Sans',system-ui,sans-serif; animation:ds-sw-in 160ms cubic-bezier(0.22,1,0.36,1); } @keyframes ds-sw-in { from { opacity:0; scale:0.985; } } .ds-sw-spine { padding:76px 10px 26px; overflow-y:auto; background-color:var(--lapis,#1e2f7a); color:var(--on-lapis-mute,#c3cbec); background-image:linear-gradient(var(--gold,#c8a040),var(--gold,#c8a040)),linear-gradient(var(--gold,#c8a040),var(--gold,#c8a040)),linear-gradient(var(--gold,#c8a040),var(--gold,#c8a040)),linear-gradient(var(--gold,#c8a040),var(--gold,#c8a040)); background-repeat:no-repeat; background-size:100% 2px; background-position:0 8px,0 14px,0 calc(100% - 14px),0 calc(100% - 8px); } .ds-sw-spine ul { display:flex; flex-direction:column; gap:4px; margin:0; padding:0; list-style:none; } .ds-sw-section { display:flex; align-items:center; gap:12px; width:100%; min-height:42px; padding:9px 12px; border:0; border-radius:4px; background:none; color:inherit; font:500 14px/1.3 'Public Sans',system-ui,sans-serif; text-align:left; hyphens:auto; overflow-wrap:anywhere; cursor:pointer; transition:background-color 160ms cubic-bezier(0.22,1,0.36,1),color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-sw-section:hover { background:color-mix(in srgb, var(--lapis,#1e2f7a) 50%, var(--lapis-raised,#2b3e92)); color:var(--on-lapis,#fff); } .ds-sw-section[aria-current=true] { background:var(--lapis-raised,#2b3e92); color:var(--on-lapis,#fff); } .ds-sw-section[aria-current=true] .ds-sw-ico { color:var(--gold,#c8a040); } .ds-sw-section:focus-visible { outline:2px solid var(--gold,#c8a040); outline-offset:2px; } .ds-sw-ico { flex:none; width:20px; height:20px; } .ds-sw-leaf { display:flex; flex-direction:column; min-width:0; min-height:0; } .ds-sw-head { display:flex; align-items:center; gap:12px; min-height:56px; padding:8px 12px 8px 32px; border-bottom:1px solid var(--line,#dedde3); background:var(--paper,#fff); } .ds-sw-head h2 { margin:0 auto 0 0; font-size:22px; font-weight:700; letter-spacing:-0.01em; } .ds-sw-close { display:inline-flex; align-items:center; gap:10px; min-height:36px; padding:0 10px; border:1px solid transparent; border-radius:4px; background:none; color:var(--ink,#141414); cursor:pointer; transition:background-color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-sw-close:hover { background:var(--tint,#eef0f8); } .ds-sw-close:focus-visible { outline:2px solid var(--lapis,#1e2f7a); outline-offset:2px; } .ds-sw-x { width:20px; height:20px; } .ds-key { display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:22px; padding:0 6px; background:var(--paper,#fff); border:1px solid var(--line-strong,#c9c8d1); border-bottom-width:2px; border-radius:4px; color:var(--mute,#5c5f6a); font:600 12px/1 'Public Sans',system-ui,sans-serif; } .ds-sw-body { flex:1; min-height:0; padding:20px 32px 40px; overflow-y:auto; background:var(--ground,#fbfaf7); } .ds-sw-panel { max-width:760px; padding:14px 20px 20px; background:var(--paper,#fff); border:1px solid var(--line,#dedde3); border-radius:4px; } .ds-sw-panel-title { margin:0 0 12px; font-size:13px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; line-height:1.3; } .ds-sw-panel-title::first-letter { font-family:'Cinzel Decorative','Cinzel',serif; font-weight:700; font-size:2em; letter-spacing:0; line-height:.9; color:var(--rubric,#b3261e); } .ds-sw-hint { margin:0; color:var(--mute,#5c5f6a); font-size:13px; }"
+      "description": "All settings in one modal window over the current page (?settings=<section>): Paper, 1px Lapis border, no shadow, over the Ink 32% veil. A 220px Lapis spine with gilt bands lists the seven sections (Interface language, Appearance, Text, Vault, Backup, ChatGPT, Your website) in the rail's vocabulary (the section in view fills Raised Lapis with a Gilt icon; hover is half a step, Lapis and Raised Lapis mixed); a 56px Paper head with Settings and a quiet Close with an Esc key cap; the panels on Ground in one 760px column.",
+      "html": "<div class=\"ds-sw-veil\"><div class=\"ds-sw\" role=\"dialog\" aria-labelledby=\"ds-sw-t\"><nav class=\"ds-sw-spine\" aria-label=\"Parts of Settings\"><ul><li><button type=\"button\" class=\"ds-sw-section\"><svg class=\"ds-sw-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m5 8 6 6\"/><path d=\"m4 14 6-6 2-3\"/><path d=\"M2 5h12\"/><path d=\"M7 2h1\"/><path d=\"m22 22-5-10-5 10\"/><path d=\"M14 18h6\"/></svg>Interface language</button></li><li><button type=\"button\" class=\"ds-sw-section\"><svg class=\"ds-sw-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"13.5\" cy=\"6.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"17.5\" cy=\"10.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"8.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/><circle cx=\"6.5\" cy=\"12.5\" r=\".5\" fill=\"currentColor\"/><path d=\"M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z\"/></svg>Appearance</button></li><li><button type=\"button\" class=\"ds-sw-section\"><svg class=\"ds-sw-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polyline points=\"4 7 4 4 20 4 20 7\"/><line x1=\"9\" x2=\"15\" y1=\"20\" y2=\"20\"/><line x1=\"12\" x2=\"12\" y1=\"4\" y2=\"20\"/></svg>Text</button></li><li><button type=\"button\" class=\"ds-sw-section\"><svg class=\"ds-sw-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\"/></svg>Vault</button></li><li><button type=\"button\" class=\"ds-sw-section\" aria-current=\"true\"><svg class=\"ds-sw-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 13v8\"/><path d=\"M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2\"/><path d=\"m8 17 4-4 4 4\"/></svg>Backup</button></li><li><button type=\"button\" class=\"ds-sw-section\"><svg class=\"ds-sw-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/><path d=\"M13 8H7\"/><path d=\"M17 12H7\"/></svg>ChatGPT</button></li><li><button type=\"button\" class=\"ds-sw-section\"><svg class=\"ds-sw-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/></svg>Your website</button></li></ul></nav><div class=\"ds-sw-leaf\"><header class=\"ds-sw-head\"><h2 id=\"ds-sw-t\">Settings</h2><button type=\"button\" class=\"ds-sw-close\" aria-label=\"Close Settings\" aria-keyshortcuts=\"Escape\"><kbd class=\"ds-key\" aria-hidden=\"true\">Esc</kbd><svg class=\"ds-sw-x\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button></header><div class=\"ds-sw-body\"><section class=\"ds-sw-panel\"><h3 class=\"ds-sw-panel-title\">Backup</h3><p class=\"ds-sw-hint\">Versions: Only on this computer</p></section></div></div></div></div>",
+      "css": ".ds-sw-veil { padding:32px; background:var(--veil,rgb(20 20 20 / 32%)); } .ds-sw { display:grid; grid-template-columns:220px minmax(0,1fr); max-width:1040px; height:420px; margin:auto; background:var(--paper,#fff); border:1px solid var(--field,#1e2f7a); border-radius:4px; overflow:hidden; color:var(--ink,#141414); font:400 15px/1.5 'Public Sans',system-ui,sans-serif; animation:ds-sw-in 160ms cubic-bezier(0.22,1,0.36,1); } @keyframes ds-sw-in { from { opacity:0; scale:0.985; } } .ds-sw-spine { padding:76px 10px 26px; overflow-y:auto; background-color:var(--field,#1e2f7a); color:var(--on-field-mute,#c3cbec); background-image:linear-gradient(var(--gold,#c8a040),var(--gold,#c8a040)),linear-gradient(var(--gold,#c8a040),var(--gold,#c8a040)),linear-gradient(var(--gold,#c8a040),var(--gold,#c8a040)),linear-gradient(var(--gold,#c8a040),var(--gold,#c8a040)); background-repeat:no-repeat; background-size:100% 2px; background-position:0 8px,0 14px,0 calc(100% - 14px),0 calc(100% - 8px); } .ds-sw-spine ul { display:flex; flex-direction:column; gap:4px; margin:0; padding:0; list-style:none; } .ds-sw-section { display:flex; align-items:center; gap:12px; width:100%; min-height:42px; padding:9px 12px; border:0; border-radius:4px; background:none; color:inherit; font:500 14px/1.3 'Public Sans',system-ui,sans-serif; text-align:left; hyphens:auto; overflow-wrap:anywhere; cursor:pointer; transition:background-color 160ms cubic-bezier(0.22,1,0.36,1),color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-sw-section:hover { background:color-mix(in srgb, var(--field,#1e2f7a) 50%, var(--field-raised,#2b3e92)); color:var(--on-field,#fff); } .ds-sw-section[aria-current=true] { background:var(--field-raised,#2b3e92); color:var(--on-field,#fff); } .ds-sw-section[aria-current=true] .ds-sw-ico { color:var(--gold,#c8a040); } .ds-sw-section:focus-visible { outline:2px solid var(--gold,#c8a040); outline-offset:2px; } .ds-sw-ico { flex:none; width:20px; height:20px; } .ds-sw-leaf { display:flex; flex-direction:column; min-width:0; min-height:0; } .ds-sw-head { display:flex; align-items:center; gap:12px; min-height:56px; padding:8px 12px 8px 32px; border-bottom:1px solid var(--line,#dedde3); background:var(--paper,#fff); } .ds-sw-head h2 { margin:0 auto 0 0; font-size:22px; font-weight:700; letter-spacing:-0.01em; } .ds-sw-close { display:inline-flex; align-items:center; gap:10px; min-height:36px; padding:0 10px; border:1px solid transparent; border-radius:4px; background:none; color:var(--ink,#141414); cursor:pointer; transition:background-color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-sw-close:hover { background:var(--tint,#eef0f8); } .ds-sw-close:focus-visible { outline:2px solid var(--accent,#1e2f7a); outline-offset:2px; } .ds-sw-x { width:20px; height:20px; } .ds-key { display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:22px; padding:0 6px; background:var(--paper,#fff); border:1px solid var(--line-strong,#c9c8d1); border-bottom-width:2px; border-radius:4px; color:var(--mute,#5c5f6a); font:600 12px/1 'Public Sans',system-ui,sans-serif; } .ds-sw-body { flex:1; min-height:0; padding:20px 32px 40px; overflow-y:auto; background:var(--ground,#fbfaf7); } .ds-sw-panel { max-width:760px; padding:14px 20px 20px; background:var(--paper,#fff); border:1px solid var(--line,#dedde3); border-radius:4px; } .ds-sw-panel-title { margin:0 0 12px; font-size:13px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; line-height:1.3; } .ds-sw-panel-title::first-letter { font-family:'Cinzel Decorative','Cinzel',serif; font-weight:700; font-size:2em; letter-spacing:0; line-height:.9; color:var(--rubric,#b3261e); } .ds-sw-hint { margin:0; color:var(--mute,#5c5f6a); font-size:13px; }"
     },
     {
       "name": "Sheet",
@@ -617,7 +854,7 @@
       "refersTo": "sheet",
       "description": "A modal leaf for a one-time task (the Backup sheet): a Glose panel with a Strong Hairline border over an Ink 32% veil, panel head with Initial and step Meta, flourish rule, a 16px-gap body and a foot with the action left and a quiet Cancel right. No shadow.",
       "html": "<div class=\"ds-veil\"><section class=\"ds-sheet\" role=\"dialog\" aria-labelledby=\"ds-sheet-t\"><div class=\"ds-sheet-head\"><h2 class=\"ds-sheet-title\" id=\"ds-sheet-t\">Back up to GitHub</h2><span class=\"ds-sheet-meta\">Step 1 of 2</span></div><div class=\"ds-sheet-rule\"><svg class=\"ds-flourish\" viewBox=\"0 0 64 10\" aria-hidden=\"true\"><path d=\"M2 6.5c8 0 12-3 20-3 4 0 6 2.2 10 2.2s6-4.2 10-4.2c8 0 12 5 20 5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linecap=\"round\"/><circle cx=\"32\" cy=\"5.7\" r=\"1.3\" fill=\"currentColor\"/></svg></div><div class=\"ds-sheet-body\"><p>Type this code on GitHub's page. It lets Glose make your private repository.</p><div class=\"ds-code-row\"><span class=\"ds-code\">WDJB-MJHT</span><button class=\"ds-btn\"><svg class=\"ds-btn-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/></svg>Copy code</button></div><p class=\"ds-sheet-wait\">Waiting for GitHub. Type the code on the page that opened. Glose continues by itself.</p><div class=\"ds-sheet-foot\"><a class=\"ds-btn\" href=\"#\"><svg class=\"ds-btn-icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 3h6v6\"/><path d=\"M10 14 21 3\"/><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\"/></svg>Open GitHub again</a><button class=\"ds-quiet\">Cancel</button></div></div></section></div>",
-      "css": ".ds-veil { padding:32px 16px; background:rgb(20 20 20 / 32%); } .ds-sheet { width:min(560px,100%); margin:auto; background:var(--paper,#fff); border:1px solid var(--line-strong,#c9c8d1); border-radius:4px; color:var(--ink,#141414); font:400 15px/1.5 'Public Sans',system-ui,sans-serif; animation:ds-sheet-in 160ms cubic-bezier(0.22,1,0.36,1); } @keyframes ds-sheet-in { from { opacity:0; transform:translateY(4px); } } .ds-sheet-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:14px 20px 0; } .ds-sheet-title { margin:0; font-size:13px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; line-height:1.3; } .ds-sheet-title::first-letter { font-family:'Cinzel Decorative','Cinzel',serif; font-weight:700; font-size:2em; letter-spacing:0; line-height:.9; color:var(--rubric,#b3261e); } .ds-sheet-meta { color:var(--mute,#5c5f6a); font-size:13px; font-variant-numeric:tabular-nums; } .ds-sheet-rule { display:flex; align-items:center; gap:10px; margin:10px 20px 0; } .ds-sheet-rule::before, .ds-sheet-rule::after { content:''; flex:1; height:1px; background:var(--line,#dedde3); } .ds-flourish { display:block; flex:none; width:64px; height:10px; color:var(--rubric,#b3261e); } .ds-sheet-body { display:flex; flex-direction:column; gap:16px; padding:16px 20px 20px; } .ds-sheet-body p { margin:0; max-width:62ch; } .ds-code-row { display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; } .ds-code { display:inline-flex; padding:6px 14px; border:1px solid var(--ink,#141414); border-radius:2px; background:var(--paper,#fff); font:700 28px/36px 'Courier Prime',ui-monospace,monospace; letter-spacing:.14em; font-variant-numeric:tabular-nums; user-select:all; } .ds-sheet-wait { color:var(--mute,#5c5f6a); font-size:13px; } .ds-sheet-foot { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:4px; } .ds-btn { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 16px; border:1px solid var(--ink,#141414); border-radius:4px; background:var(--paper,#fff); color:var(--ink,#141414); font:600 14px/1.2 'Public Sans',system-ui,sans-serif; text-decoration:none; cursor:pointer; transition:background-color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-btn:hover { background:var(--tint,#eef0f8); } .ds-btn:focus-visible, .ds-quiet:focus-visible { outline:2px solid var(--lapis,#1e2f7a); outline-offset:2px; } .ds-btn-icon { width:16px; height:16px; flex:none; } .ds-quiet { margin-left:auto; min-height:36px; padding:0 16px; border:1px solid transparent; border-radius:4px; background:none; color:var(--mute,#5c5f6a); font:600 14px/1.2 'Public Sans',system-ui,sans-serif; cursor:pointer; } .ds-quiet:hover { color:var(--ink,#141414); text-decoration:underline; text-underline-offset:3px; }"
+      "css": ".ds-veil { padding:32px 16px; background:var(--veil,rgb(20 20 20 / 32%)); } .ds-sheet { width:min(560px,100%); margin:auto; background:var(--paper,#fff); border:1px solid var(--line-strong,#c9c8d1); border-radius:4px; color:var(--ink,#141414); font:400 15px/1.5 'Public Sans',system-ui,sans-serif; animation:ds-sheet-in 160ms cubic-bezier(0.22,1,0.36,1); } @keyframes ds-sheet-in { from { opacity:0; transform:translateY(4px); } } .ds-sheet-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:14px 20px 0; } .ds-sheet-title { margin:0; font-size:13px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; line-height:1.3; } .ds-sheet-title::first-letter { font-family:'Cinzel Decorative','Cinzel',serif; font-weight:700; font-size:2em; letter-spacing:0; line-height:.9; color:var(--rubric,#b3261e); } .ds-sheet-meta { color:var(--mute,#5c5f6a); font-size:13px; font-variant-numeric:tabular-nums; } .ds-sheet-rule { display:flex; align-items:center; gap:10px; margin:10px 20px 0; } .ds-sheet-rule::before, .ds-sheet-rule::after { content:''; flex:1; height:1px; background:var(--line,#dedde3); } .ds-flourish { display:block; flex:none; width:64px; height:10px; color:var(--rubric,#b3261e); } .ds-sheet-body { display:flex; flex-direction:column; gap:16px; padding:16px 20px 20px; } .ds-sheet-body p { margin:0; max-width:62ch; } .ds-code-row { display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; } .ds-code { display:inline-flex; padding:6px 14px; border:1px solid var(--ink,#141414); border-radius:2px; background:var(--paper,#fff); font:700 28px/36px 'Courier Prime',ui-monospace,monospace; letter-spacing:.14em; font-variant-numeric:tabular-nums; user-select:all; } .ds-sheet-wait { color:var(--mute,#5c5f6a); font-size:13px; } .ds-sheet-foot { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:4px; } .ds-btn { display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 16px; border:1px solid var(--ink,#141414); border-radius:4px; background:var(--paper,#fff); color:var(--ink,#141414); font:600 14px/1.2 'Public Sans',system-ui,sans-serif; text-decoration:none; cursor:pointer; transition:background-color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-btn:hover { background:var(--tint,#eef0f8); } .ds-btn:focus-visible, .ds-quiet:focus-visible { outline:2px solid var(--accent,#1e2f7a); outline-offset:2px; } .ds-btn-icon { width:16px; height:16px; flex:none; } .ds-quiet { margin-left:auto; min-height:36px; padding:0 16px; border:1px solid transparent; border-radius:4px; background:none; color:var(--mute,#5c5f6a); font:600 14px/1.2 'Public Sans',system-ui,sans-serif; cursor:pointer; } .ds-quiet:hover { color:var(--ink,#141414); text-decoration:underline; text-underline-offset:3px; }"
     },
     {
       "name": "Typed Code",
@@ -632,7 +869,7 @@
       "kind": "custom",
       "description": "A two-column description list of states: Mute labels, Ink values, tabular numerals; values wrap anywhere. The Versions panel and the Backup panel.",
       "html": "<dl class=\"ds-facts\"><dt>Backed up to</dt><dd><a href=\"#\">github.com/jan/glose-vault</a></dd><dt>Last sync</dt><dd>Today 14:50</dd><dt>GitHub</dt><dd class=\"ds-facts-account\">jan<button class=\"ds-facts-quiet\">Disconnect GitHub</button></dd></dl>",
-      "css": ".ds-facts { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:8px 16px; margin:0; color:var(--ink,#141414); font:400 14px/1.5 'Public Sans',system-ui,sans-serif; font-variant-numeric:tabular-nums; } .ds-facts dt { color:var(--mute,#5c5f6a); font-size:13px; line-height:21px; } .ds-facts dd { margin:0; overflow-wrap:anywhere; } .ds-facts a { color:var(--lapis,#1e2f7a); } .ds-facts-account { display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; } .ds-facts-quiet { min-height:21px; padding:0 4px; border:1px solid transparent; border-radius:4px; background:none; color:var(--mute,#5c5f6a); font:600 13px/1.2 'Public Sans',system-ui,sans-serif; cursor:pointer; } .ds-facts-quiet:hover { color:var(--ink,#141414); text-decoration:underline; text-underline-offset:3px; } .ds-facts-quiet:focus-visible { outline:2px solid var(--lapis,#1e2f7a); outline-offset:2px; }"
+      "css": ".ds-facts { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:8px 16px; margin:0; color:var(--ink,#141414); font:400 14px/1.5 'Public Sans',system-ui,sans-serif; font-variant-numeric:tabular-nums; } .ds-facts dt { color:var(--mute,#5c5f6a); font-size:13px; line-height:21px; } .ds-facts dd { margin:0; overflow-wrap:anywhere; } .ds-facts a { color:var(--accent,#1e2f7a); } .ds-facts-account { display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; } .ds-facts-quiet { min-height:21px; padding:0 4px; border:1px solid transparent; border-radius:4px; background:none; color:var(--mute,#5c5f6a); font:600 13px/1.2 'Public Sans',system-ui,sans-serif; cursor:pointer; } .ds-facts-quiet:hover { color:var(--ink,#141414); text-decoration:underline; text-underline-offset:3px; } .ds-facts-quiet:focus-visible { outline:2px solid var(--accent,#1e2f7a); outline-offset:2px; }"
     },
     {
       "name": "Link Button",
@@ -640,7 +877,7 @@
       "refersTo": "link-button",
       "description": "A button that reads as a Lapis underlined link inside running text.",
       "html": "<p class=\"ds-link-p\">Signed in to GitHub as jan. <button class=\"ds-link-button\">Use another account</button></p>",
-      "css": ".ds-link-p { margin:0; color:var(--ink,#141414); font:400 15px/1.5 'Public Sans',system-ui,sans-serif; } .ds-link-button { padding:0; border:0; background:none; color:var(--lapis,#1e2f7a); font:inherit; text-align:left; text-decoration:underline 1px; text-underline-offset:3px; cursor:pointer; } .ds-link-button:hover { text-decoration-thickness:2px; } .ds-link-button:focus-visible { outline:2px solid var(--lapis,#1e2f7a); outline-offset:2px; }"
+      "css": ".ds-link-p { margin:0; color:var(--ink,#141414); font:400 15px/1.5 'Public Sans',system-ui,sans-serif; } .ds-link-button { padding:0; border:0; background:none; color:var(--accent,#1e2f7a); font:inherit; text-align:left; text-decoration:underline 1px; text-underline-offset:3px; cursor:pointer; } .ds-link-button:hover { text-decoration-thickness:2px; } .ds-link-button:focus-visible { outline:2px solid var(--accent,#1e2f7a); outline-offset:2px; }"
     },
     {
       "name": "Reading Marks",
@@ -648,7 +885,7 @@
       "refersTo": "reading-mark",
       "description": "One mark per Reading step of the Source's start (two or three): verdigris filled done, lapis ring with a gilt underline current, hollow strong-hairline later. One image named by the state.",
       "html": "<span class=\"ds-marks\" role=\"img\" aria-label=\"In Extraction\"><span class=\"ds-dot\" data-state=\"done\"></span><span class=\"ds-dot\" data-state=\"current\"></span><span class=\"ds-dot\"></span></span>",
-      "css": ".ds-marks { display:inline-flex; align-items:center; gap:5px; vertical-align:middle; } .ds-dot { position:relative; width:9px; height:9px; border:1.5px solid var(--line-strong,#c9c8d1); border-radius:50%; background:var(--paper,#fff); box-sizing:border-box; } .ds-dot[data-state=done] { border-color:var(--verdigris,#3e7c5a); background:var(--verdigris,#3e7c5a); } .ds-dot[data-state=current] { border-color:var(--lapis,#1e2f7a); } .ds-dot[data-state=current]::after { content:\"\"; position:absolute; left:-1.5px; right:-1.5px; bottom:-5.5px; height:2px; background:var(--gold,#c8a040); }"
+      "css": ".ds-marks { display:inline-flex; align-items:center; gap:5px; vertical-align:middle; } .ds-dot { position:relative; width:9px; height:9px; border:1.5px solid var(--line-strong,#c9c8d1); border-radius:50%; background:var(--paper,#fff); box-sizing:border-box; } .ds-dot[data-state=done] { border-color:var(--verdigris,#3e7c5a); background:var(--verdigris,#3e7c5a); } .ds-dot[data-state=current] { border-color:var(--accent,#1e2f7a); } .ds-dot[data-state=current]::after { content:\"\"; position:absolute; left:-1.5px; right:-1.5px; bottom:-5.5px; height:2px; background:var(--gold,#c8a040); }"
     },
     {
       "name": "Segmented Control",
@@ -656,7 +893,7 @@
       "refersTo": "segmented-option-selected",
       "description": "Radio options in one Strong Hairline box; hover and checked fill Lapis Tint, checked turns the label Lapis. The register's Order.",
       "html": "<fieldset class=\"ds-seg\"><legend class=\"ds-sr\">Order</legend><label><input type=\"radio\" name=\"ds-o\" checked><span>Added</span></label><label><input type=\"radio\" name=\"ds-o\"><span>Call number</span></label><label><input type=\"radio\" name=\"ds-o\"><span>Author</span></label></fieldset>",
-      "css": ".ds-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); } .ds-seg { display:inline-flex; margin:0; padding:0; border:1px solid var(--line-strong,#c9c8d1); border-radius:4px; overflow:hidden; font-family:'Public Sans',system-ui,sans-serif; } .ds-seg label { position:relative; display:flex; } .ds-seg label + label { border-left:1px solid var(--line-strong,#c9c8d1); } .ds-seg input { position:absolute; inset:0; margin:0; opacity:0; cursor:pointer; } .ds-seg span { padding:9px 12px; color:var(--ink,#141414); font-size:14px; font-weight:600; line-height:20px; transition:background-color 160ms cubic-bezier(0.22,1,0.36,1),color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-seg label:hover span, .ds-seg label:has(input:checked) span { background:var(--tint,#eef0f8); } .ds-seg label:has(input:checked) span { color:var(--lapis,#1e2f7a); } .ds-seg label:has(input:focus-visible) { outline:2px solid var(--lapis,#1e2f7a); outline-offset:-2px; }"
+      "css": ".ds-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); } .ds-seg { display:inline-flex; margin:0; padding:0; border:1px solid var(--line-strong,#c9c8d1); border-radius:4px; overflow:hidden; font-family:'Public Sans',system-ui,sans-serif; } .ds-seg label { position:relative; display:flex; } .ds-seg label + label { border-left:1px solid var(--line-strong,#c9c8d1); } .ds-seg input { position:absolute; inset:0; margin:0; opacity:0; cursor:pointer; } .ds-seg span { padding:9px 12px; color:var(--ink,#141414); font-size:14px; font-weight:600; line-height:20px; transition:background-color 160ms cubic-bezier(0.22,1,0.36,1),color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-seg label:hover span, .ds-seg label:has(input:checked) span { background:var(--tint,#eef0f8); } .ds-seg label:has(input:checked) span { color:var(--accent,#1e2f7a); } .ds-seg label:has(input:focus-visible) { outline:2px solid var(--accent,#1e2f7a); outline-offset:-2px; }"
     },
     {
       "name": "Select",
@@ -664,7 +901,7 @@
       "refersTo": "select",
       "description": "A native select in the Text Field's border, set like a segment, with a drawn ChevronDown in place of the native arrow.",
       "html": "<span class=\"ds-select\"><select class=\"ds-sel\" aria-label=\"Reading\"><option>Any Reading step</option><option>In progress</option><option>Read</option></select><svg class=\"ds-sel-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"/></svg></span>",
-      "css": ".ds-select { position:relative; display:inline-flex; } .ds-sel { padding:9px 34px 9px 12px; border:1px solid var(--line-strong,#c9c8d1); border-radius:4px; background:var(--paper,#fff); color:var(--ink,#141414); font:600 14px/20px 'Public Sans',system-ui,sans-serif; appearance:none; cursor:pointer; transition:border-color 160ms cubic-bezier(0.22,1,0.36,1),box-shadow 160ms cubic-bezier(0.22,1,0.36,1); } .ds-sel:hover { border-color:var(--mute,#5c5f6a); } .ds-sel:focus-visible { outline:none; border-color:var(--lapis,#1e2f7a); box-shadow:0 0 0 3px rgb(30 47 122 / 18%); } .ds-sel-ico { position:absolute; top:50%; right:10px; width:16px; height:16px; color:var(--mute,#5c5f6a); transform:translateY(-50%); pointer-events:none; }"
+      "css": ".ds-select { position:relative; display:inline-flex; } .ds-sel { padding:9px 34px 9px 12px; border:1px solid var(--line-strong,#c9c8d1); border-radius:4px; background:var(--paper,#fff); color:var(--ink,#141414); font:600 14px/20px 'Public Sans',system-ui,sans-serif; appearance:none; cursor:pointer; transition:border-color 160ms cubic-bezier(0.22,1,0.36,1),box-shadow 160ms cubic-bezier(0.22,1,0.36,1); } .ds-sel:hover { border-color:var(--mute,#5c5f6a); } .ds-sel:focus-visible { outline:none; border-color:var(--accent,#1e2f7a); box-shadow:0 0 0 3px var(--halo,rgb(30 47 122 / 18%)); } .ds-sel-ico { position:absolute; top:50%; right:10px; width:16px; height:16px; color:var(--mute,#5c5f6a); transform:translateY(-50%); pointer-events:none; }"
     },
     {
       "name": "Find Field",
@@ -672,7 +909,7 @@
       "refersTo": "input",
       "description": "The Text Field with a drawn Mute Search icon at its left; the register's search.",
       "html": "<span class=\"ds-find\"><svg class=\"ds-find-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m21 21-4.34-4.34\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/></svg><input class=\"ds-find-input\" type=\"search\" aria-label=\"Find a Source\" placeholder=\"Title, author or call number\"></span>",
-      "css": ".ds-find { position:relative; display:block; max-width:420px; } .ds-find-input { width:100%; box-sizing:border-box; padding:8px 12px 8px 36px; border:1px solid var(--line-strong,#c9c8d1); border-radius:4px; background:var(--paper,#fff); color:var(--ink,#141414); font:400 15px/1.5 'Public Sans',system-ui,sans-serif; transition:border-color 160ms cubic-bezier(0.22,1,0.36,1),box-shadow 160ms cubic-bezier(0.22,1,0.36,1); } .ds-find-input:hover { border-color:var(--mute,#5c5f6a); } .ds-find-input:focus-visible { outline:none; border-color:var(--lapis,#1e2f7a); box-shadow:0 0 0 3px rgb(30 47 122 / 18%); } .ds-find-ico { position:absolute; top:50%; left:12px; width:16px; height:16px; color:var(--mute,#5c5f6a); transform:translateY(-50%); pointer-events:none; }"
+      "css": ".ds-find { position:relative; display:block; max-width:420px; } .ds-find-input { width:100%; box-sizing:border-box; padding:8px 12px 8px 36px; border:1px solid var(--line-strong,#c9c8d1); border-radius:4px; background:var(--paper,#fff); color:var(--ink,#141414); font:400 15px/1.5 'Public Sans',system-ui,sans-serif; transition:border-color 160ms cubic-bezier(0.22,1,0.36,1),box-shadow 160ms cubic-bezier(0.22,1,0.36,1); } .ds-find-input:hover { border-color:var(--mute,#5c5f6a); } .ds-find-input:focus-visible { outline:none; border-color:var(--accent,#1e2f7a); box-shadow:0 0 0 3px var(--halo,rgb(30 47 122 / 18%)); } .ds-find-ico { position:absolute; top:50%; left:12px; width:16px; height:16px; color:var(--mute,#5c5f6a); transform:translateY(-50%); pointer-events:none; }"
     },
     {
       "name": "Register",
@@ -680,7 +917,7 @@
       "refersTo": "register-row-selected",
       "description": "Every Source as a row: group rows on Ground, the chosen row on Lapis Tint, rows sharing its Links with a 3px lapis edge and \"N shared\" in Lapis 700; Citation as a verdigris check and Ready, or a rubric triangle and words. The hint repeats the edge.",
       "html": "<p class=\"ds-hint\" role=\"status\"><span class=\"ds-hint-edge\" aria-hidden=\"true\"></span><span>6 Sources share Links with Deep Work.</span><button class=\"ds-linkbtn\">Clear</button></p><table class=\"ds-reg\"><thead><tr><th>Call number</th><th>Title</th><th>Reading</th><th class=\"ds-num\">Notes</th><th>Links to other Sources</th><th>Citation</th></tr></thead><tbody><tr class=\"ds-group\"><th colspan=\"6\">October 2026 · 3 added</th></tr><tr class=\"ds-row\" data-linked><td><span class=\"ds-call\">CLE 2018</span></td><th class=\"ds-title\"><a href=\"#\">Atomic Habits</a> <span class=\"ds-author\">James Clear</span></th><td><span class=\"ds-marks\" role=\"img\" aria-label=\"In Extraction\"><span class=\"ds-dot\" data-state=\"done\"></span><span class=\"ds-dot\" data-state=\"done\"></span><span class=\"ds-dot\" data-state=\"done\"></span></span></td><td class=\"ds-num\">11</td><td><button class=\"ds-links\">13 shared</button></td><td><span class=\"ds-ready\"><svg class=\"ds-cite-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg>Ready</span></td></tr><tr class=\"ds-row\" data-selected><td><span class=\"ds-call\">NEW 2016</span></td><th class=\"ds-title\"><a href=\"#\">Deep Work</a> <span class=\"ds-author\">Cal Newport</span></th><td><span class=\"ds-marks\" role=\"img\" aria-label=\"In Extraction\"><span class=\"ds-dot\" data-state=\"done\"></span><span class=\"ds-dot\" data-state=\"current\"></span><span class=\"ds-dot\"></span></span></td><td class=\"ds-num\">10</td><td><button class=\"ds-links\" aria-pressed=\"true\">6 Sources</button></td><td><span class=\"ds-ready\"><svg class=\"ds-cite-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg>Ready</span></td></tr><tr class=\"ds-row\"><td><span class=\"ds-call\">BRO 2014</span></td><th class=\"ds-title\"><a href=\"#\">Make It Stick</a> <span class=\"ds-author\">Peter C. Brown</span></th><td><span class=\"ds-marks\" role=\"img\" aria-label=\"In Extraction\"><span class=\"ds-dot\" data-state=\"done\"></span><span class=\"ds-dot\" data-state=\"current\"></span><span class=\"ds-dot\"></span></span></td><td class=\"ds-num\">11</td><td><button class=\"ds-links\" aria-pressed=\"false\">6 Sources</button></td><td><span class=\"ds-missing\"><svg class=\"ds-cite-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/></svg>No publisher</span></td></tr></tbody></table>",
-      "css": ".ds-marks { display:inline-flex; align-items:center; gap:5px; vertical-align:middle; } .ds-dot { position:relative; width:9px; height:9px; border:1.5px solid var(--line-strong,#c9c8d1); border-radius:50%; background:var(--paper,#fff); box-sizing:border-box; } .ds-dot[data-state=done] { border-color:var(--verdigris,#3e7c5a); background:var(--verdigris,#3e7c5a); } .ds-dot[data-state=current] { border-color:var(--lapis,#1e2f7a); } .ds-dot[data-state=current]::after { content:\"\"; position:absolute; left:-1.5px; right:-1.5px; bottom:-5.5px; height:2px; background:var(--gold,#c8a040); } .ds-hint { display:flex; align-items:center; gap:4px 8px; margin:0 0 12px; color:var(--mute,#5c5f6a); font:400 13px/1.4 'Public Sans',system-ui,sans-serif; } .ds-hint-edge { width:3px; height:16px; background:var(--lapis,#1e2f7a); } .ds-linkbtn { padding:0; border:0; background:none; color:var(--lapis,#1e2f7a); font:inherit; text-decoration:underline 1px; text-underline-offset:3px; cursor:pointer; } .ds-reg { width:100%; border-collapse:collapse; color:var(--ink,#141414); font:400 14px/1.4 'Public Sans',system-ui,sans-serif; font-variant-numeric:tabular-nums; } .ds-reg th, .ds-reg td { padding:9px 12px; border-bottom:1px solid var(--line,#dedde3); text-align:left; vertical-align:middle; white-space:nowrap; } .ds-reg thead th { padding-top:10px; padding-bottom:8px; color:var(--mute,#5c5f6a); font-size:13px; font-weight:600; } .ds-reg .ds-num { text-align:right; } .ds-group th { padding-top:6px; padding-bottom:6px; background:var(--ground,#fbfaf7); font-size:13px; font-weight:600; } .ds-title { font-weight:400; } .ds-title a { color:var(--ink,#141414); font-weight:600; text-decoration:none; } .ds-title a:hover { text-decoration:underline; } .ds-author { color:var(--mute,#5c5f6a); } .ds-call { display:inline-flex; padding:1px 7px; border:1px solid var(--ink,#141414); border-radius:2px; background:var(--paper,#fff); font:700 12px/18px 'Courier Prime',ui-monospace,monospace; } .ds-row > * { transition:background-color 160ms cubic-bezier(0.22,1,0.36,1),box-shadow 160ms cubic-bezier(0.22,1,0.36,1); } .ds-row[data-selected] > * { background:var(--tint,#eef0f8); } .ds-row[data-linked] > :first-child { box-shadow:inset 3px 0 0 var(--lapis,#1e2f7a); } .ds-links { padding:2px 0; border:0; background:none; color:var(--lapis,#1e2f7a); font:inherit; text-decoration:underline 1px; text-underline-offset:3px; cursor:pointer; } .ds-links:hover { text-decoration-thickness:2px; } .ds-links[aria-pressed=true], .ds-row[data-linked] .ds-links { font-weight:700; text-decoration:none; } .ds-links[aria-pressed=true]:hover, .ds-row[data-linked] .ds-links:hover { text-decoration:underline; } .ds-links:focus-visible, .ds-linkbtn:focus-visible { outline:2px solid var(--lapis,#1e2f7a); outline-offset:2px; } .ds-ready, .ds-missing { display:inline-flex; align-items:center; gap:5px; } .ds-ready { color:var(--verdigris,#3e7c5a); } .ds-missing { color:var(--rubric,#b3261e); font-weight:600; } .ds-cite-ico { flex:none; width:15px; height:15px; }"
+      "css": ".ds-marks { display:inline-flex; align-items:center; gap:5px; vertical-align:middle; } .ds-dot { position:relative; width:9px; height:9px; border:1.5px solid var(--line-strong,#c9c8d1); border-radius:50%; background:var(--paper,#fff); box-sizing:border-box; } .ds-dot[data-state=done] { border-color:var(--verdigris,#3e7c5a); background:var(--verdigris,#3e7c5a); } .ds-dot[data-state=current] { border-color:var(--accent,#1e2f7a); } .ds-dot[data-state=current]::after { content:\"\"; position:absolute; left:-1.5px; right:-1.5px; bottom:-5.5px; height:2px; background:var(--gold,#c8a040); } .ds-hint { display:flex; align-items:center; gap:4px 8px; margin:0 0 12px; color:var(--mute,#5c5f6a); font:400 13px/1.4 'Public Sans',system-ui,sans-serif; } .ds-hint-edge { width:3px; height:16px; background:var(--accent,#1e2f7a); } .ds-linkbtn { padding:0; border:0; background:none; color:var(--accent,#1e2f7a); font:inherit; text-decoration:underline 1px; text-underline-offset:3px; cursor:pointer; } .ds-reg { width:100%; border-collapse:collapse; color:var(--ink,#141414); font:400 14px/1.4 'Public Sans',system-ui,sans-serif; font-variant-numeric:tabular-nums; } .ds-reg th, .ds-reg td { padding:9px 12px; border-bottom:1px solid var(--line,#dedde3); text-align:left; vertical-align:middle; white-space:nowrap; } .ds-reg thead th { padding-top:10px; padding-bottom:8px; color:var(--mute,#5c5f6a); font-size:13px; font-weight:600; } .ds-reg .ds-num { text-align:right; } .ds-group th { padding-top:6px; padding-bottom:6px; background:var(--ground,#fbfaf7); font-size:13px; font-weight:600; } .ds-title { font-weight:400; } .ds-title a { color:var(--ink,#141414); font-weight:600; text-decoration:none; } .ds-title a:hover { text-decoration:underline; } .ds-author { color:var(--mute,#5c5f6a); } .ds-call { display:inline-flex; padding:1px 7px; border:1px solid var(--ink,#141414); border-radius:2px; background:var(--paper,#fff); font:700 12px/18px 'Courier Prime',ui-monospace,monospace; } .ds-row > * { transition:background-color 160ms cubic-bezier(0.22,1,0.36,1),box-shadow 160ms cubic-bezier(0.22,1,0.36,1); } .ds-row[data-selected] > * { background:var(--tint,#eef0f8); } .ds-row[data-linked] > :first-child { box-shadow:inset 3px 0 0 var(--accent,#1e2f7a); } .ds-links { padding:2px 0; border:0; background:none; color:var(--accent,#1e2f7a); font:inherit; text-decoration:underline 1px; text-underline-offset:3px; cursor:pointer; } .ds-links:hover { text-decoration-thickness:2px; } .ds-links[aria-pressed=true], .ds-row[data-linked] .ds-links { font-weight:700; text-decoration:none; } .ds-links[aria-pressed=true]:hover, .ds-row[data-linked] .ds-links:hover { text-decoration:underline; } .ds-links:focus-visible, .ds-linkbtn:focus-visible { outline:2px solid var(--accent,#1e2f7a); outline-offset:2px; } .ds-ready, .ds-missing { display:inline-flex; align-items:center; gap:5px; } .ds-ready { color:var(--verdigris,#3e7c5a); } .ds-missing { color:var(--rubric,#b3261e); font-weight:600; } .ds-cite-ico { flex:none; width:15px; height:15px; }"
     },
     {
       "name": "Recall Review Leaf",
@@ -688,7 +925,7 @@
       "refersTo": "review-start-leaf",
       "description": "Today's Review on Recall: a Paper leaf up to 980px with the lapis-Initial heading, the 24px count, Mute counts and Start Review; paper edges under it for the Cards due.",
       "html": "<section class=\"ds-rs\"><div class=\"ds-rs-leaf\"><h2 class=\"ds-rs-title\">Review</h2><div><p class=\"ds-rs-count\">12 Cards to review today</p><p class=\"ds-rs-counts\">12 new · 0 learning · 0 due</p></div><a class=\"ds-rs-btn\" href=\"#\">Start Review</a></div><span class=\"ds-edge\" style=\"--depth:1\"></span><span class=\"ds-edge\" style=\"--depth:2\"></span><span class=\"ds-edge\" style=\"--depth:3\"></span></section>",
-      "css": ".ds-rs { width:min(980px,100%); margin:0 auto; font-family:'Public Sans',system-ui,sans-serif; color:var(--ink,#141414); } .ds-rs-leaf { position:relative; z-index:1; display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:12px 32px; padding:22px 28px; background:var(--paper,#fff); border:1px solid var(--line,#dedde3); border-radius:4px; } .ds-rs-title { margin:0; font-size:13px; font-weight:600; line-height:1.3; letter-spacing:0.06em; text-transform:uppercase; } .ds-rs-title::first-letter { font-family:'Cinzel Decorative',Cinzel,serif; font-size:2em; font-weight:700; line-height:0.9; color:var(--lapis,#1e2f7a); } .ds-rs-count { margin:0; font-size:24px; font-weight:700; line-height:1.2; letter-spacing:-0.01em; text-wrap:balance; } .ds-rs-counts { margin:4px 0 0; color:var(--mute,#5c5f6a); font-size:13px; font-variant-numeric:tabular-nums; } .ds-rs-btn { display:inline-flex; align-items:center; min-height:36px; padding:0 16px; background:var(--lapis,#1e2f7a); color:#fff; border:1px solid var(--lapis,#1e2f7a); border-radius:4px; font-size:14px; font-weight:600; text-decoration:none; transition:background 160ms cubic-bezier(0.22,1,0.36,1), box-shadow 160ms cubic-bezier(0.22,1,0.36,1); } .ds-rs-btn:hover { background:var(--lapis-raised,#2b3e92); box-shadow:0 2px 6px rgb(30 47 122 / 22%); } .ds-rs-btn:focus-visible { outline:2px solid var(--lapis,#1e2f7a); outline-offset:2px; } .ds-edge { display:block; width:calc(100% - var(--depth) * 16px); height:8px; margin:0 auto; background:var(--paper,#fff); border:1px solid var(--line,#dedde3); border-top:0; border-radius:0 0 4px 4px; }"
+      "css": ".ds-rs { width:min(980px,100%); margin:0 auto; font-family:'Public Sans',system-ui,sans-serif; color:var(--ink,#141414); } .ds-rs-leaf { position:relative; z-index:1; display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:12px 32px; padding:22px 28px; background:var(--paper,#fff); border:1px solid var(--line,#dedde3); border-radius:4px; } .ds-rs-title { margin:0; font-size:13px; font-weight:600; line-height:1.3; letter-spacing:0.06em; text-transform:uppercase; } .ds-rs-title::first-letter { font-family:'Cinzel Decorative',Cinzel,serif; font-size:2em; font-weight:700; line-height:0.9; color:var(--primary,#1e2f7a); } .ds-rs-count { margin:0; font-size:24px; font-weight:700; line-height:1.2; letter-spacing:-0.01em; text-wrap:balance; } .ds-rs-counts { margin:4px 0 0; color:var(--mute,#5c5f6a); font-size:13px; font-variant-numeric:tabular-nums; } .ds-rs-btn { display:inline-flex; align-items:center; min-height:36px; padding:0 16px; background:var(--primary,#1e2f7a); color:#fff; border:1px solid var(--primary,#1e2f7a); border-radius:4px; font-size:14px; font-weight:600; text-decoration:none; transition:background 160ms cubic-bezier(0.22,1,0.36,1), box-shadow 160ms cubic-bezier(0.22,1,0.36,1); } .ds-rs-btn:hover { background:var(--primary-raised,#2b3e92); box-shadow:0 2px 6px color-mix(in srgb, var(--primary,#1e2f7a) 22%, transparent); } .ds-rs-btn:focus-visible { outline:2px solid var(--accent,#1e2f7a); outline-offset:2px; } .ds-edge { display:block; width:calc(100% - var(--depth) * 16px); height:8px; margin:0 auto; background:var(--paper,#fff); border:1px solid var(--line,#dedde3); border-top:0; border-radius:0 0 4px 4px; }"
     },
     {
       "name": "Slip",
@@ -696,7 +933,7 @@
       "refersTo": "slip",
       "description": "One Card in a Tray: the question opens it, the answer in Mute, the first failing or warning Check as a fault line; AI text carries the 3px rubric edge and \"I rewrote it\".",
       "html": "<div class=\"ds-slips\"><article class=\"ds-slip\"><h3 class=\"ds-slip-q\"><button type=\"button\" class=\"ds-slip-open\">Is action predictable or unpredictable?</button></h3><p class=\"ds-slip-a\">Unpredictable.</p><p class=\"ds-fault\" data-verdict=\"fail\"><svg class=\"ds-tri\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/></svg><span>Needs work · Asks you to recall, not to choose · 1 more</span></p></article><article class=\"ds-slip\"><h3 class=\"ds-slip-q\"><button type=\"button\" class=\"ds-slip-open\">Explain the whole argument of The Human Condition</button></h3><p class=\"ds-slip-a\">Labor, work and action as the three activities of the vita activa.</p><p class=\"ds-fault\" data-verdict=\"warn\"><svg class=\"ds-tri\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/></svg><span>Could be better · Asks for one answer, not an essay</span></p></article><article class=\"ds-slip\"><div class=\"ds-ai\"><div class=\"ds-ai-head\"><p class=\"ds-gloss\">AI-written Card</p><button type=\"button\" class=\"ds-rewrote\">I rewrote it</button></div><h3 class=\"ds-slip-q\"><button type=\"button\" class=\"ds-slip-open\">Which two conditions make flow possible?</button></h3><p class=\"ds-slip-a\">Clear goals and immediate feedback.</p></div></article></div>",
-      "css": ".ds-slips { display:grid; gap:10px; max-width:440px; font-family:'Public Sans',system-ui,sans-serif; color:var(--ink,#141414); } .ds-slip { position:relative; padding:12px 14px; background:var(--paper,#fff); border:1px solid var(--line,#dedde3); border-radius:4px; transition:border-color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-slip:hover { border-color:var(--mute,#5c5f6a); } .ds-slip:has(.ds-slip-open:focus-visible) { outline:2px solid var(--lapis,#1e2f7a); outline-offset:2px; } .ds-slip-q { margin:0; font-size:15px; font-weight:600; line-height:1.4; } .ds-slip-open { padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; } .ds-slip-open:focus-visible { outline:none; } .ds-slip-open::after { content:''; position:absolute; inset:0; } .ds-slip-a { margin:4px 0 0; color:var(--mute,#5c5f6a); font-size:14px; } .ds-fault { display:flex; align-items:flex-start; gap:8px; margin:10px 0 0; font-size:13px; font-weight:600; line-height:1.4; } .ds-fault[data-verdict='fail'] { color:var(--rubric,#b3261e); } .ds-tri { flex:none; width:16px; height:16px; margin-top:1px; color:var(--gold,#c8a040); } .ds-fault[data-verdict='fail'] .ds-tri { color:var(--rubric,#b3261e); } .ds-ai { margin-left:-14px; padding-left:11px; border-left:3px solid var(--rubric,#b3261e); } .ds-ai-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 12px; } .ds-gloss { display:flex; gap:6px; margin:0; color:var(--rubric,#b3261e); font-size:12px; font-weight:600; line-height:1.3; letter-spacing:0.06em; text-transform:uppercase; } .ds-gloss::before { content:'§'; font-size:15px; letter-spacing:0; } .ds-rewrote { position:relative; z-index:1; padding:0; border:0; background:none; color:var(--lapis,#1e2f7a); font:inherit; font-size:13px; font-weight:600; text-decoration:underline 1px; text-underline-offset:3px; cursor:pointer; } .ds-rewrote:hover { text-decoration-thickness:2px; } .ds-rewrote:focus-visible { outline:2px solid var(--lapis,#1e2f7a); outline-offset:2px; }"
+      "css": ".ds-slips { display:grid; gap:10px; max-width:440px; font-family:'Public Sans',system-ui,sans-serif; color:var(--ink,#141414); } .ds-slip { position:relative; padding:12px 14px; background:var(--paper,#fff); border:1px solid var(--line,#dedde3); border-radius:4px; transition:border-color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-slip:hover { border-color:var(--mute,#5c5f6a); } .ds-slip:has(.ds-slip-open:focus-visible) { outline:2px solid var(--accent,#1e2f7a); outline-offset:2px; } .ds-slip-q { margin:0; font-size:15px; font-weight:600; line-height:1.4; } .ds-slip-open { padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; } .ds-slip-open:focus-visible { outline:none; } .ds-slip-open::after { content:''; position:absolute; inset:0; } .ds-slip-a { margin:4px 0 0; color:var(--mute,#5c5f6a); font-size:14px; } .ds-fault { display:flex; align-items:flex-start; gap:8px; margin:10px 0 0; font-size:13px; font-weight:600; line-height:1.4; } .ds-fault[data-verdict='fail'] { color:var(--rubric,#b3261e); } .ds-tri { flex:none; width:16px; height:16px; margin-top:1px; color:var(--gold,#c8a040); } .ds-fault[data-verdict='fail'] .ds-tri { color:var(--rubric,#b3261e); } .ds-ai { margin-left:-14px; padding-left:11px; border-left:3px solid var(--rubric,#b3261e); } .ds-ai-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 12px; } .ds-gloss { display:flex; gap:6px; margin:0; color:var(--rubric,#b3261e); font-size:12px; font-weight:600; line-height:1.3; letter-spacing:0.06em; text-transform:uppercase; } .ds-gloss::before { content:'§'; font-size:15px; letter-spacing:0; } .ds-rewrote { position:relative; z-index:1; padding:0; border:0; background:none; color:var(--accent,#1e2f7a); font:inherit; font-size:13px; font-weight:600; text-decoration:underline 1px; text-underline-offset:3px; cursor:pointer; } .ds-rewrote:hover { text-decoration-thickness:2px; } .ds-rewrote:focus-visible { outline:2px solid var(--accent,#1e2f7a); outline-offset:2px; }"
     },
     {
       "name": "Tray",
@@ -704,7 +941,7 @@
       "refersTo": "tray",
       "description": "A Tray well holding Cards by the work they need: panel-heading head with a count, slips inside; Good folds into a dashed Paper pile with paper edges.",
       "html": "<section class=\"ds-tray\"><div class=\"ds-tray-head\"><h2 class=\"ds-tray-title\">Good</h2><span class=\"ds-tray-count\">6 Cards</span></div><div><div class=\"ds-folded\"><p class=\"ds-lead\">6 good Cards in your own words</p><p class=\"ds-empty\">Nothing to do here. Show them to read or edit one.</p><button type=\"button\" class=\"ds-btn\">Show the good Cards</button></div><span class=\"ds-edge\" style=\"--depth:1\"></span><span class=\"ds-edge\" style=\"--depth:2\"></span></div></section>",
-      "css": ".ds-tray { display:flex; flex-direction:column; gap:10px; max-width:300px; padding:14px 12px 12px; background:var(--tray,#f3f2ee); border:1px solid var(--line,#dedde3); border-radius:4px; font-family:'Public Sans',system-ui,sans-serif; color:var(--ink,#141414); } .ds-tray-head { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; min-height:36px; padding:0 6px 10px; border-bottom:1px solid var(--line,#dedde3); } .ds-tray-title { flex:1 1 0; margin:0; font-size:13px; font-weight:600; line-height:1.3; letter-spacing:0.06em; text-transform:uppercase; } .ds-tray-title::first-letter { font-family:'Cinzel Decorative',Cinzel,serif; font-size:2em; font-weight:700; line-height:0.9; color:var(--rubric,#b3261e); } .ds-tray-count { margin-left:auto; color:var(--mute,#5c5f6a); font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap; } .ds-folded { position:relative; z-index:1; display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:16px; background:var(--paper,#fff); border:1px dashed var(--line-strong,#c9c8d1); border-radius:4px; } .ds-lead { margin:0 0 6px; font-size:16px; font-weight:600; } .ds-empty { margin:0; color:var(--mute,#5c5f6a); font-size:15px; line-height:1.5; } .ds-btn { margin-top:12px; min-height:36px; padding:0 16px; background:var(--paper,#fff); color:var(--ink,#141414); border:1px solid var(--ink,#141414); border-radius:4px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; transition:background 160ms cubic-bezier(0.22,1,0.36,1); } .ds-btn:hover { background:var(--tint,#eef0f8); } .ds-btn:focus-visible { outline:2px solid var(--lapis,#1e2f7a); outline-offset:2px; } .ds-edge { display:block; width:calc(100% - var(--depth) * 16px); height:8px; margin:0 auto; background:var(--paper,#fff); border:1px solid var(--line,#dedde3); border-top:0; border-radius:0 0 4px 4px; }"
+      "css": ".ds-tray { display:flex; flex-direction:column; gap:10px; max-width:300px; padding:14px 12px 12px; background:var(--tray,#f3f2ee); border:1px solid var(--line,#dedde3); border-radius:4px; font-family:'Public Sans',system-ui,sans-serif; color:var(--ink,#141414); } .ds-tray-head { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; min-height:36px; padding:0 6px 10px; border-bottom:1px solid var(--line,#dedde3); } .ds-tray-title { flex:1 1 0; margin:0; font-size:13px; font-weight:600; line-height:1.3; letter-spacing:0.06em; text-transform:uppercase; } .ds-tray-title::first-letter { font-family:'Cinzel Decorative',Cinzel,serif; font-size:2em; font-weight:700; line-height:0.9; color:var(--rubric,#b3261e); } .ds-tray-count { margin-left:auto; color:var(--mute,#5c5f6a); font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap; } .ds-folded { position:relative; z-index:1; display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:16px; background:var(--paper,#fff); border:1px dashed var(--line-strong,#c9c8d1); border-radius:4px; } .ds-lead { margin:0 0 6px; font-size:16px; font-weight:600; } .ds-empty { margin:0; color:var(--mute,#5c5f6a); font-size:15px; line-height:1.5; } .ds-btn { margin-top:12px; min-height:36px; padding:0 16px; background:var(--paper,#fff); color:var(--ink,#141414); border:1px solid var(--ink,#141414); border-radius:4px; font:inherit; font-size:14px; font-weight:600; cursor:pointer; transition:background 160ms cubic-bezier(0.22,1,0.36,1); } .ds-btn:hover { background:var(--tint,#eef0f8); } .ds-btn:focus-visible { outline:2px solid var(--accent,#1e2f7a); outline-offset:2px; } .ds-edge { display:block; width:calc(100% - var(--depth) * 16px); height:8px; margin:0 auto; background:var(--paper,#fff); border:1px solid var(--line,#dedde3); border-top:0; border-radius:0 0 4px 4px; }"
     },
     {
       "name": "Passage",
@@ -712,7 +949,7 @@
       "refersTo": "passage",
       "description": "Words the reader marked: a kept selection in Gilt Wash, its 1px underline saying its work (Gilt marked, Lapis taken deeper, Verdigris a Point); the open one wears the 2px Gilt underline.",
       "html": "<p class=\"ds-article\">Attention is a budget. <mark class=\"ds-passage\" role=\"button\" tabindex=\"0\">Every switch leaves a residue</mark> that lasts for minutes, and <mark class=\"ds-passage\" data-tone=\"deeper\" role=\"button\" tabindex=\"0\">the cost compounds</mark> through the day. <mark class=\"ds-passage\" data-tone=\"point\" data-current role=\"button\" tabindex=\"0\" aria-pressed=\"true\">Deep work needs long blocks</mark>.</p>",
-      "css": ".ds-article { max-width:66ch; margin:0; font-family:'Public Sans',system-ui,sans-serif; font-size:17px; line-height:1.7; color:var(--ink,#141414); } .ds-passage { border-radius:2px; background:var(--gold-wash,#f6efdc); box-shadow:inset 0 -1px 0 rgb(200 160 64 / 70%); color:inherit; cursor:pointer; transition:box-shadow 160ms cubic-bezier(0.22,1,0.36,1), background-color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-passage[data-tone=deeper] { box-shadow:inset 0 -1px 0 var(--lapis,#1e2f7a); } .ds-passage[data-tone=point] { box-shadow:inset 0 -1px 0 var(--verdigris,#3e7c5a); } .ds-passage:hover { background:color-mix(in srgb, #f6efdc 70%, #c8a040 30%); } .ds-passage[data-current] { background:color-mix(in srgb, #f6efdc 70%, #c8a040 30%); box-shadow:inset 0 -2px 0 var(--gold,#c8a040); } .ds-passage:focus-visible { outline:2px solid var(--lapis,#1e2f7a); outline-offset:1px; }"
+      "css": ".ds-article { max-width:66ch; margin:0; font-family:'Public Sans',system-ui,sans-serif; font-size:17px; line-height:1.7; color:var(--ink,#141414); } .ds-passage { border-radius:2px; background:var(--gold-wash,#f6efdc); box-shadow:inset 0 -1px 0 color-mix(in srgb, var(--gold,#c8a040) 70%, transparent); color:inherit; cursor:pointer; transition:box-shadow 160ms cubic-bezier(0.22,1,0.36,1), background-color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-passage[data-tone=deeper] { box-shadow:inset 0 -1px 0 var(--accent,#1e2f7a); } .ds-passage[data-tone=point] { box-shadow:inset 0 -1px 0 var(--verdigris,#3e7c5a); } .ds-passage:hover { background:color-mix(in srgb, var(--gold-wash,#f6efdc) 70%, var(--gold,#c8a040) 30%); } .ds-passage[data-current] { background:color-mix(in srgb, var(--gold-wash,#f6efdc) 70%, var(--gold,#c8a040) 30%); box-shadow:inset 0 -2px 0 var(--gold,#c8a040); } .ds-passage:focus-visible { outline:2px solid var(--accent,#1e2f7a); outline-offset:1px; }"
     },
     {
       "name": "Mark Bar",
@@ -720,7 +957,7 @@
       "refersTo": "mark-bar",
       "description": "A small Lapis strip over a selection in the Reader: Mark Passage (M) and Mark and go deeper (D); flips below after a heading or near the top.",
       "html": "<div class=\"ds-markbar\" role=\"toolbar\" aria-label=\"Passage\"><button type=\"button\" class=\"ds-markbar-btn\" aria-keyshortcuts=\"M\">Mark Passage<kbd class=\"ds-markbar-key\">M</kbd></button><span class=\"ds-markbar-rule\"></span><button type=\"button\" class=\"ds-markbar-btn\" aria-keyshortcuts=\"D\">Mark and go deeper<kbd class=\"ds-markbar-key\">D</kbd></button></div>",
-      "css": ".ds-markbar { display:inline-flex; align-items:stretch; padding:2px; border-radius:4px; background:var(--lapis,#1e2f7a); white-space:nowrap; } .ds-markbar-btn { display:inline-flex; align-items:center; gap:8px; min-height:30px; padding:0 10px; border:0; border-radius:2px; background:none; color:var(--on-lapis,#fff); font-family:'Public Sans',system-ui,sans-serif; font-size:13px; font-weight:600; line-height:1; cursor:pointer; transition:background-color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-markbar-btn:hover { background:color-mix(in srgb, #1e2f7a 50%, #2b3e92); } .ds-markbar-btn:focus-visible { outline:2px solid var(--gold,#c8a040); outline-offset:-2px; } .ds-markbar-key { display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 4px; border:1px solid rgb(255 255 255 / 45%); border-radius:2px; color:var(--on-lapis-mute,#c3cbec); font:600 11px/1 'Public Sans',system-ui,sans-serif; } .ds-markbar-rule { width:1px; margin:4px 2px; background:var(--lapis-line,#3a4c9c); }"
+      "css": ".ds-markbar { display:inline-flex; align-items:stretch; padding:2px; border-radius:4px; background:var(--field,#1e2f7a); white-space:nowrap; } .ds-markbar-btn { display:inline-flex; align-items:center; gap:8px; min-height:30px; padding:0 10px; border:0; border-radius:2px; background:none; color:var(--on-field,#fff); font-family:'Public Sans',system-ui,sans-serif; font-size:13px; font-weight:600; line-height:1; cursor:pointer; transition:background-color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-markbar-btn:hover { background:color-mix(in srgb, var(--field,#1e2f7a) 50%, var(--field-raised,#2b3e92)); } .ds-markbar-btn:focus-visible { outline:2px solid var(--gold,#c8a040); outline-offset:-2px; } .ds-markbar-key { display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 4px; border:1px solid rgb(255 255 255 / 45%); border-radius:2px; color:var(--on-field-mute,#c3cbec); font:600 11px/1 'Public Sans',system-ui,sans-serif; } .ds-markbar-rule { width:1px; margin:4px 2px; background:var(--field-line,#3a4c9c); }"
     },
     {
       "name": "Apparatus",
@@ -728,7 +965,7 @@
       "refersTo": "apparatus",
       "description": "Passages in view, under the text behind a 2px Ink rule like an edition's critical notes; three rows, then a show-more link.",
       "html": "<section class=\"ds-app\"><h2 class=\"ds-app-title\">Passages in view</h2><ol class=\"ds-app-rows\"><li class=\"ds-app-row\" data-current><span class=\"ds-app-n\">¶ 8</span><q class=\"ds-app-q\">Every switch leaves a residue that lasts for minutes</q><span class=\"ds-app-state\">Taken deeper · Q3</span><button type=\"button\" class=\"ds-btn-small\" aria-pressed=\"true\">Open</button></li><li class=\"ds-app-row\"><span class=\"ds-app-n\">¶ 12</span><q class=\"ds-app-q\">Deep work needs long blocks</q><span class=\"ds-app-state\">Point made</span><button type=\"button\" class=\"ds-btn-small\" aria-pressed=\"false\">Open</button></li></ol><button type=\"button\" class=\"ds-link\">Show 4 more Passages</button></section>",
-      "css": ".ds-app { padding:10px 24px 12px 88px; border:1px solid var(--line,#dedde3); border-top:2px solid var(--ink,#141414); background:var(--paper,#fff); font-family:'Public Sans',system-ui,sans-serif; color:var(--ink,#141414); } .ds-app-title { margin:0 0 4px; color:var(--mute,#5c5f6a); font-size:12px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; } .ds-app-rows { margin:0; padding:0; list-style:none; } .ds-app-row { display:grid; grid-template-columns:48px minmax(0,1fr) auto auto; align-items:center; gap:12px; padding:6px 0; border-top:1px solid var(--line,#dedde3); font-size:14px; } .ds-app-n { justify-self:start; color:var(--lapis,#1e2f7a); font:700 12px/1.4 'Courier Prime',ui-monospace,monospace; font-variant-numeric:tabular-nums; } .ds-app-row[data-current] .ds-app-n { box-shadow:0 2px 0 var(--gold,#c8a040); } .ds-app-q { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ds-app-state { color:var(--mute,#5c5f6a); font-size:13px; white-space:nowrap; } .ds-btn-small { min-height:30px; padding:0 12px; border:1px solid var(--ink,#141414); border-radius:4px; background:var(--paper,#fff); font:600 13px 'Public Sans',system-ui,sans-serif; cursor:pointer; } .ds-btn-small:hover { background:var(--tint,#eef0f8); } .ds-link { margin-top:4px; padding:0; border:0; background:none; color:var(--lapis,#1e2f7a); font:inherit; font-size:13px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; } .ds-link:hover { text-decoration-thickness:2px; }"
+      "css": ".ds-app { padding:10px 24px 12px 88px; border:1px solid var(--line,#dedde3); border-top:2px solid var(--ink,#141414); background:var(--paper,#fff); font-family:'Public Sans',system-ui,sans-serif; color:var(--ink,#141414); } .ds-app-title { margin:0 0 4px; color:var(--mute,#5c5f6a); font-size:12px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; } .ds-app-rows { margin:0; padding:0; list-style:none; } .ds-app-row { display:grid; grid-template-columns:48px minmax(0,1fr) auto auto; align-items:center; gap:12px; padding:6px 0; border-top:1px solid var(--line,#dedde3); font-size:14px; } .ds-app-n { justify-self:start; color:var(--accent,#1e2f7a); font:700 12px/1.4 'Courier Prime',ui-monospace,monospace; font-variant-numeric:tabular-nums; } .ds-app-row[data-current] .ds-app-n { box-shadow:0 2px 0 var(--gold,#c8a040); } .ds-app-q { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ds-app-state { color:var(--mute,#5c5f6a); font-size:13px; white-space:nowrap; } .ds-btn-small { min-height:30px; padding:0 12px; border:1px solid var(--ink,#141414); border-radius:4px; background:var(--paper,#fff); font:600 13px 'Public Sans',system-ui,sans-serif; cursor:pointer; } .ds-btn-small:hover { background:var(--tint,#eef0f8); } .ds-link { margin-top:4px; padding:0; border:0; background:none; color:var(--accent,#1e2f7a); font:inherit; font-size:13px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; } .ds-link:hover { text-decoration-thickness:2px; }"
     },
     {
       "name": "Kind Choice",
@@ -736,7 +973,7 @@
       "refersTo": "kind-choice",
       "description": "Add Source's first question: Book, Article, Course lessons as three joined segments in one Paper box; checked is Lapis on Lapis Tint with a 3px Gilt underline. One Mute line under it says what Glose does with the checked kind.",
       "html": "<div class=\"ds-kind-wrap\"><fieldset class=\"ds-kind\" aria-describedby=\"ds-kind-hint\"><legend class=\"ds-sr\">What are you adding?</legend><label class=\"ds-kind-opt\"><input type=\"radio\" name=\"ds-kind\" checked><span class=\"ds-kind-name\">Book</span></label><label class=\"ds-kind-opt\"><input type=\"radio\" name=\"ds-kind\"><span class=\"ds-kind-name\">Article</span></label><label class=\"ds-kind-opt\"><input type=\"radio\" name=\"ds-kind\"><span class=\"ds-kind-name\">Course lessons</span></label></fieldset><p class=\"ds-kind-hint\" id=\"ds-kind-hint\">You read it elsewhere. Glose keeps your Free text and Notes.</p></div>",
-      "css": ".ds-kind-wrap { display:flex; flex-direction:column; gap:8px; } .ds-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; } .ds-kind { display:inline-flex; flex-wrap:wrap; align-self:flex-start; margin:0; padding:0; border:1px solid var(--line-strong,#c9c8d1); border-radius:4px; background:var(--paper,#fff); overflow:hidden; } .ds-kind-opt { position:relative; display:flex; align-items:center; min-height:40px; padding:0 18px; cursor:pointer; transition:background-color 160ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-kind-opt + .ds-kind-opt { border-left:1px solid var(--line-strong,#c9c8d1); } .ds-kind-opt:hover { background:var(--tint,#eef0f8); } .ds-kind-opt:has(input:checked) { background:var(--tint,#eef0f8); box-shadow:inset 0 -3px 0 var(--gold,#c8a040); } .ds-kind-opt:has(input:focus-visible) { outline:2px solid var(--lapis,#1e2f7a); outline-offset:-2px; } .ds-kind-opt input { position:absolute; inset:0; margin:0; opacity:0; cursor:pointer; } .ds-kind-name { font:600 14px 'Public Sans',system-ui,sans-serif; color:var(--ink,#141414); } .ds-kind-opt:has(input:checked) .ds-kind-name { color:var(--lapis,#1e2f7a); } .ds-kind-hint { margin:0; color:var(--mute,#5c5f6a); font:400 14px/1.5 'Public Sans',system-ui,sans-serif; }"
+      "css": ".ds-kind-wrap { display:flex; flex-direction:column; gap:8px; } .ds-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; } .ds-kind { display:inline-flex; flex-wrap:wrap; align-self:flex-start; margin:0; padding:0; border:1px solid var(--line-strong,#c9c8d1); border-radius:4px; background:var(--paper,#fff); overflow:hidden; } .ds-kind-opt { position:relative; display:flex; align-items:center; min-height:40px; padding:0 18px; cursor:pointer; transition:background-color 160ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-kind-opt + .ds-kind-opt { border-left:1px solid var(--line-strong,#c9c8d1); } .ds-kind-opt:hover { background:var(--tint,#eef0f8); } .ds-kind-opt:has(input:checked) { background:var(--tint,#eef0f8); box-shadow:inset 0 -3px 0 var(--gold,#c8a040); } .ds-kind-opt:has(input:focus-visible) { outline:2px solid var(--accent,#1e2f7a); outline-offset:-2px; } .ds-kind-opt input { position:absolute; inset:0; margin:0; opacity:0; cursor:pointer; } .ds-kind-name { font:600 14px 'Public Sans',system-ui,sans-serif; color:var(--ink,#141414); } .ds-kind-opt:has(input:checked) .ds-kind-name { color:var(--accent,#1e2f7a); } .ds-kind-hint { margin:0; color:var(--mute,#5c5f6a); font:400 14px/1.5 'Public Sans',system-ui,sans-serif; }"
     },
     {
       "name": "Drop Zone",
@@ -744,12 +981,36 @@
       "refersTo": "drop-zone",
       "description": "Where a Markdown file or a course folder is chosen or dropped: Strong Hairline on Ground; Lapis on Lapis Tint while a file is dragged over.",
       "html": "<div class=\"ds-drop\"><div class=\"ds-drop-actions\"><button type=\"button\" class=\"ds-btn-primary\">Choose a Markdown file</button><button type=\"button\" class=\"ds-btn-quiet\">Paste the text instead</button></div><p class=\"ds-drop-hint\">or drop it here. Glose copies it into Articles in your Vault.</p></div>",
-      "css": ".ds-drop { display:flex; flex-direction:column; gap:10px; padding:22px 20px; border:1px solid var(--line-strong,#c9c8d1); border-radius:4px; background:var(--ground,#fbfaf7); font-family:'Public Sans',system-ui,sans-serif; transition:border-color 160ms cubic-bezier(0.22,1,0.36,1), background-color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-drop:hover, .ds-drop[data-over] { border-color:var(--lapis,#1e2f7a); background:var(--tint,#eef0f8); } .ds-drop-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; } .ds-drop-hint { margin:0; color:var(--mute,#5c5f6a); font-size:13px; } .ds-btn-primary { min-height:36px; padding:0 16px; border:1px solid var(--lapis,#1e2f7a); border-radius:4px; background:var(--lapis,#1e2f7a); color:#fff; font:600 14px 'Public Sans',system-ui,sans-serif; cursor:pointer; } .ds-btn-primary:hover { background:var(--lapis-raised,#2b3e92); box-shadow:0 2px 6px rgb(30 47 122 / 22%); } .ds-btn-quiet { min-height:36px; padding:0 12px; border:0; background:none; color:var(--mute,#5c5f6a); font:600 13px 'Public Sans',system-ui,sans-serif; cursor:pointer; } .ds-btn-quiet:hover { color:var(--ink,#141414); text-decoration:underline; text-underline-offset:3px; }"
+      "css": ".ds-drop { display:flex; flex-direction:column; gap:10px; padding:22px 20px; border:1px solid var(--line-strong,#c9c8d1); border-radius:4px; background:var(--ground,#fbfaf7); font-family:'Public Sans',system-ui,sans-serif; transition:border-color 160ms cubic-bezier(0.22,1,0.36,1), background-color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-drop:hover, .ds-drop[data-over] { border-color:var(--accent,#1e2f7a); background:var(--tint,#eef0f8); } .ds-drop-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; } .ds-drop-hint { margin:0; color:var(--mute,#5c5f6a); font-size:13px; } .ds-btn-primary { min-height:36px; padding:0 16px; border:1px solid var(--accent,#1e2f7a); border-radius:4px; background:var(--accent,#1e2f7a); color:#fff; font:600 14px 'Public Sans',system-ui,sans-serif; cursor:pointer; } .ds-btn-primary:hover { background:var(--primary-raised,#2b3e92); box-shadow:0 2px 6px color-mix(in srgb, var(--primary,#1e2f7a) 22%, transparent); } .ds-btn-quiet { min-height:36px; padding:0 12px; border:0; background:none; color:var(--mute,#5c5f6a); font:600 13px 'Public Sans',system-ui,sans-serif; cursor:pointer; } .ds-btn-quiet:hover { color:var(--ink,#141414); text-decoration:underline; text-underline-offset:3px; }"
+    },
+    {
+      "name": "Status Bar",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "The window's running foot, like a printed page's folio: Paper, Hairline above, 28px, Mute 13px tabular. At the right the Updates button (Lapis 600 when a release is found) and the Versions item (a 22px button, Lapis Tint on hover).",
+      "html": "<footer class=\"ds-sb\"><span></span><div class=\"ds-sb-end\"><button type=\"button\" class=\"ds-sb-item ds-sb-update\"><svg class=\"ds-sb-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 15V3\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/></svg>Update</button><button type=\"button\" class=\"ds-sb-item\"><svg class=\"ds-sb-ico\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><line x1=\"3\" x2=\"9\" y1=\"12\" y2=\"12\"/><line x1=\"15\" x2=\"21\" y1=\"12\" y2=\"12\"/></svg>Saved 14:32<span class=\"ds-sb-dot\" aria-label=\"Changes not saved yet\"></span></button></div></footer>",
+      "css": ".ds-sb { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:28px; padding:0 12px 0 32px; border-top:1px solid var(--line,#dedde3); background:var(--paper,#fff); color:var(--mute,#5c5f6a); font:400 13px/1.3 'Public Sans',system-ui,sans-serif; font-variant-numeric:tabular-nums; } .ds-sb-end { display:flex; align-items:center; gap:8px; } .ds-sb-item { display:inline-flex; align-items:center; gap:6px; min-height:22px; padding:0 6px; border:0; border-radius:4px; background:none; color:inherit; font:inherit; cursor:pointer; transition:background-color 160ms cubic-bezier(0.22,1,0.36,1),color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-sb-item:hover { background:var(--tint,#eef0f8); color:var(--ink,#141414); } .ds-sb-item:focus-visible { outline:2px solid var(--accent,#1e2f7a); outline-offset:2px; } .ds-sb-update { color:var(--accent,#1e2f7a); font-weight:600; } .ds-sb-ico { width:16px; height:16px; } .ds-sb-dot { width:6px; height:6px; border-radius:50%; background:var(--ink,#141414); }"
+    },
+    {
+      "name": "Theme Binding",
+      "kind": "chip",
+      "refersTo": null,
+      "description": "A theme choice in Settings → Appearance, drawn like a Kind Choice option: a 92px specimen (a field spine with two Gilt bands, the light leaf beside the dark) over the theme's name in 600 15px. Checked: Accent border and name, 3px Gilt underline.",
+      "html": "<div class=\"ds-bindings\" role=\"radiogroup\" aria-label=\"Theme\"><label class=\"ds-binding\"><input type=\"radio\" name=\"ds-theme\" checked><span class=\"ds-spec\"><span class=\"ds-spec-spine\"></span><span class=\"ds-spec-leaf\"><span class=\"ds-spec-g\">G</span><span class=\"ds-spec-line\"></span><span class=\"ds-spec-line ds-spec-acc\"></span></span><span class=\"ds-spec-leaf ds-spec-dark\"><span class=\"ds-spec-g\">G</span><span class=\"ds-spec-line\"></span><span class=\"ds-spec-line ds-spec-acc\"></span></span></span><span class=\"ds-binding-name\">Lapis</span></label><label class=\"ds-binding\"><input type=\"radio\" name=\"ds-theme\"><span class=\"ds-spec\" style=\"--field:#4a1c50\"><span class=\"ds-spec-spine\"></span><span class=\"ds-spec-leaf\"><span class=\"ds-spec-g\">G</span><span class=\"ds-spec-line\"></span><span class=\"ds-spec-line ds-spec-acc\" style=\"background:#5c2463\"></span></span><span class=\"ds-spec-leaf ds-spec-dark\" style=\"background:#110d12\"><span class=\"ds-spec-g\">G</span><span class=\"ds-spec-line\"></span><span class=\"ds-spec-line ds-spec-acc\" style=\"background:#dba6e6\"></span></span></span><span class=\"ds-binding-name\">Murex</span></label></div>",
+      "css": ".ds-bindings { display:grid; grid-template-columns:repeat(auto-fill,minmax(184px,1fr)); gap:12px; font-family:'Public Sans',system-ui,sans-serif; } .ds-binding { position:relative; display:flex; flex-direction:column; border:1px solid var(--line-strong,#c9c8d1); border-radius:4px; background:var(--paper,#fff); overflow:hidden; cursor:pointer; transition:border-color 160ms cubic-bezier(0.22,1,0.36,1); } .ds-binding:hover { border-color:var(--mute,#5c5f6a); } .ds-binding:has(input:checked) { border-color:var(--accent,#1e2f7a); box-shadow:inset 0 -3px 0 var(--gold,#c8a040); } .ds-binding:has(input:checked) .ds-binding-name { color:var(--accent,#1e2f7a); } .ds-binding:has(input:focus-visible) { outline:2px solid var(--accent,#1e2f7a); outline-offset:2px; } .ds-binding input { position:absolute; opacity:0; } .ds-spec { display:flex; height:92px; } .ds-spec-spine { width:18px; background:var(--field,#1e2f7a); background-image:linear-gradient(var(--gold,#c8a040),var(--gold,#c8a040)),linear-gradient(var(--gold,#c8a040),var(--gold,#c8a040)); background-repeat:no-repeat; background-size:100% 2px; background-position:0 8px,0 14px; } .ds-spec-leaf { flex:1; display:flex; flex-direction:column; gap:6px; padding:12px 10px; background:var(--ground,#fbfaf7); } .ds-spec-dark { background:#0d0f17; } .ds-spec-g { font:700 18px/1 'Cinzel Decorative','Cinzel',serif; color:var(--rubric,#b3261e); } .ds-spec-line { height:3px; width:80%; border-radius:2px; background:var(--mute,#5c5f6a); } .ds-spec-acc { width:50%; background:var(--accent,#1e2f7a); } .ds-spec-dark .ds-spec-g { color:#f2836f; } .ds-spec-dark .ds-spec-acc { background:#97a9fa; } .ds-binding-name { padding:10px 12px 12px; font-size:15px; font-weight:600; color:var(--ink,#141414); }"
+    },
+    {
+      "name": "Reading Route",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "A Reading list as a route: a 2px Accent line through a 16px dot per stop; read stops Verdigris, the current stop a Paper dot in a Gilt ring with the page's one primary button, the Write stop a 2px-cornered Accent square.",
+      "html": "<ol class=\"ds-route\"><li class=\"ds-stop\" data-state=\"done\"><span class=\"ds-place\">Start here</span><span class=\"ds-dot\"></span><div class=\"ds-body\"><span class=\"ds-call\">NEW 2016</span> <b>Deep Work</b><p class=\"ds-read\">✓ Read · 1 Note</p></div><span class=\"ds-min\">14 min</span></li><li class=\"ds-stop\" data-state=\"here\"><span class=\"ds-place\">Then</span><span class=\"ds-dot\"></span><div class=\"ds-body\"><span class=\"ds-call\">MAR 2019</span> <b>Attention Residue</b><p class=\"ds-next\">Next: read on from ¶ 12</p></div><span class=\"ds-min\">9 min</span></li><li class=\"ds-stop ds-write\"><span class=\"ds-place\">Write</span><span class=\"ds-dot\"></span><div class=\"ds-body\"><b>Write about it</b></div><span></span></li></ol>",
+      "css": ".ds-route { position:relative; margin:0; padding:0; list-style:none; font:400 15px/1.5 'Public Sans',system-ui,sans-serif; color:var(--ink,#141414); } .ds-route::before { content:''; position:absolute; top:20px; bottom:40px; left:117px; width:2px; background:var(--accent,#1e2f7a); } .ds-stop { display:grid; grid-template-columns:96px 16px minmax(0,1fr) auto; column-gap:14px; align-items:start; padding:14px 0; } .ds-stop + .ds-stop { border-top:1px solid var(--line,#dedde3); } .ds-place { padding-top:2px; color:var(--mute,#5c5f6a); font-size:13px; font-weight:600; text-align:right; } .ds-dot { position:relative; z-index:1; width:16px; height:16px; margin-top:3px; box-sizing:border-box; border:2px solid var(--accent,#1e2f7a); border-radius:50%; background:var(--paper,#fff); } .ds-stop[data-state=done] .ds-dot { border-color:var(--verdigris,#3e7c5a); background:var(--verdigris,#3e7c5a); } .ds-stop[data-state=here] .ds-dot { border-color:var(--gold,#c8a040); box-shadow:0 0 0 3px var(--paper,#fff),0 0 0 4px var(--gold,#c8a040); } .ds-write .ds-dot { border-radius:2px; } .ds-call { padding:1px 7px; border:1px solid var(--ink,#141414); border-radius:2px; background:var(--paper,#fff); font:700 12px/18px 'Courier Prime',ui-monospace,monospace; } .ds-body b { font-size:16px; font-weight:600; } .ds-read { margin:6px 0 0; color:var(--verdigris,#3e7c5a); font-size:13px; } .ds-next { margin:8px 0 0; padding:8px 12px; border-radius:4px; background:var(--tint,#eef0f8); font-size:13px; } .ds-min { color:var(--mute,#5c5f6a); font-size:13px; font-variant-numeric:tabular-nums; }"
     }
   ],
   "narrative": {
     "northStar": "Call Numbers, embellished in Rubric & Lapis",
-    "overview": "**Creative North Star: \"Call Numbers, embellished in Rubric & Lapis\"**\n\nGlose is a library desk, not a file tree. Every Source wears a call number (three letters of the author's family name and the first-publication year, typed on a white label) that leads back to the page. The app is embellished the way old books are: at the edges, never in the text. A lapis rail holds the Sections like a bound spine; panels are white leaves on a near-white ground, each opened by a decorated initial and a small red pen flourish set in a hairline rule.\n\nThe mode is Operate. Density is calm and working: lapis marks the next step, panels that say what to do next when empty, data set plainly in Public Sans with tabular numerals. Ornament (Cinzel initials, the flourish, gilt bands, the gold current marker) lives on headings and chrome. Data, Note text and controls stay plain. The world refuses the category's file-tree-plus-editor arrangement in neutral grey, and it refuses dashboards and gamification.\n\nEvery string comes from the English and Danish catalogs (`i18n/en.ts`, `i18n/da.ts`; the lint rule `jandragsbaek/no-untranslated-ui-text` enforces this), and every layout takes the longer Danish compounds without clipping.\n\nAI text carries rubric marks at its edge (a red pilcrow, a gloss and a rule) while the text itself stays ink; see the AI Text component in DESIGN.md.",
+    "overview": "Glose is a library desk, not a file tree. Every Source wears a call number (three letters of the author's family name and the first-publication year, typed on a white label) that leads back to the page. The app is embellished the way old books are: at the edges, never in the text. A lapis rail holds the Sections like a bound spine; panels are white leaves on a near-white ground, each opened by a decorated initial and a small red pen flourish set in a hairline rule.\n\nThe mode is Operate. Density is calm and working: lapis marks the next step, panels that say what to do next when empty, data set plainly in Public Sans with tabular numerals. Ornament (Cinzel initials, the flourish, gilt bands, the gold current marker) lives on headings and chrome. Data, Note text and controls stay plain. The world refuses the category's file-tree-plus-editor arrangement in neutral grey, and it refuses dashboards and gamification.\n\nEvery string comes from the English and Danish catalogs (`i18n/en.ts`, `i18n/da.ts`; the lint rule `jandragsbaek/no-untranslated-ui-text` enforces this), and every layout takes the longer Danish compounds without clipping.\n\nAI text carries rubric marks at its edge (a red pilcrow, a gloss and a rule) while the text itself stays ink; see the AI Text component.",
     "keyCharacteristics": [
       "Lapis rail (96px) of large icons with labels under them: Today and Sources above a short rule, the Sections below it; gold marks the current one.",
       "White panels with hairline borders; each heading opens with a rubric or lapis Cinzel initial, alternating down a column, above a hairline with a rubric pen flourish in its middle.",
@@ -764,12 +1025,12 @@
     "rules": [
       {
         "name": "The Rubric Rule",
-        "body": "Rubric red marks the decorated initials, the pen flourish and AI text. When red marks an error or missing data, it always comes with a warning icon and words; red alone never carries a meaning. The Probe's faint highlight under the user's words follows the same rule: the gloss beside it gives the triangle and the words. The Reader Foot notice too: Rubric Wash and Rubric Line, a Rubric triangle and Ink words.",
+        "body": "Rubric red marks the decorated initials, the pen flourish and AI text (on the Graph, the hollow ring of a Note with AI text, which says it by shape as well). When red marks an error or missing data, it always comes with a warning icon and words; red alone never carries a meaning. The Probe's faint highlight under the user's words follows the same rule: the gloss beside it gives the triangle and the words. The Reader Foot notice too: Rubric Wash and Rubric Line, a Rubric triangle and Ink words.",
         "section": "colors"
       },
       {
         "name": "The Gilt Marker Rule",
-        "body": "Gold says \"here\": the current Section, the section in view on the Settings window's spine, the current step (in the Step Bar and under a Reading mark), a spine's bands, focus on lapis. It has one more job: the triangle icon of a Check that warns on a Recall slip, always beside Ink words (\"Could be better · …\"). On the Writing Desk's Format Bar a 2px Gilt underline marks the style the selection already has. Beside the desk, the open stop of the trail wears it: a ring around its node, a 2px underline under its stop tab on the Graph, and a 3px underline under its number in the stop strip. In the Reader, the current section in Contents wears a 3px Gilt edge (a 2px underline when Contents is a strip), and the open Passage and its ¶ number in the apparatus a 2px Gilt underline. On Add Source the checked kind wears a 3px Gilt underline, as the current step does. A marked Passage's 1px underline is Gilt at 70%: the Passage Rule gives it that job. It is never used for text on paper or for decoration elsewhere.",
+        "body": "Gold says \"here\": the current Section, the section shown on the Settings window's spine, the current step (in the Step Bar and under a Reading mark), a spine's bands, focus on lapis. It has one more job: the triangle icon of a Check that warns on a Recall slip, always beside Ink words (\"Could be better · …\"). On the Writing Desk's Format Bar a 2px Gilt underline marks the style the selection already has. Beside the desk, the open stop of the trail wears it: a ring around its node, a 2px underline under its stop tab on the Graph, and a 3px underline under its number in the stop strip. On a Person's Career Line the chosen work wears it: a 3px Gilt underline under its Call Number and a Gilt ring around its dot. In the Reader, the current section in Contents wears a 3px Gilt edge (a 2px underline when Contents is a strip), and the open Passage and its ¶ number in the apparatus a 2px Gilt underline. On Add Source the checked kind wears a 3px Gilt underline, as the current step does. A marked Passage's 1px underline is Gilt at 70%: the Passage Rule gives it that job. It is never used for text on paper or for decoration elsewhere.",
         "section": "colors"
       },
       {
@@ -785,6 +1046,16 @@
       {
         "name": "The Passage Rule",
         "body": "A Passage is a kept selection, so it keeps the Gilt Wash of the selection it came from. A 1px underline at its foot says its work: Gilt (at 70%) marked, Lapis taken deeper, Verdigris a Point. The open Passage alone wears the 2px Gilt \"here\" underline. The paragraph number beside it turns Lapis 700, so the gutter also shows where Passages sit. Gilt Wash marks only the user's own selections and Passages, never AI text.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Leaves Rule",
+        "body": "A theme is complete only with both leaves: every theme defines every token in light and in dark. `apps/web/src/styles/themes.test.ts` checks that the sets match, and that the readable pairs hold their contrast in all six (Ink 7:1 on Paper, Ground, Tint, Gilt Wash and Rubric Wash; Mute, Accent, Rubric and Verdigris 4.5:1; labels on the field and primary 4.5:1 or more; Gilt 3:1 on the field).",
+        "section": "colors"
+      },
+      {
+        "name": "The Token Rule",
+        "body": "A color value lives only in `apps/web/src/styles/themes/`. Every other stylesheet and component reads a token (`var(--accent)`, or `color-mix()` of tokens for a tint; mask gradients use `--mask`). The same test fails on a color literal (hex, `%23` hex in a data URI, a color function or a named color) in any declaration outside the theme files, and on a `var(--…)` that nothing defines. In TypeScript the lint rule `jandragsbaek/no-raw-color` (the `theming` preset) does the same. The Graph canvas reads the tokens from the page and redraws when the theme changes. A panel's `initial=\"accent\"` draws its Initial in Accent, so it follows the theme.",
         "section": "colors"
       },
       {
@@ -831,7 +1102,7 @@
       "Don't decorate data, Note text, inputs or buttons (no initials, flourishes or gilt there).",
       "Don't use red alone to mean anything; color never carries a message by itself.",
       "Don't add resting shadows (the Crease beside the Writing Desk is the one resting shade) or new fields of color beyond the lapis rail, spine, primary and the Settings window's spine.",
-      "Don't use Cinzel Decorative beyond a single heading initial, or Courier Prime beyond call numbers, step numbers, question numbers, repository names, a code the user types elsewhere, paragraph and note numbers, and a lesson's week·day.",
+      "Don't use Cinzel Decorative beyond a single heading initial, or Courier Prime beyond call numbers, step numbers, question numbers, repository names, a code the user types elsewhere, paragraph and note numbers, a lesson's week·day, and a timestamp in a Video.",
       "Don't set code in a Note or an Article in Courier Prime; it is text, in Fira Code.",
       "Don't give code colors of its own: it takes Accent, Verdigris, Mute and weight from the theme, and never Rubric or Gilt.",
       "Don't mark AI text with Gilt Wash; Gilt Wash is the reader's own selection and Passages.",
