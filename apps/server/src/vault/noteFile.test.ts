@@ -71,10 +71,11 @@ describe("renderNoteFile", () => {
       ].join("\n"),
     );
     const node = read(markdown);
-    assert.strictEqual(node?.sourceId, null);
-    assert.strictEqual(node?.page, "47");
-    assert.isTrue(node?.aiText);
-    assert.isTrue(node?.aiTitle);
+    assert.isDefined(node);
+    assert.strictEqual(node.sourceId, null);
+    assert.strictEqual(node.page, "47");
+    assert.isTrue(node.aiText);
+    assert.isTrue(node.aiTitle);
   });
 
   it("marks nothing when the user wrote the title and every word", () => {
@@ -107,9 +108,10 @@ describe("renderNoteFile", () => {
       ].join("\n"),
     );
     const node = read(markdown);
-    assert.isFalse(node?.aiText);
-    assert.isFalse(node?.aiTitle);
-    assert.isNull(node?.page);
+    assert.isDefined(node);
+    assert.isFalse(node.aiText);
+    assert.isFalse(node.aiTitle);
+    assert.isNull(node.page);
   });
 
   it("names the closing line in the interface language", () => {

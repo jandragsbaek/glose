@@ -181,7 +181,7 @@ export const checkQuotes = (
     const match = words.length < MIN_QUOTE_WORDS ? null : findWholeQuote(article, quote);
     if (match === null) missing++;
     else if (!found.some((other) => other.text === match.text)) {
-      found.push({ text: match.text.replaceAll(/\s+/g, " "), paragraph: match.n });
+      found.push({ text: match.text.replaceAll(/\s+/gu, " "), paragraph: match.n });
     }
   }
   return { found, missing };

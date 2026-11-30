@@ -41,9 +41,14 @@ const SettingsJson = Schema.fromJsonString(SettingsData);
 const decodeSettings = Schema.decodeUnknownEffect(SettingsData);
 const encodeSettings = Schema.encodeEffect(SettingsJson);
 
+const renameGraphFolder = ({ graphFolder, ...rest }: { readonly graphFolder: unknown }) => ({
+  ...rest,
+  vaultFolder: graphFolder,
+});
+
 const fromGraphFolderKey = (json: unknown): unknown =>
   typeof json === "object" && json !== null && "graphFolder" in json && !("vaultFolder" in json)
-    ? (({ graphFolder, ...rest }) => ({ ...rest, vaultFolder: graphFolder }))(json)
+    ? renameGraphFolder(json)
     : json;
 
 const EMPTY: SettingsData = { language: null, vaultFolder: null };

@@ -41,9 +41,7 @@ export const askStructured = Effect.fn("askStructured")(function* <A>(
     readonly decode: (text: string) => Effect.Effect<A, Schema.SchemaError>;
   },
 ) {
-  let text = "";
-  let completed = false;
-  yield* responses
+  const { text, completed } = yield* responses
     .stream(request.token, {
       model: request.model,
       instructions: request.instructions,
@@ -58,10 +56,11 @@ export const askStructured = Effect.fn("askStructured")(function* <A>(
       },
     })
     .pipe(
-      Stream.runForEach((event) =>
-        Effect.sync(() => {
-          if (event._tag === "ItemDone") text += outputText(event.item);
-          if (event._tag === "Completed") completed = true;
+      Stream.runFold(
+        () => ({ text: "", completed: false }),
+        (state, event) => ({
+          text: event._tag === "ItemDone" ? state.text + outputText(event.item) : state.text,
+          completed: state.completed || event._tag === "Completed",
         }),
       ),
     );

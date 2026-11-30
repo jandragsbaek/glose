@@ -202,7 +202,7 @@ const freeId = Effect.fn("Passages.freeId")(function* (
       linkKey(entry.slice(0, -MARKDOWN.length)),
     ),
   );
-  const wordCount = passage.words.split(/\s+/).filter((word) => word !== "").length;
+  const wordCount = passage.words.split(/\s+/u).filter((word) => word !== "").length;
   for (let more = 0; more <= wordCount; more++) {
     const id = passageFileTitle(passage, more);
     if (!taken.has(linkKey(id))) return id;

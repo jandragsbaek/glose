@@ -197,14 +197,18 @@ describe("buildGraphView", () => {
         markdown: NodeFS.readFileSync(NodePath.join(folder, entry), "utf8"),
       }));
     const written = files.reduce(
-      (count, file) => count + new Set(file.markdown.match(/\[\[[^\]|#]+/g)).size,
+      (count, file) => count + new Set(file.markdown.match(/\[\[[^\]|#]+/gu)).size,
       0,
     );
     const view = buildGraphView(files);
 
     assert.strictEqual(view.nodes.filter((node) => node.kind === "source").length, 13);
     assert.strictEqual(view.nodes.filter((node) => node.kind === "person").length, 2);
-    assert.isTrue(view.nodes.every((node) => node.kind !== "note" || node.sourceId !== null));
+    const notes = view.nodes.filter((node) => node.kind === "note");
+    assert.notInclude(
+      notes.map((note) => note.sourceId),
+      null,
+    );
     assert.strictEqual(view.links.length, written);
   });
 });

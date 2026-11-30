@@ -107,7 +107,7 @@ it.layer(NodeServices.layer)("Sessions: research to extend a saved Note", (it) =
         assert.include(markdown, "still knew more.[^q2]");
         assert.match(
           markdown,
-          /\n\[\^q2\]: “Students who tested themselves[^”]*” \[\[[^\]]+\]\], ¶ 2\n$/,
+          /\n\[\^q2\]: “Students who tested themselves[^”]*” \[\[[^\]]+\]\], ¶ 2\n$/u,
         );
         assert.include(markdown, "growth: sprout");
       }),

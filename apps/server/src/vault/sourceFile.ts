@@ -12,7 +12,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Yaml from "yaml";
 
-export const FRONTMATTER = /^---\r?\n(?:([\s\S]*?)\r?\n)??---[ \t]*(?:\r?\n|$)([\s\S]*)$/;
+export const FRONTMATTER = /^---\r?\n(?:([\s\S]*?)\r?\n)??---[ \t]*(?:\r?\n|$)([\s\S]*)$/u;
 
 const MaybeText = Schema.optionalKey(Schema.NullOr(Schema.Union([Schema.String, Schema.Number])));
 const MaybeYear = Schema.optionalKey(Schema.NullOr(Schema.Int));
@@ -58,7 +58,7 @@ const text = (value: string | number | null | undefined) =>
     ? null
     : String(value).trim();
 
-const LOCAL_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const LOCAL_DATE = /^(\d{4})-(\d{2})-(\d{2})$/u;
 
 const addedTime = (value: unknown): number | null => {
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.getTime();
@@ -143,7 +143,7 @@ export const parseSourceFile = (markdown: string): Option.Option<SourceFileConte
   if (match === null) return Option.none();
   return sourceOfFrontmatter(
     parseYaml(match[1] ?? ""),
-    (match[2] ?? "").replace(/^\r?\n/, "").trimEnd(),
+    (match[2] ?? "").replace(/^\r?\n/u, "").trimEnd(),
   );
 };
 

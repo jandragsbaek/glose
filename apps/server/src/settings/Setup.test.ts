@@ -16,6 +16,11 @@ import * as Setup from "./Setup.ts";
 
 const AUTHOR = ["-c", "user.name=Other computer", "-c", "user.email=other@example.com"];
 
+const REMOTE_VAULT: Readonly<Record<string, string>> = {
+  ".glose/settings.json": '{"recall":{"newCardsPerDay":10}}',
+  "Attention residue.md": "Switching tasks leaves part of the mind behind.\n",
+};
+
 const withRemote = <A, E>(
   test: (computer: {
     readonly remote: string;
@@ -24,10 +29,7 @@ const withRemote = <A, E>(
     readonly settings: Settings.Settings["Service"];
     readonly git: (cwd: string, ...args: ReadonlyArray<string>) => Effect.Effect<string, unknown>;
   }) => Effect.Effect<A, E, FileSystem.FileSystem | Path.Path>,
-  vault: Readonly<Record<string, string>> = {
-    ".glose/settings.json": '{"recall":{"newCardsPerDay":10}}',
-    "Attention residue.md": "Switching tasks leaves part of the mind behind.\n",
-  },
+  vault: Readonly<Record<string, string>> = REMOTE_VAULT,
 ) =>
   Effect.gen(function* () {
     const dirs = yield* makeDirs;

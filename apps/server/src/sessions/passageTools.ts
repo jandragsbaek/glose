@@ -18,7 +18,7 @@ export const passageWith = (
 ): { readonly passage: BookPassage; readonly text: string } | null => {
   for (const passage of passages) {
     const text = findQuote(passage.words, quote);
-    if (text !== null) return { passage, text: text.replaceAll(/\s+/g, " ") };
+    if (text !== null) return { passage, text: text.replaceAll(/\s+/gu, " ") };
   }
   return null;
 };

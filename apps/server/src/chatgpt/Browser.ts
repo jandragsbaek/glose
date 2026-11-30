@@ -1,5 +1,6 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import { constVoid } from "effect/Function";
 import * as NodeChildProcess from "node:child_process";
 
 const opener = (url: string): readonly [string, ReadonlyArray<string>] => {
@@ -16,7 +17,7 @@ export const Browser = Context.Reference<{ readonly open: (url: string) => Effec
         Effect.sync(() => {
           const [command, args] = opener(url);
           const child = NodeChildProcess.spawn(command, args, { detached: true, stdio: "ignore" });
-          child.on("error", () => {});
+          child.on("error", constVoid);
           child.unref();
         }),
     }),

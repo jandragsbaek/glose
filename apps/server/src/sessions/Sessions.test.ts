@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import { ChatGpt } from "../chatgpt/ChatGpt.ts";
@@ -21,6 +22,10 @@ import {
   toolCall,
 } from "../testkit/sessions.ts";
 import { Sessions } from "./Sessions.ts";
+
+const decodeSavedItems = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ items: Schema.Array(Schema.Unknown) })),
+);
 
 it.layer(NodeServices.layer)("Sessions", (it) => {
   it.effect(
@@ -112,7 +117,7 @@ it.layer(NodeServices.layer)("Sessions", (it) => {
       assert.isFalse(found?.working);
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const saved = JSON.parse(
+      const saved = decodeSavedItems(
         yield* fs.readFileString(path.join(vaultFolder, ".glose", "sessions", `${id}.json`)),
       );
       assert.deepStrictEqual(saved.items.at(-1), {

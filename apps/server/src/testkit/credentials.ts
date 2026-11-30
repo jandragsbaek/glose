@@ -5,7 +5,10 @@ import * as Schema from "effect/Schema";
 
 import { CredentialsData } from "../chatgpt/Credentials.ts";
 
-const encode = Schema.encodeEffect(Schema.fromJsonString(CredentialsData));
+const CredentialsJson = Schema.fromJsonString(CredentialsData);
+const encode = Schema.encodeEffect(CredentialsJson);
+
+export const decodeCredentials = Schema.decodeUnknownEffect(CredentialsJson);
 
 export const writeCredentials = Effect.fn("testkit.writeCredentials")(function* (
   dirs: { readonly dataDir: string },

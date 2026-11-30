@@ -16,7 +16,7 @@ import { FRONTMATTER } from "./sourceFile.ts";
 
 const fieldsOf = (markdown: string | null) => {
   if (markdown === null) return null;
-  const match = FRONTMATTER.exec(markdown.replaceAll(/\r\n?/g, "\n"));
+  const match = FRONTMATTER.exec(markdown.replaceAll(/\r\n?/gu, "\n"));
   if (match === null) return null;
   const document = Yaml.parseDocument(match[1] ?? "");
   return document.errors.length === 0 && Yaml.isMap(document.contents) ? document.contents : null;

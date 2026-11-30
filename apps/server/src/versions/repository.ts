@@ -74,7 +74,7 @@ export const remoteOf = Effect.fn("Versions.remoteOf")(function* (
 });
 
 const mergedBranch = (merge: string | null, branch: string) =>
-  orDefault(merge?.replace(/^refs\/heads\//, "") ?? "", branch);
+  orDefault(merge?.replace(/^refs\/heads\//u, "") ?? "", branch);
 
 export const remoteBranchOf = (repo: Repo, folder: string, branch: string) =>
   output(repo, folder, ["config", "--get", `branch.${branch}.merge`]).pipe(

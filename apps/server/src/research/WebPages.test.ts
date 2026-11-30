@@ -60,17 +60,20 @@ describe("readCapped", () => {
       response.writeHead(200, { "content-type": "text/html", "content-encoding": "gzip" });
       response.write(NodeZlib.gzipSync("<p>start</p>").subarray(0, 10));
     });
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolve) => {
+      server.listen(0, "127.0.0.1", resolve);
+    });
     const address = server.address();
-    if (address === null || typeof address === "string") throw new Error("no TCP port");
+    assert.isNotNull(address);
+    assert(typeof address !== "string", "no TCP port");
     const { port } = address;
     const abort = new AbortController();
-    const response = await new Promise<NodeHttp.IncomingMessage>((resolve, reject) =>
+    const response = await new Promise<NodeHttp.IncomingMessage>((resolve, reject) => {
       NodeHttp.get(`http://127.0.0.1:${port}/`, { signal: abort.signal }, resolve).on(
         "error",
         reject,
-      ),
-    );
+      );
+    });
     const reading = readCapped(response).then(
       () => "ended",
       () => "failed",
