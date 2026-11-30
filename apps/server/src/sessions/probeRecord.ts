@@ -148,15 +148,18 @@ const questionBlocks = (labels: Labels, entry: EntryOf<"ProbeQuestion">) => {
   return blocks;
 };
 
+const letterOf = (index: number): ReadonlyArray<string> => {
+  const offset = Math.trunc(index);
+  return offset >= 0 && offset < 26 ? [String.fromCodePoint(65 + offset)] : [];
+};
+
 const answerBlocks = (labels: Labels, entry: EntryOf<"ProbeAnswer">) => {
   const blocks: Array<string> = [];
   if (entry.teachMe) blocks.push(`*${labels.teachMe}*`);
   if (entry.reasoning !== "") blocks.push(`**${labels.reasoning}:** ${entry.reasoning}`);
   if (entry.answer !== "") blocks.push(`**${labels.answer}:** ${entry.answer}`);
-  if (entry.choice !== undefined) {
-    const letters = entry.choice.map((index) => String.fromCodePoint(65 + Math.trunc(index)));
-    blocks.push(`**${labels.choice}:** ${letters.join(", ")}`);
-  }
+  const letters = (entry.choice ?? []).flatMap(letterOf);
+  if (letters.length > 0) blocks.push(`**${labels.choice}:** ${letters.join(", ")}`);
   if (entry.confidence !== undefined) {
     blocks.push(`**${labels.sure}:** ${labels.confidence[entry.confidence]}`);
   }
