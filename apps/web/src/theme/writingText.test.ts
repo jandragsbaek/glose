@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, assert, describe, expect, it, vi } from "vite-plus/test";
 
 const KEY = "glose:writing-text";
 
@@ -14,6 +14,12 @@ const load = async (stored?: string) => {
   vi.resetModules();
   const text = await import("./writingText.ts");
   return { ...text, saved };
+};
+
+const storedChoice = (saved: ReadonlyMap<string, string>): unknown => {
+  const stored = saved.get(KEY);
+  assert(stored !== undefined, "no choice was stored");
+  return JSON.parse(stored);
 };
 
 afterEach(() => {
@@ -48,7 +54,7 @@ describe("the text in Write", () => {
   it("remembers a choice for this computer", async () => {
     const { chooseWritingText, saved } = await load();
     chooseWritingText({ face: "book", size: 20 });
-    expect(JSON.parse(saved.get(KEY) ?? "null")).toEqual({
+    expect(storedChoice(saved)).toEqual({
       face: "book",
       size: 20,
       width: "standard",
@@ -61,7 +67,7 @@ describe("the text in Write", () => {
       JSON.stringify({ face: "comic", size: 20, width: "wide" }),
     );
     chooseWritingText({});
-    expect(JSON.parse(saved.get(KEY) ?? "null")).toEqual({
+    expect(storedChoice(saved)).toEqual({
       face: "plain",
       size: 20,
       width: "wide",
@@ -72,13 +78,13 @@ describe("the text in Write", () => {
   it("keeps the Overview off until the writer turns it on, then remembers it", async () => {
     const before = await load(JSON.stringify({ face: "book", size: 18, width: "wide" }));
     before.chooseWritingText({});
-    expect(JSON.parse(before.saved.get(KEY) ?? "null")).toMatchObject({ overview: false });
+    expect(storedChoice(before.saved)).toMatchObject({ overview: false });
 
     const after = await load(
       JSON.stringify({ face: "book", size: 18, width: "wide", overview: true }),
     );
     after.chooseWritingText({});
-    expect(JSON.parse(after.saved.get(KEY) ?? "null")).toMatchObject({
+    expect(storedChoice(after.saved)).toMatchObject({
       face: "book",
       overview: true,
     });

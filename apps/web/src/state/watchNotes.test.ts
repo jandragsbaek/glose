@@ -32,19 +32,23 @@ describe("Watch notes saved from two views", () => {
   it("writes the newest words after a slow save, then finishes without writing again", async () => {
     const written: Array<string> = [];
     const slow = later();
-    const write = (finish: boolean) => async (text: string) => {
-      written.push(`${finish ? "finish" : "save"}: ${text}`);
-      return written.length === 1 ? slow.promise : 2;
+    const reply = vi
+      .fn<() => Promise<number | false>>()
+      .mockReturnValueOnce(slow.promise)
+      .mockResolvedValue(2);
+    const write = (step: "save" | "finish") => (text: string) => {
+      written.push(`${step}: ${text}`);
+      return reply();
     };
 
     keepDraft("video", "A", "");
-    const first = saveNotes("video", write(false));
+    const first = saveNotes("video", write("save"));
     await Promise.resolve();
     keepDraft("video", "A and B, typed in the other view", "");
-    const second = saveNotes("video", write(false));
-    const finished = finishNotes("video", write(true), async () => {
+    const second = saveNotes("video", write("save"));
+    const finished = finishNotes("video", write("finish"), () => {
       written.push("advance");
-      return true;
+      return Promise.resolve(true);
     });
     keepDraft("video", "A and B and C", "");
     slow.open(1);
@@ -60,13 +64,13 @@ describe("Watch notes saved from two views", () => {
 
     const ok = await finishNotes(
       "obsidian",
-      async () => {
+      () => {
         steps.push("write");
-        return 1;
+        return Promise.resolve(1);
       },
-      async () => {
+      () => {
         steps.push("advance");
-        return true;
+        return Promise.resolve(true);
       },
     );
 
@@ -80,13 +84,13 @@ describe("Watch notes saved from two views", () => {
 
     await finishNotes(
       "typed",
-      async (text) => {
+      (text) => {
         steps.push(`write and finish: ${text}`);
-        return 1;
+        return Promise.resolve(1);
       },
-      async () => {
+      () => {
         steps.push("advance");
-        return true;
+        return Promise.resolve(true);
       },
     );
 
@@ -105,9 +109,9 @@ describe("Watch notes saved from two views", () => {
       events.push(`end ${text}`);
       return ok;
     });
-    const second = saveNotes("second", async (text) => {
+    const second = saveNotes("second", (text) => {
       events.push(`start ${text}`);
-      return 1;
+      return Promise.resolve(1);
     });
     slow.open(1);
     await Promise.all([first, second]);
@@ -118,12 +122,12 @@ describe("Watch notes saved from two views", () => {
 
   it("keeps the words for the next view when a save fails or throws, and goes on saving", async () => {
     keepDraft("lost", "Words not on disk yet", "");
-    const failed = await saveNotes("lost", async () => false);
-    const threw = await saveNotes("lost", async () => {
-      throw new Error("The connection dropped.");
-    });
+    const failed = await saveNotes("lost", () => Promise.resolve(false));
+    const threw = await saveNotes("lost", () =>
+      Promise.reject(new Error("The connection dropped.")),
+    );
     const kept = draftOf("lost");
-    const next = await saveNotes("lost", async () => 1);
+    const next = await saveNotes("lost", () => Promise.resolve(1));
 
     assert.deepStrictEqual(
       [failed, threw, kept, next],
@@ -178,7 +182,7 @@ describe("Watch notes saved from two views", () => {
     vi.stubGlobal("localStorage", memoryStorage());
     const before = await reloaded();
     before.keepDraft("quick", "A", "");
-    await before.saveNotes("quick", async () => 1);
+    await before.saveNotes("quick", () => Promise.resolve(1));
     before.keepDraft("quick", "A and B", "");
 
     const after = await reloaded();
@@ -223,9 +227,9 @@ describe("Watch notes saved from two views", () => {
 
   it("opens a new view on the words just saved while the Source shown is older than the save", async () => {
     keepDraft("refreshing", "Old words and new ones", "Old words");
-    await saveNotes("refreshing", async () => 20);
+    await saveNotes("refreshing", () => Promise.resolve(20));
     keepDraft("refreshing", "Old words and new ones, and more", "Old words");
-    await saveNotes("refreshing", async () => 30);
+    await saveNotes("refreshing", () => Promise.resolve(30));
 
     assert.strictEqual(
       savedOver("refreshing", "Old words", 10),
@@ -237,7 +241,7 @@ describe("Watch notes saved from two views", () => {
 
   it("never puts saved words over a newer file, even when another editor restored the old text", async () => {
     keepDraft("restored", "Typed in Glose", "Old words");
-    await saveNotes("restored", async () => 20);
+    await saveNotes("restored", () => Promise.resolve(20));
 
     assert.isUndefined(savedOver("restored", "Old words", 40));
     assert.isUndefined(savedOver("restored", "Old words", 10));

@@ -45,6 +45,30 @@ const closeRun = (run: Run, openers: Array<Opener>, spans: Array<EmphasisSpan>):
   return remaining;
 };
 
+const codeSpanEnd = (text: string, at: number): number => {
+  let ticks = 1;
+  while (text[at + ticks] === "`") ticks += 1;
+  const close = text.indexOf("`".repeat(ticks), at + ticks);
+  return close < 0 ? at + ticks : close + ticks;
+};
+
+const runLength = (text: string, at: number, char: string): number => {
+  let n = 1;
+  while (text[at + n] === char) n += 1;
+  return n;
+};
+
+const flanking = (char: string, before: string, after: string) => {
+  const left =
+    !isSpace(after) && (!isPunctuation(after) || isSpace(before) || isPunctuation(before));
+  const right =
+    !isSpace(before) && (!isPunctuation(before) || isSpace(after) || isPunctuation(after));
+  return {
+    canOpen: char === "*" ? left : left && (!right || isPunctuation(before)),
+    canClose: char === "*" ? right : right && (!left || isPunctuation(after)),
+  };
+};
+
 export const emphasisSpans = (text: string): ReadonlyArray<EmphasisSpan> => {
   const spans: Array<EmphasisSpan> = [];
   const openers: Array<Opener> = [];
@@ -56,11 +80,7 @@ export const emphasisSpans = (text: string): ReadonlyArray<EmphasisSpan> => {
       continue;
     }
     if (char === "`") {
-      let ticks = 1;
-      while (text[i + ticks] === "`") ticks += 1;
-      const fence = "`".repeat(ticks);
-      const close = text.indexOf(fence, i + ticks);
-      i = close < 0 ? i + ticks : close + ticks;
+      i = codeSpanEnd(text, i);
       continue;
     }
     if (char !== "*" && char !== "_") {
@@ -68,16 +88,8 @@ export const emphasisSpans = (text: string): ReadonlyArray<EmphasisSpan> => {
       i += 1;
       continue;
     }
-    let n = 1;
-    while (text[i + n] === char) n += 1;
-    const before = text[i - 1] ?? "";
-    const after = text[i + n] ?? "";
-    const left =
-      !isSpace(after) && (!isPunctuation(after) || isSpace(before) || isPunctuation(before));
-    const right =
-      !isSpace(before) && (!isPunctuation(before) || isSpace(after) || isPunctuation(after));
-    const canOpen = char === "*" ? left : left && (!right || isPunctuation(before));
-    const canClose = char === "*" ? right : right && (!left || isPunctuation(after));
+    const n = runLength(text, i, char);
+    const { canOpen, canClose } = flanking(char, text[i - 1] ?? "", text[i + n] ?? "");
     const remaining = canClose ? closeRun({ char, at: i, size: n }, openers, spans) : n;
     if (remaining > 0 && canOpen) {
       openers.push({ char, pos: i + (n - remaining), remaining });
@@ -99,7 +111,7 @@ export const maskMarkup = (text: string): string => {
   return out;
 };
 
-const HEADING_LINE = /^#{1,6}[ \t]+/;
+const HEADING_LINE = /^#{1,6}[ \t]+/u;
 
 export const textBlocks = (
   body: string,

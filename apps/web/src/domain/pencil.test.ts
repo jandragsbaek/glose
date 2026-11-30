@@ -152,7 +152,8 @@ describe("keptKey", () => {
     const after = "I just read it. Then I wrote.";
     const [one] = pencilMarks(before, "en");
     const [two] = pencilMarks(after, "en");
-    assert.ok(one !== undefined && two !== undefined);
+    assert.isDefined(one);
+    assert.isDefined(two);
     assert.notStrictEqual(keptKey(before, one), keptKey(after, two));
     assert.strictEqual(
       keptKey(before, one),

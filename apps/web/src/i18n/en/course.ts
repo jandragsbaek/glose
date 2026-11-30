@@ -1,7 +1,7 @@
 import { count, numbers } from "./format.ts";
 
 const dayName = (part: string) => {
-  const match = /^(\d+)\.(\d+)$/.exec(part);
+  const match = /^(\d+)\.(\d+)$/u.exec(part);
   return match === null ? `Lesson ${part}` : `Week ${match[1]} · Day ${match[2]}`;
 };
 

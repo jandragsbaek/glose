@@ -35,12 +35,13 @@ const stored = (sourceId: string): Draft | undefined => {
   }
 };
 
-const store = (sourceId: string, draft: Draft | undefined) => {
+const store = (sourceId: string, draft: Draft | undefined): boolean => {
   try {
     if (draft === undefined) localStorage.removeItem(STORE + sourceId);
     else localStorage.setItem(STORE + sourceId, JSON.stringify(draft));
+    return true;
   } catch {
-    return;
+    return false;
   }
 };
 

@@ -1,6 +1,13 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { composeBody, noteSegments, type SegmentEdit, startEdit, withOwnTail } from "./noteEdit.ts";
+import {
+  composeBody,
+  noteSegments,
+  type Segment,
+  type SegmentEdit,
+  startEdit,
+  withOwnTail,
+} from "./noteEdit.ts";
 
 const MIXED = [
   "My own opening.",
@@ -18,27 +25,25 @@ const MIXED = [
   "Related: [[Deep work]]",
 ].join("\n");
 
+const segmentSummary = (segment: Segment) =>
+  segment.kind === "own"
+    ? { own: segment.markdown }
+    : { ai: segment.scope, text: segment.text, heading: segment.heading?.text ?? null };
+
 describe("noteSegments and composeBody", () => {
   it("splits a Note into the user's runs and each AI run, and saves it unchanged as written", () => {
     const segments = noteSegments(MIXED, false);
 
-    assert.deepStrictEqual(
-      segments.map((segment) =>
-        segment.kind === "own"
-          ? { own: segment.markdown }
-          : { ai: segment.scope, text: segment.text, heading: segment.heading?.text ?? null },
-      ),
-      [
-        { own: "My own opening." },
-        {
-          ai: "paragraphs",
-          text: "A title the AI gave\n\nThe AI's first.\n\nThe AI's second.",
-          heading: null,
-        },
-        { ai: "part", text: "The AI wrote this Part.", heading: "How it connects" },
-        { own: "Related: [[Deep work]]" },
-      ],
-    );
+    assert.deepStrictEqual(segments.map(segmentSummary), [
+      { own: "My own opening." },
+      {
+        ai: "paragraphs",
+        text: "A title the AI gave\n\nThe AI's first.\n\nThe AI's second.",
+        heading: null,
+      },
+      { ai: "part", text: "The AI wrote this Part.", heading: "How it connects" },
+      { own: "Related: [[Deep work]]" },
+    ]);
     assert.deepStrictEqual(composeBody(segments, segments.map(startEdit)), {
       body: MIXED,
       aiNote: false,
@@ -84,8 +89,8 @@ describe("noteSegments and composeBody", () => {
       "> ```",
     ].join("\n");
     const [segment] = noteSegments(body, false);
-    assert.isDefined(segment);
-    const edit = { ...startEdit(segment), corrected: segment.kind === "ai" ? segment.text : "" };
+    assert(segment?.kind === "ai", "expected an AI segment");
+    const edit = { ...startEdit(segment), corrected: segment.text };
 
     assert.strictEqual(composeBody([segment], [edit]).body, body);
   });

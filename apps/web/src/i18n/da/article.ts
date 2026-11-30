@@ -4,7 +4,7 @@ import type { articleMessages as english } from "../en/article.ts";
 import { count, numbers } from "./format.ts";
 
 const lessonPart = (part: string) => {
-  const match = /^(\d+)\.(\d+)$/.exec(part);
+  const match = /^(\d+)\.(\d+)$/u.exec(part);
   return match === null ? `Lektion ${part}` : `Uge ${match[1]} · Dag ${match[2]}`;
 };
 
@@ -39,7 +39,7 @@ export const articleMessages: typeof english = {
   },
   lessonPart,
   lessonShort: (part: string) => {
-    const match = /^(\d+)\.(\d+)$/.exec(part);
+    const match = /^(\d+)\.(\d+)$/u.exec(part);
     return match === null ? `Lektion ${part}` : `Dag ${match[2]}`;
   },
   reader: {

@@ -26,9 +26,13 @@ describe("linearNdjson", () => {
 
   it("refuses a line longer than the limit, and a line that is not JSON", () => {
     const long = linearNdjson(10).makeUnsafe();
-    assert.throws(() => long.decode('{"a":"0123456789"}\n'), /maximum size of 10/);
+    assert.throws(() => {
+      long.decode('{"a":"0123456789"}\n');
+    }, /maximum size of 10/u);
     const broken = linearNdjson(1024).makeUnsafe();
-    assert.throws(() => broken.decode("{not json}\n"), RpcSerialization.NdjsonDecodeError);
+    assert.throws(() => {
+      broken.decode("{not json}\n");
+    }, RpcSerialization.NdjsonDecodeError);
   });
 
   it("writes lines as Effect's ndjson does", () => {

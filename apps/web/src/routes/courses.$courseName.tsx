@@ -145,7 +145,10 @@ function CourseView({ course }: { readonly course: Course }) {
             type="button"
             className="button course__open"
             aria-pressed={open}
-            onClick={() => (open ? choose(saved.next) : openCourse())}
+            onClick={() => {
+              if (open) choose(saved.next);
+              else openCourse();
+            }}
           >
             {t.course.theCourse}
           </button>
@@ -153,7 +156,9 @@ function CourseView({ course }: { readonly course: Course }) {
             <button
               type="button"
               className="button button--primary"
-              onClick={() => choose(saved.next)}
+              onClick={() => {
+                choose(saved.next);
+              }}
             >
               {t.course.addNext(saved.next)}
             </button>
@@ -165,7 +170,9 @@ function CourseView({ course }: { readonly course: Course }) {
         <CourseShelf
           shelf={shelf}
           chosen={chosen}
-          onChoose={choose}
+          onChoose={(part) => {
+            choose(part);
+          }}
           onDrop={(part, file) => {
             const onShelf = choose(part);
             if (isMarkdownName(file.name)) {
@@ -187,7 +194,9 @@ function CourseStage({ course, desk }: { readonly course: Course; readonly desk:
         key={course.key}
         course={course}
         onPreview={desk.setPreview}
-        onClose={() => choose(saved.next)}
+        onClose={() => {
+          choose(saved.next);
+        }}
       />
     );
   }
