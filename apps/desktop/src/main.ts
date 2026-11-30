@@ -6,7 +6,7 @@ import * as Backend from "./backend/Backend.ts";
 import * as Updates from "./updates/Updates.ts";
 import * as MainWindow from "./window/MainWindow.ts";
 
-const devServerUrl = process.env.GLOSE_DEV_SERVER_URL?.trim();
+const devServerUrl = (process.env["GLOSE_DEV_SERVER_URL"] ?? "").trim();
 
 const program = Effect.gen(function* () {
   yield* Effect.promise(() => Electron.app.whenReady());
@@ -15,7 +15,9 @@ const program = Effect.gen(function* () {
   yield* MainWindow.open(backend.url);
   yield* Effect.never;
 }).pipe(
-  Effect.provide(devServerUrl ? Backend.layerDevServer(devServerUrl) : Backend.layerOwnServer),
+  Effect.provide(
+    devServerUrl === "" ? Backend.layerOwnServer : Backend.layerDevServer(devServerUrl),
+  ),
   Effect.scoped,
 );
 

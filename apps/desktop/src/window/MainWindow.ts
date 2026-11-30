@@ -83,7 +83,7 @@ export const open = Effect.fn("MainWindow.open")(function* (url: string) {
 
     Electron.app.on("second-instance", () => {
       const [window] = Electron.BrowserWindow.getAllWindows();
-      if (!window) return;
+      if (window === undefined) return;
       if (window.isMinimized()) window.restore();
       window.focus();
     });
