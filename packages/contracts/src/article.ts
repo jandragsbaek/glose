@@ -21,7 +21,7 @@ const linesOf = (markdown: string, offset: number): Line[] => {
   const out: Line[] = [];
   let start = offset;
   for (const text of markdown.slice(offset).split("\n")) {
-    out.push({ text: text.replace(/\r$/, ""), start });
+    out.push({ text: text.replace(/\r$/u, ""), start });
     start += text.length + 1;
   }
   return out;
@@ -29,14 +29,14 @@ const linesOf = (markdown: string, offset: number): Line[] => {
 
 const blank = (line: Line | undefined) => line === undefined || line.text.trim() === "";
 
-const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([\w+-]*)/;
-const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
-const RULE = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/;
-const LIST = /^(\s*)([-*+]|\d{1,9}[.)])[ \t]+/;
-const QUOTE = /^ {0,3}> ?/;
-const FOOTNOTE = /^\[\^([^\]\s]+)\]:[ \t]?/;
-const TABLE_SEPARATOR = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
-const IMAGE_LINE = /^\s*!\[[^\]]*\]\([^)]*\)\s*$/;
+const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([\w+-]*)/u;
+const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/u;
+const RULE = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/u;
+const LIST = /^(\s*)([-*+]|\d{1,9}[.)])[ \t]+/u;
+const QUOTE = /^ {0,3}> ?/u;
+const FOOTNOTE = /^\[\^([^\]\s]+)\]:[ \t]?/u;
+const TABLE_SEPARATOR = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/u;
+const IMAGE_LINE = /^\s*!\[[^\]]*\]\([^)]*\)\s*$/u;
 
 const startsBlock = (line: Line, next: Line | undefined) =>
   FENCE.test(line.text) ||
@@ -67,17 +67,17 @@ const unitContent = (parts: ReadonlyArray<Line>) => {
 const trimParts = (parts: ReadonlyArray<Line>) =>
   parts.map((part) => {
     const lead = part.text.length - part.text.trimStart().length;
-    const text = part.text.slice(lead).replace(/\s+$/, "");
+    const text = part.text.slice(lead).replace(/\s+$/u, "");
     return { text, start: part.start + lead };
   });
 
 const tableCells = (line: Line) => {
-  const text = line.text.trim().replace(/^\|/, "").replace(/\|$/, "");
-  return text.split(/(?<!\\)\|/).map((cell) => parseInlines(cell.trim()));
+  const text = line.text.trim().replace(/^\|/u, "").replace(/\|$/u, "");
+  return text.split(/(?<!\\)\|/u).map((cell) => parseInlines(cell.trim()));
 };
 
 const slugText = (inlines: ReadonlyArray<Inline>) =>
-  plainOf(inlines).replaceAll(/\s+/g, " ").trim();
+  plainOf(inlines).replaceAll(/\s+/gu, " ").trim();
 
 interface Heading {
   readonly title: string;
@@ -167,7 +167,7 @@ const parseRule: BlockParser = (parser, line) => {
   return true;
 };
 
-const INDENTED = /^( {4}|\t)/;
+const INDENTED = /^( {4}|\t)/u;
 
 const footnoteLine = (line: Line | undefined, next: Line | undefined): string | null => {
   if (line === undefined) return null;
@@ -269,7 +269,7 @@ const parseListItem = (parser: Parser, indents: number[]): ListItem | null => {
 const parseList: BlockParser = (parser, line) => {
   const list = LIST.exec(line.text);
   if (list === null) return false;
-  const ordered = /\d/.test(list[2] ?? "");
+  const ordered = /\d/u.test(list[2] ?? "");
   const items: ListItem[] = [];
   const indents: number[] = [];
   for (
@@ -323,7 +323,7 @@ const unitPassages = (unit: ArticleUnit, footnotes: ReadonlyMap<string, string>)
       id: `${unit.n}.${passages.length + 1}`,
       n: unit.n,
       at: start,
-      text: plainOf(inline.children).replaceAll(/\s+/g, " ").trim(),
+      text: plainOf(inline.children).replaceAll(/\s+/gu, " ").trim(),
       words: label === null ? null : (footnotes.get(label) ?? null),
     });
   });

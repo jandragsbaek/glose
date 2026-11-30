@@ -1,5 +1,4 @@
-import type { AppearanceGrounds, AppearanceMode } from "@glose/contracts/desktop";
-import { DESKTOP_IPC } from "@glose/contracts/desktop";
+import { type AppearanceGrounds, type AppearanceMode, DESKTOP_IPC } from "@glose/contracts/desktop";
 import * as Electron from "electron";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -9,7 +8,7 @@ interface Remembered {
   readonly grounds: AppearanceGrounds | null;
 }
 
-const COLOR = /^#[0-9a-f]{6}$/i;
+const COLOR = /^#[0-9a-f]{6}$/iu;
 
 const isMode = (value: unknown): value is AppearanceMode =>
   value === "light" || value === "dark" || value === "system";

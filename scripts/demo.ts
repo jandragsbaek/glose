@@ -33,7 +33,11 @@ if (!keep) {
 const settingsFile = NodePath.join(dataDir, "settings.json");
 let language: unknown = null;
 try {
-  language = JSON.parse(NodeFS.readFileSync(settingsFile, "utf8")).language ?? null;
+  const settings: unknown = JSON.parse(NodeFS.readFileSync(settingsFile, "utf8"));
+  language =
+    typeof settings === "object" && settings !== null && "language" in settings
+      ? (settings.language ?? null)
+      : null;
 } catch {
   language = null;
 }

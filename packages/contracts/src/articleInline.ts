@@ -84,19 +84,19 @@ export interface Article {
 
 export const GLOSE_NOTE = "glose-";
 
-export const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
+export const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/u;
 
 export const articleFrontmatter = (markdown: string): string | null => {
   const match = FRONTMATTER.exec(markdown);
   return match === null
     ? null
-    : match[0].replace(/^---\r?\n/, "").replace(/\r?\n---[ \t]*\r?\n?$/, "");
+    : match[0].replace(/^---\r?\n/u, "").replace(/\r?\n---[ \t]*\r?\n?$/u, "");
 };
 
 export const articleBody = (markdown: string): string =>
-  markdown.replace(FRONTMATTER, "").replace(/^\s+/, "");
+  markdown.replace(FRONTMATTER, "").replace(/^\s+/u, "");
 
-const escapable = /[\\`*_{}[\]()#+\-.!|=~<>]/;
+const escapable = /[\\`*_{}[\]()#+\-.!|=~<>]/u;
 
 interface Span {
   readonly content: string;
@@ -137,10 +137,10 @@ const matchBracket = ({ content, end }: Span, open: number): number => {
 
 const wordChar = (char: string | undefined) => char !== undefined && /[\p{L}\p{N}]/u.test(char);
 
-const spaceAt = (content: string, at: number) => /\s/.test(content[at] ?? " ");
+const spaceAt = (content: string, at: number) => /\s/u.test(content[at] ?? " ");
 
-const IMAGE_TARGET = /^\(([^()\s]*(?:\([^()]*\)[^()\s]*)*)(?:\s+"[^"]*")?\)/;
-const LINK_TARGET = /^\(<?([^()\s>]*(?:\([^()]*\)[^()\s>]*)*)>?(?:\s+"[^"]*")?\)/;
+const IMAGE_TARGET = /^\(([^()\s]*(?:\([^()]*\)[^()\s]*)*)(?:\s+"[^"]*")?\)/u;
+const LINK_TARGET = /^\(<?([^()\s>]*(?:\([^()]*\)[^()\s>]*)*)>?(?:\s+"[^"]*")?\)/u;
 
 const bracketTarget = (span: Span, open: number, pattern: RegExp) => {
   const close = matchBracket(span, open);
@@ -158,7 +158,7 @@ const escaped: InlineRule = ({ content }, at) => {
 
 const codeSpan: InlineRule = ({ content, end }, at) => {
   if (content.charAt(at) !== "`") return null;
-  const run = /^`+/.exec(content.slice(at, end))?.[0] ?? "`";
+  const run = /^`+/u.exec(content.slice(at, end))?.[0] ?? "`";
   const close = content.indexOf(run, at + run.length);
   if (close === -1 || close + run.length > end) return { skipTo: at + run.length };
   const text = content.slice(at + run.length, close).trim();
@@ -178,7 +178,7 @@ const footnoteRef: InlineRule = ({ content, end }, at) => {
   const close = content.indexOf("]", at);
   if (close === -1 || close >= end) return null;
   const label = content.slice(at + 2, close);
-  if (!/^[^\s\]]+$/.test(label)) return null;
+  if (!/^[^\s\]]+$/u.test(label)) return null;
   return { inline: { kind: "note", label, from: at, to: close + 1 } };
 };
 
@@ -192,7 +192,7 @@ const link: InlineRule = (span, at) => {
 
 const autolink: InlineRule = ({ content, end }, at) => {
   if (content.charAt(at) !== "<") return null;
-  const auto = /^<(https?:\/\/[^\s>]+)>/.exec(content.slice(at, end));
+  const auto = /^<(https?:\/\/[^\s>]+)>/u.exec(content.slice(at, end));
   if (auto === null) return null;
   const [whole, href = ""] = auto;
   const to = at + whole.length;

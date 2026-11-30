@@ -22,7 +22,12 @@ if (isDev) {
   env.GLOSE_DEV_SERVER_URL ??= `http://localhost:${process.env.PORT ?? "5183"}`;
 }
 
-const child = NodeChildProcess.spawn(require("electron"), [".", ...electronArgs], {
+const binaryPath = (resolved) => {
+  if (typeof resolved !== "string") throw new Error("electron did not resolve to its binary");
+  return resolved;
+};
+
+const child = NodeChildProcess.spawn(binaryPath(require("electron")), [".", ...electronArgs], {
   cwd: desktopDir,
   env,
   stdio: "inherit",
