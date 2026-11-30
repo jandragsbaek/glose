@@ -135,4 +135,5 @@ example, `no-redeclare` rejects a Schema and its type with the same name. `unico
 rewrites `Schema.TaggedError`. `unicorn/no-useless-undefined` conflicts with `consistent-return`.
 `unicorn/prefer-top-level-await` reads `Effect.catch` as a Promise `catch`, and
 `typescript/no-invalid-void-type` rejects `void` type arguments such as `FiberHandle.make<void,
-never>()`. Oxlint's other `style` and `restriction` rules stay off.
+never>()`. `unicorn/prefer-query-selector` would trade `getElementById` for selectors that need
+`CSS.escape` on `useId()` ids. Oxlint's other `style` and `restriction` rules stay off.

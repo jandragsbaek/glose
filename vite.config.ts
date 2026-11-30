@@ -109,6 +109,7 @@ export default defineConfig({
       "unicorn/no-array-callback-reference": "off",
       "unicorn/no-useless-switch-case": "off",
       "unicorn/no-useless-undefined": "off",
+      "unicorn/prefer-query-selector": "off",
       "unicorn/prefer-top-level-await": "off",
     },
     ignorePatterns: GENERATED_AND_BUILD_OUTPUT,
