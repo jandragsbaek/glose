@@ -109,7 +109,6 @@ export default defineConfig({
       "unicorn/no-array-callback-reference": "off",
       "unicorn/no-useless-switch-case": "off",
       "unicorn/no-useless-undefined": ["error", { checkArguments: false }],
-      "unicorn/throw-new-error": "error",
     },
     ignorePatterns: GENERATED_AND_BUILD_OUTPUT,
     options: {
