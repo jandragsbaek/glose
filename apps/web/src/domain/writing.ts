@@ -131,7 +131,7 @@ const assemble = (body: string, start: number, marks: Marks): ReadonlyArray<Proo
   for (let i = 0; i < hidden.length; i++) {
     const reference = inside.find((item) => item.start - start === i);
     if (reference !== undefined) {
-      text = text.replace(/[ \t]+$/, "");
+      text = text.replace(/[ \t]+$/u, "");
       flush();
       out.push({ kind: "reference", at: reference.start, reference });
       i = reference.end - start - 1;
@@ -172,9 +172,9 @@ const inlines = (
   return assemble(body, start, { hidden, strong, em, links, inside });
 };
 
-const HEADING = /^(#{1,6})\s+/;
-const QUOTE = /^>\s?/;
-const BULLET = /^\s*(?:[-*+]|\d+[.)])\s+/;
+const HEADING = /^(#{1,6})\s+/u;
+const QUOTE = /^>\s?/u;
+const BULLET = /^\s*(?:[-*+]|\d+[.)])\s+/u;
 
 export const proofBlocks = (
   body: string,
@@ -216,7 +216,7 @@ export const proofBlocks = (
       blocks.push({
         kind: "list",
         at: start,
-        ordered: /^\s*\d/.test(raw),
+        ordered: /^\s*\d/u.test(raw),
         items,
         references: inside,
       });
@@ -236,10 +236,10 @@ export const citationParts = (
   citation: string,
 ): ReadonlyArray<{ readonly text: string; readonly italic: boolean }> =>
   citation
-    .split(/(\*[^*]+\*)/)
+    .split(/(\*[^*]+\*)/u)
     .filter((part) => part !== "")
     .map((part) =>
-      /^\*[^*]+\*$/.test(part)
+      /^\*[^*]+\*$/u.test(part)
         ? { text: part.slice(1, -1), italic: true }
         : { text: part, italic: false },
     );
@@ -248,12 +248,12 @@ export const insertionAfter = (body: string, excerpt: string): number | null => 
   const at = body.indexOf(excerpt);
   if (at < 0) return null;
   const rest = webLinkWords(body, "x").slice(at + excerpt.length);
-  const sentence = /[.!?]$/.test(excerpt) ? "" : (/^[^.!?\n]*[.!?]?/.exec(rest)?.[0] ?? "");
+  const sentence = /[.!?]$/u.test(excerpt) ? "" : (/^[^.!?\n]*[.!?]?/u.exec(rest)?.[0] ?? "");
   const end = at + excerpt.length + sentence.length;
   return outsideWebLink(body, end, end).from;
 };
 
-const HEADING_LINE = /^(#{1,6})[ \t]+/;
+const HEADING_LINE = /^(#{1,6})[ \t]+/u;
 
 export const headingOf = (
   line: string,
@@ -263,7 +263,7 @@ export const headingOf = (
 };
 
 export const hugWord = (body: string, at: number): number =>
-  at > 1 && body[at - 1] === " " && /\S/.test(body[at - 2] ?? "") ? at - 1 : at;
+  at > 1 && body[at - 1] === " " && /\S/u.test(body[at - 2] ?? "") ? at - 1 : at;
 
 export interface SlipEntry {
   readonly node: GraphNode;
@@ -345,24 +345,23 @@ export const graphReferences = (
 
 export const noteExcerpt = (body: string, words: ReadonlyArray<string> = [], max = 140): string => {
   const text = body
-    .replace(/^---[\s\S]*?---\s*/, "")
-    .replaceAll(/\[!ai(?:-part)?\][-+]?/gi, "")
-    .replaceAll(/\[\[([^[\]|]+)\|([^[\]]+)\]\]/g, "$2")
-    .replaceAll(/\[\[([^[\]]+)\]\]/g, "$1")
-    .replaceAll(/^#+\s+/gm, "")
-    .replaceAll(/[*>`]/g, "")
+    .replace(/^---[\s\S]*?---\s*/u, "")
+    .replaceAll(/\[!ai(?:-part)?\][-+]?/giu, "")
+    .replaceAll(/\[\[([^[\]|]+)\|([^[\]]+)\]\]/gu, "$2")
+    .replaceAll(/\[\[([^[\]]+)\]\]/gu, "$1")
+    .replaceAll(/^#+\s+/gmu, "")
+    .replaceAll(/[*>`]/gu, "")
     .replaceAll(/(^|[^\p{L}\p{N}])_+|_+(?=[^\p{L}\p{N}]|$)/gu, "$1")
-    .replaceAll(/\s+/g, " ")
+    .replaceAll(/\s+/gu, " ")
     .trim();
-  const sentences = text.match(/[^.!?]+[.!?]*(?=\s|$)/g) ?? [text];
+  const sentences = text.match(/[^.!?]+[.!?]*(?=\s|$)/gu) ?? [text];
   const lower = words.map((word) => word.toLocaleLowerCase());
   const sentence =
     (lower.length === 0
       ? undefined
       : (sentences.find((item) => lower.every((word) => item.toLocaleLowerCase().includes(word))) ??
         sentences.find((item) => lower.some((word) => item.toLocaleLowerCase().includes(word))))) ??
-    sentences[0] ??
-    text;
+    sentences[0];
   const trimmed = sentence.trim();
   return trimmed.length <= max ? trimmed : `${trimmed.slice(0, max - 1).trimEnd()}…`;
 };

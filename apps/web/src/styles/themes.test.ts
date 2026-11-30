@@ -1,6 +1,6 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
-import { describe, expect, it } from "vite-plus/test";
+import { assert, describe, expect, it } from "vite-plus/test";
 
 import { THEMES } from "../theme/paint.ts";
 
@@ -38,8 +38,8 @@ const NAMED_COLORS = new Set(
 );
 
 const COLOR_IN_VALUE =
-  /#[0-9a-f]{3,8}\b|%23[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
-const WORD = /(?<![\w-])[a-z]+(?![\w-])/gi;
+  /#[0-9a-f]{3,8}\b|%23[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/iu;
+const WORD = /(?<![\w-])[a-z]+(?![\w-])/giu;
 
 interface Declaration {
   readonly property: string;
@@ -50,14 +50,14 @@ interface Declaration {
 const declarations = (css: string): ReadonlyArray<Declaration> => {
   let line = 1;
   let counted = 0;
-  return Array.from(css.matchAll(/[^{};]+/g), (match) => {
+  return Array.from(css.matchAll(/[^{};]+/gu), (match) => {
     const text = match[0];
     const colon = text.indexOf(":");
     const property = text.slice(0, colon).trim();
-    const start = match.index + text.search(/\S|$/);
+    const start = match.index + text.search(/\S|$/u);
     for (; counted < start; counted++) if (css.charAt(counted) === "\n") line++;
     return { property, value: text.slice(colon + 1), line };
-  }).filter(({ property }) => /^(?:--)?[a-z-]+$/.test(property));
+  }).filter(({ property }) => /^(?:--)?[a-z-]+$/u.test(property));
 };
 
 const hasColor = (value: string) =>
@@ -70,11 +70,13 @@ const codeFiles = (dir: string): ReadonlyArray<string> =>
   NodeFS.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = NodePath.join(dir, entry.name);
     if (entry.isDirectory()) return codeFiles(path);
-    return /\.tsx?$/.test(entry.name) && !entry.name.includes(".test.") ? [path] : [];
+    return /\.tsx?$/u.test(entry.name) && !entry.name.includes(".test.") ? [path] : [];
   });
 
 const withoutComments = (css: string) =>
-  css.replaceAll(/\/\*[\s\S]*?\*\//g, (comment) => comment.replaceAll(/[^\n]/g, " "));
+  css.replaceAll(/\/\*[\s\S]*?\*\//gu, (comment) =>
+    comment.replaceAll(/[^\n]/gu, (char) => " ".repeat(char.length)),
+  );
 
 interface Block {
   readonly theme: string;
@@ -88,12 +90,12 @@ const themeBlocks = (): ReadonlyArray<Block> =>
       NodeFS.readFileSync(NodePath.join(themesDir, `${theme}.css`), "utf8"),
     );
     return Array.from(
-      css.matchAll(/\[data-theme="([a-z]+)"\]\[data-appearance="([a-z]+)"\]\s*\{([^}]*)\}/g),
+      css.matchAll(/\[data-theme="([a-z]+)"\]\[data-appearance="([a-z]+)"\]\s*\{([^}]*)\}/gu),
       ([, blockTheme = "", appearance = "", body = ""]) => ({
         theme: blockTheme,
         appearance,
         tokens: new Map(
-          Array.from(body.matchAll(/--([a-z-]+):\s*([^;]+);/g), ([, name = "", value = ""]) => [
+          Array.from(body.matchAll(/--([a-z-]+):\s*([^;]+);/gu), ([, name = "", value = ""]) => [
             name,
             value.trim(),
           ]),
@@ -117,6 +119,12 @@ const luminance = (hex: string) => {
 const contrast = (a: string, b: string) => {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05);
+};
+
+const tokenOf = (tokens: ReadonlyMap<string, string>, name: string): string => {
+  const value = tokens.get(name);
+  assert(value !== undefined, `token ${name} is missing`);
+  return value;
 };
 
 const READABLE: ReadonlyArray<readonly [string, string, number]> = [
@@ -164,11 +172,11 @@ describe("themes", () => {
     const css = cssFiles(source).map((file) => withoutComments(NodeFS.readFileSync(file, "utf8")));
     const defined = new Set([
       ...css.flatMap((text) =>
-        Array.from(text.matchAll(/(--[a-z-]+)\s*:/g), ([, name = ""]) => name),
+        Array.from(text.matchAll(/(--[a-z-]+)\s*:/gu), ([, name = ""]) => name),
       ),
       ...codeFiles(source).flatMap((file) =>
         Array.from(
-          NodeFS.readFileSync(file, "utf8").matchAll(/["'](--[a-z-]+)["']\s*:/g),
+          NodeFS.readFileSync(file, "utf8").matchAll(/["'](--[a-z-]+)["']\s*:/gu),
           ([, name = ""]) => name,
         ),
       ),
@@ -176,7 +184,7 @@ describe("themes", () => {
     const missing = [
       ...new Set(
         css.flatMap((text) =>
-          Array.from(text.matchAll(/var\((--[a-z-]+)/g), ([, name = ""]) => name),
+          Array.from(text.matchAll(/var\((--[a-z-]+)/gu), ([, name = ""]) => name),
         ),
       ),
     ].filter((name) => !defined.has(name));
@@ -185,26 +193,33 @@ describe("themes", () => {
 
   it("gives every theme a light and a dark variant with the same tokens", () => {
     const blocks = themeBlocks();
-    const reference = blocks[0]?.tokens;
-    expect(reference?.size).toBeGreaterThan(0);
+    const [first] = blocks;
+    assert(first !== undefined, "no theme blocks found");
+    const reference = first.tokens;
+    expect(reference.size).toBeGreaterThan(0);
     expect(blocks.map(({ theme, appearance }) => `${theme}-${appearance}`)).toEqual(
       THEMES.flatMap((theme) => [`${theme}-light`, `${theme}-dark`]),
     );
     for (const block of blocks) {
       expect([...block.tokens.keys()].sort(), `${block.theme} ${block.appearance}`).toEqual(
-        [...(reference?.keys() ?? [])].sort(),
+        [...reference.keys()].sort(),
       );
     }
   });
 
   it("keeps text and marks readable in every theme and appearance", () => {
     const failures = themeBlocks().flatMap(({ theme, appearance, tokens }) =>
-      READABLE.flatMap(([front, back, floor]) => {
-        const ratio = contrast(tokens.get(front) ?? "", tokens.get(back) ?? "");
-        return ratio >= floor
-          ? []
-          : [`${theme} ${appearance}: ${front} on ${back} is ${ratio.toFixed(2)}, needs ${floor}`];
-      }),
+      READABLE.map(([front, back, floor]) => ({
+        front,
+        back,
+        floor,
+        ratio: contrast(tokenOf(tokens, front), tokenOf(tokens, back)),
+      }))
+        .filter(({ ratio, floor }) => ratio < floor)
+        .map(
+          ({ front, back, floor, ratio }) =>
+            `${theme} ${appearance}: ${front} on ${back} is ${ratio.toFixed(2)}, needs ${floor}`,
+        ),
     );
     expect(failures).toEqual([]);
   });

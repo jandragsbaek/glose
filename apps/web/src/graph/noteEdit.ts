@@ -13,10 +13,10 @@ export type Segment =
       readonly heading: { readonly level: number; readonly text: string } | null;
     };
 
-const QUOTE_MARKER = /^[ \t]*>[ \t]?/;
+const QUOTE_MARKER = /^[ \t]*>[ \t]?/u;
 
-const trimLines = (markdown: string) => markdown.replace(/^(?:[ \t]*\r?\n)+/, "").trimEnd();
-const HEADING_LINE = /^[ \t]{0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
+const trimLines = (markdown: string) => markdown.replace(/^(?:[ \t]*\r?\n)+/u, "").trimEnd();
+const HEADING_LINE = /^[ \t]{0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/u;
 
 const unquote = (lines: ReadonlyArray<string>) => {
   const [header = "", ...rest] = lines;
@@ -29,7 +29,7 @@ const unquote = (lines: ReadonlyArray<string>) => {
 };
 
 const aiSegment = (markdown: string, at: number, scope: AiScope): Segment => {
-  const lines = markdown.split(/\r?\n/);
+  const lines = markdown.split(/\r?\n/u);
   if (scope !== "part") {
     return { kind: "ai", at, scope, markdown, text: unquote(lines), heading: null };
   }

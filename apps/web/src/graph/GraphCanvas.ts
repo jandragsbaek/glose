@@ -2,6 +2,7 @@
 import type { GraphView } from "@glose/contracts";
 import { select, type Selection } from "d3-selection";
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from "d3-zoom";
+import { constVoid } from "effect/Function";
 
 import {
   type GraphSimulation,
@@ -12,13 +13,14 @@ import {
   makeSimulation,
   settle,
 } from "./layout.ts";
-import { type Box, frameTarget, labelCenter, overlaps } from "./canvasGeometry.ts";
+import { type Box, frameTarget, labelCenter } from "./canvasGeometry.ts";
 import {
   CALL_FONT,
   drawLabelLines,
   type LabelItem,
   type LabelScene,
   LabelText,
+  labelTop,
   LABEL_WIDTH,
   liftOf,
   LINE_HEIGHT,
@@ -31,7 +33,14 @@ import { type Palette, readPalette } from "./canvasPalette.ts";
 import { drawCallLabel, drawNode, namedAlways } from "./canvasNode.ts";
 import { type DraftMark, drawDraft } from "./canvasDraft.ts";
 import { holdsAiText } from "./graphIndex.ts";
-import { drawStopTabs, drawTrailLine, layoutStopTabs, type StopTab } from "./canvasTrail.ts";
+import {
+  drawStopTabs,
+  drawTrailLine,
+  layoutStopTabs,
+  STOP_HEIGHT,
+  type StopTab,
+} from "./canvasTrail.ts";
+import { strokeLinks } from "./canvasLink.ts";
 
 export interface NodeLabel {
   readonly text: string;
@@ -50,7 +59,6 @@ const MARKED = 0.6;
 const GHOST = 0.5;
 
 const STOP_FONT = '700 11px "Courier Prime", ui-monospace, monospace';
-const STOP_HEIGHT = 17;
 const STOP_LOOK = { height: STOP_HEIGHT, font: STOP_FONT } as const;
 const SCALE_EXTENT: [number, number] = [0.12, 6];
 const CLICK_SLOP = 4;
@@ -69,7 +77,7 @@ export class GraphCanvas {
   readonly #reducedMotion: MediaQueryList;
   #palette: Palette;
   readonly #stopRestyle: () => void;
-  #events: GraphCanvasEvents = { onSelect: () => {}, onOpen: () => {} };
+  #events: GraphCanvasEvents = { onSelect: constVoid, onOpen: constVoid };
 
   #width = 0;
   #height = 0;
@@ -550,31 +558,42 @@ export class GraphCanvas {
     context.setTransform(ratio * k, 0, 0, ratio * k, ratio * x, ratio * y);
 
     const focused = this.#focus !== null && this.#dim > 0;
-    context.lineWidth = 1 / k;
-    context.strokeStyle = palette.lineStrong;
-    const quiet = this.#trail.length > 0 || this.#cited.size > 0 ? 0.55 : 1;
-    context.globalAlpha =
-      quiet * (this.#matches === null ? 1 : 0.35) * (focused ? 1 - (1 - FADED) * this.#dim : 1);
-    context.beginPath();
-    for (const link of this.#links) {
-      context.moveTo(link.source.x ?? 0, link.source.y ?? 0);
-      context.lineTo(link.target.x ?? 0, link.target.y ?? 0);
-    }
-    context.stroke();
-    if (focused) {
-      context.globalAlpha = this.#dim * (this.#trail.length > 0 ? 0.6 : 1);
-      context.strokeStyle = this.#trail.length > 0 ? palette.ink : palette.accent;
-      context.lineWidth = 1.4 / k;
-      context.beginPath();
-      for (const link of this.#links) {
-        if (link.source.id !== this.#focus && link.target.id !== this.#focus) continue;
-        context.moveTo(link.source.x ?? 0, link.source.y ?? 0);
-        context.lineTo(link.target.x ?? 0, link.target.y ?? 0);
-      }
-      context.stroke();
-    }
+    this.#drawLinks(focused);
     this.#drawTrail();
+    this.#drawNodes(focused);
 
+    drawDraft(pen, this.#byId, { draft: this.#draft, zoom: k });
+    this.#context.setTransform(this.#ratio, 0, 0, this.#ratio, 0, 0);
+    const tabs = this.#stopTabs();
+    this.#drawLabels(tabs);
+    drawStopTabs(pen, tabs, STOP_LOOK);
+  }
+
+  #drawLinks(focused: boolean): void {
+    const { k } = this.#transform;
+    const quiet = this.#trail.length > 0 || this.#cited.size > 0 ? 0.55 : 1;
+    strokeLinks(this.#context, this.#links, {
+      alpha:
+        quiet * (this.#matches === null ? 1 : 0.35) * (focused ? 1 - (1 - FADED) * this.#dim : 1),
+      color: this.#palette.lineStrong,
+      width: 1 / k,
+    });
+    if (!focused) return;
+    const touching = this.#links.filter(
+      (link) => link.source.id === this.#focus || link.target.id === this.#focus,
+    );
+    strokeLinks(this.#context, touching, {
+      alpha: this.#dim * (this.#trail.length > 0 ? 0.6 : 1),
+      color: this.#trail.length > 0 ? this.#palette.ink : this.#palette.accent,
+      width: 1.4 / k,
+    });
+  }
+
+  #drawNodes(focused: boolean): void {
+    const context = this.#context;
+    const palette = this.#palette;
+    const pen = { context, palette };
+    const { k } = this.#transform;
     for (const node of this.#nodes) {
       context.globalAlpha = this.#alpha(node);
       const lit = node.kind !== "note" || (focused && node.id === this.#focus);
@@ -596,12 +615,6 @@ export class GraphCanvas {
         context.stroke();
       }
     }
-
-    drawDraft(pen, this.#byId, { draft: this.#draft, zoom: k });
-    this.#context.setTransform(this.#ratio, 0, 0, this.#ratio, 0, 0);
-    const tabs = this.#stopTabs();
-    this.#drawLabels(tabs);
-    drawStopTabs(pen, tabs, STOP_LOOK);
   }
 
   #drawTrail(): void {
@@ -654,24 +667,41 @@ export class GraphCanvas {
     placeLabels(items, placed, this.#height);
   }
 
+  #offScreen(sx: number, sy: number): boolean {
+    const margin = 220;
+    return sx < -margin || sy < -margin || sx > this.#width + margin || sy > this.#height + margin;
+  }
+
+  #strong(node: LayoutNode, scene: LabelScene): boolean {
+    return (
+      namedAlways(node, this.#selected) ||
+      this.#marked(node.id) ||
+      (scene.focused && this.#inFocus(node.id)) ||
+      (scene.showMatches && this.#matches?.has(node.id) === true)
+    );
+  }
+
+  #rank(node: LayoutNode, strong: boolean): number {
+    const order = [
+      node.id === this.#selected,
+      this.#trail.includes(node.id),
+      this.#cited.has(node.id),
+      strong,
+    ].indexOf(true);
+    return order === -1 ? 4 : order;
+  }
+
   #labelItem(node: LayoutNode, scene: LabelScene): LabelItem | null {
     const context = this.#context;
     const pen = { context, palette: this.#palette };
     const { k, x, y } = this.#transform;
-    const margin = 220;
     const sx = (node.x ?? 0) * k + x;
     const sy = (node.y ?? 0) * k + y;
-    if (sx < -margin || sy < -margin || sx > this.#width + margin || sy > this.#height + margin) {
-      return null;
-    }
+    if (this.#offScreen(sx, sy)) return null;
     const label = this.#labels.get(node.id);
     if (label === undefined) return null;
-    const { focused, taken } = scene;
-    const strong =
-      namedAlways(node, this.#selected) ||
-      this.#marked(node.id) ||
-      (focused && this.#inFocus(node.id)) ||
-      (scene.showMatches && this.#matches?.has(node.id) === true);
+    const { focused } = scene;
+    const strong = this.#strong(node, scene);
     const base = this.#alpha(node);
     const textAlpha = Math.max(scene.fade, liftOf(strong, focused, this.#dim)) * base;
     const showText = textAlpha >= 0.02 && (strong || base >= GHOST);
@@ -681,32 +711,18 @@ export class GraphCanvas {
     const lines = showText ? this.#text.lines(node.id, label.text, font) : [];
     const callWidth = call === null ? 0 : this.#text.callWidth(call);
     const width = Math.max(callWidth, showText ? this.#text.textWidth(node.id, lines, font) : 0);
-    const below = sy + node.radius * k + 4;
     const callSpace = call === null ? 0 : CALL_HEIGHT + 3;
     const height = callSpace + lines.length * LINE_HEIGHT;
-    const fits = (at: number) => {
-      const cx = labelCenter(
-        { sx, width, top: at, bottom: at + height },
-        this.#keepClear,
-        this.#width,
-      );
-      const box = { left: cx - width / 2, right: cx + width / 2, top: at, bottom: at + height };
-      return at + height <= this.#height - 2 && !taken.some((other) => overlaps(other, box));
-    };
-    const above = Math.max(2, sy - node.radius * k - 16 - STOP_HEIGHT - height);
-    const flip = node.id === this.#selected && !fits(below) && fits(above);
-    const top = flip ? above : below;
+    const top = labelTop(
+      { sx, sy, radius: node.radius * k, mayFlip: node.id === this.#selected },
+      { width, height },
+      { keepClear: this.#keepClear, taken: scene.taken, width: this.#width, height: this.#height },
+    );
     const bottom = top + height;
     const cx = labelCenter({ sx, width, top, bottom }, this.#keepClear, this.#width);
     const box: Box = { left: cx - width / 2 - 2, right: cx + width / 2 + 2, top, bottom };
-    const order = [
-      node.id === this.#selected,
-      this.#trail.includes(node.id),
-      this.#cited.has(node.id),
-      strong,
-    ].indexOf(true);
     return {
-      rank: order === -1 ? 4 : order,
+      rank: this.#rank(node, strong),
       box,
       draw: () => {
         if (call !== null) {

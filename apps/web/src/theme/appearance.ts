@@ -66,7 +66,7 @@ const show = (systemDark?: boolean) => {
     settle(paint(PAINT_CONFIG, chosen, systemDark));
   };
   const quiet = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (quiet || document.startViewTransition === undefined) {
+  if (quiet || !("startViewTransition" in document)) {
     apply();
     return;
   }

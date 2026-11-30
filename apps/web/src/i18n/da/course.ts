@@ -2,7 +2,7 @@ import type { courseMessages as english } from "../en/course.ts";
 import { count, numbers } from "./format.ts";
 
 const dayName = (part: string) => {
-  const match = /^(\d+)\.(\d+)$/.exec(part);
+  const match = /^(\d+)\.(\d+)$/u.exec(part);
   return match === null ? `Lektion ${part}` : `Uge ${match[1]} · Dag ${match[2]}`;
 };
 

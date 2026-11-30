@@ -1,6 +1,8 @@
 import { type Box, overlaps, stopBox } from "./canvasGeometry.ts";
 import type { Pen } from "./canvasPalette.ts";
 
+export const STOP_HEIGHT = 17;
+
 export const drawTrailLine = (
   context: CanvasRenderingContext2D,
   points: ReadonlyArray<readonly [number, number]>,

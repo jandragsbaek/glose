@@ -277,22 +277,22 @@ const segmenter = new Intl.Segmenter(undefined, { granularity: "sentence" });
 const plain = (markdown: string) =>
   markdown
     .replace(WIKILINK, (_, inner: string) => parseWikilink(inner).label)
-    .replace(/^\s*(?:[-*+]|\d+[.)])\s+/, "")
-    .replace(/^>\s?(?:\[![^\]]*\][-+]?\s*)?/, "")
-    .replaceAll(/[*_`]/g, "")
-    .replaceAll(/\s+/g, " ")
+    .replace(/^\s*(?:[-*+]|\d+[.)])\s+/u, "")
+    .replace(/^>\s?(?:\[![^\]]*\][-+]?\s*)?/u, "")
+    .replaceAll(/[*_`]/gu, "")
+    .replaceAll(/\s+/gu, " ")
     .trim();
 
 export const sentenceLinking = (markdown: string, target: string): string | null => {
   const key = linkKey(target);
-  const lines = markdown.replace(MARKDOWN_CODE, "").split(/\r?\n/);
+  const lines = markdown.replace(MARKDOWN_CODE, "").split(/\r?\n/u);
   for (const line of lines) {
     for (const { segment } of segmenter.segment(line)) {
       const links = Array.from(segment.matchAll(WIKILINK), (match) =>
         linkKey(parseWikilink(match[1] ?? "").target),
       );
       if (!links.includes(key)) continue;
-      const words = plain(segment).replaceAll(/^[-–—:;,\s]+|[-–—:;,\s]+$/g, "");
+      const words = plain(segment).replaceAll(/^[-–—:;,\s]+|[-–—:;,\s]+$/gu, "");
       return words === "" || linkKey(words) === key ? null : words;
     }
   }

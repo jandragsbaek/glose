@@ -7,6 +7,7 @@ import {
   type Source,
 } from "@glose/contracts";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { constVoid } from "effect/Function";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef, useState } from "react";
 
@@ -151,7 +152,7 @@ function NotePage({
           node={node}
           source={source}
           linking={linkingOf(node, view, index)}
-          renderLink={wikilinks(index, () => {})}
+          renderLink={wikilinks(index, constVoid)}
           research={isNote ? research : null}
           linked={linkedKeys}
           onChanged={setUnsaved}
@@ -264,7 +265,7 @@ function NoteSide({
           {linked.length === 0 ? (
             <p className="empty">{t.graph.noLinks}</p>
           ) : (
-            <NodeList nodes={linked} onShow={() => {}} />
+            <NodeList nodes={linked} onShow={constVoid} />
           )}
         </div>
       </Panel>
