@@ -127,3 +127,10 @@ The lint rules and presets come from
 [`@jandragsbaek/oxlint-plugin`](https://github.com/jandragsbaek/oxlint-plugin), which is adapted
 from T3 Code under its MIT license. A rule learned here goes into that package, so other
 projects get it too.
+
+On top of the `tigerStyle` preset, `vite.config.ts` turns on Oxlint's `pedantic` category and some
+single rules from `restriction` (such as `complexity` at 20). The rules in `vite.config.ts` that are
+set to `off` conflict with Effect or React forms, or repeat a rule that a preset already has. For
+example, `no-redeclare` rejects a Schema and its type with the same name. `unicorn/throw-new-error`
+rewrites `Schema.TaggedError`. `unicorn/no-useless-undefined` conflicts with `consistent-return`.
+Oxlint's other `style` and `restriction` rules stay off.
