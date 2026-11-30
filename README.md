@@ -133,4 +133,6 @@ single rules from `restriction` (such as `complexity` at 20). The rules in `vite
 set to `off` conflict with Effect or React forms, or repeat a rule that a preset already has. For
 example, `no-redeclare` rejects a Schema and its type with the same name. `unicorn/throw-new-error`
 rewrites `Schema.TaggedError`. `unicorn/no-useless-undefined` conflicts with `consistent-return`.
-Oxlint's other `style` and `restriction` rules stay off.
+`unicorn/prefer-top-level-await` reads `Effect.catch` as a Promise `catch`, and
+`typescript/no-invalid-void-type` rejects `void` type arguments such as `FiberHandle.make<void,
+never>()`. Oxlint's other `style` and `restriction` rules stay off.
