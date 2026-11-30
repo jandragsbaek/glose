@@ -250,7 +250,7 @@ function WritingGroup({
               ids={{ session: session.id, point: point.id }}
               session={session}
               point={point}
-              ensure={async () => ({ session: session.id, point: point.id })}
+              ensure={() => Promise.resolve({ session: session.id, point: point.id })}
               onSaved={() => undefined}
               onClose={() => undefined}
               closeLabel={t.extraction.drop}

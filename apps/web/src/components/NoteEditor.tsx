@@ -23,7 +23,7 @@ import {
   toggleEmphasis,
 } from "./proseFormatting.ts";
 
-const LINK = /\[\[[^[\]\n]+\]\]/g;
+const LINK = /\[\[[^[\]\n]+\]\]/gu;
 const BAR_ROOM = 40;
 
 const FORMAT: Record<FormatCommand, (view: EditorView) => boolean> = {

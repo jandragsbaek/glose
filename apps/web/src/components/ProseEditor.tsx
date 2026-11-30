@@ -2,9 +2,19 @@ import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { Compartment, EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView, keymap, placeholder as placeholderText } from "@codemirror/view";
 import type { TryGroup } from "@glose/contracts";
-import type { Dispatch, Ref, RefObject, SetStateAction } from "react";
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import {
+  type Dispatch,
+  type Ref,
+  type RefObject,
+  type SetStateAction,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
+import { cssPixels } from "./cssPixels.ts";
 import type { OverviewLine } from "./overviewMap.ts";
 import { flaggedField, referenceAt, referenceMarks, setFlagged } from "./proseReferences.ts";
 import { FormatBar, type FormatCommand, type FormatState } from "./FormatBar.tsx";
@@ -270,7 +280,7 @@ const linesOf = (editor: EditorView, node: HTMLDivElement): ProseLines => {
   }
   const first = editor.contentDOM.querySelector(".cm-line");
   const style = first === null ? null : getComputedStyle(first);
-  const inset = style === null ? 0 : parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+  const inset = style === null ? 0 : cssPixels(style.paddingLeft) + cssPixels(style.paddingRight);
   return {
     lines,
     columns: (editor.contentDOM.clientWidth - inset) / editor.defaultCharacterWidth,

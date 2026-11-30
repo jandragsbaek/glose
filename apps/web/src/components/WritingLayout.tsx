@@ -182,9 +182,11 @@ function useKeepPlace(placeRef: React.RefObject<PlaceInText | null>, input: Desk
     placeRef.current = null;
     if (kept === null) return;
     keepPlace(kept, editor.current, editorBox.current);
-    window.requestAnimationFrame(() =>
-      window.requestAnimationFrame(() => keepPlace(kept, editor.current, editorBox.current)),
-    );
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        keepPlace(kept, editor.current, editorBox.current);
+      });
+    });
     if (kept.refocus) {
       if (mode === "write") editor.current?.focus();
       else document.querySelector<HTMLElement>(".desk-bar__graph")?.focus();

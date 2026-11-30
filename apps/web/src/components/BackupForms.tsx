@@ -9,7 +9,7 @@ import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { CircleAlert } from "lucide-react";
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { type SubmitEvent, type ReactNode, useId, useState } from "react";
 
 import { useT } from "../i18n/I18n.tsx";
 import { disconnectGitHubAtom } from "../state/github.ts";
@@ -125,7 +125,7 @@ export function RepositoryForm({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<RemoteRefusedReason | "failed" | "invalid" | null>(null);
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const trimmed = name.trim();
     if (!GITHUB_REPOSITORY_NAME.test(trimmed)) {
@@ -187,7 +187,7 @@ export function RemoteForm({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<RemoteRefusedReason | "failed" | null>(null);
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (url.trim() === "") return;
     setBusy(true);

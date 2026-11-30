@@ -2,7 +2,7 @@ import { useAtomSet } from "@effect/atom-react";
 import { DAYS_A_WEEK, MOST_LESSONS_A_WEEK } from "@glose/contracts";
 import * as Exit from "effect/Exit";
 import { CircleAlert, Minus, Plus } from "lucide-react";
-import { type FormEvent, type RefObject, useId, useRef, useState } from "react";
+import { type SubmitEvent, type RefObject, useId, useRef, useState } from "react";
 
 import { type Course, weekDay } from "../domain/course.ts";
 import { useT } from "../i18n/I18n.tsx";
@@ -184,7 +184,7 @@ export function CourseLeaf({
   const { saved, value, invalid, busy, status, problem, shown, change } = week;
   const unchanged = shown === saved && course.lessonsAWeek !== null;
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (busy) return;
     if (shown === null) {

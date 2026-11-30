@@ -4,7 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import { type FormEvent, type RefObject, useId, useRef, useState } from "react";
+import { type SubmitEvent, type RefObject, useId, useRef, useState } from "react";
 
 import {
   type ArticleField,
@@ -56,7 +56,7 @@ interface ArticleRefs {
   readonly wayInRef: RefObject<HTMLDivElement | null>;
 }
 
-const yearOf = (published: string) => /\b(\d{4})\b/.exec(published)?.[1] ?? null;
+const yearOf = (published: string) => /\b(\d{4})\b/u.exec(published)?.[1] ?? null;
 
 const lackingOf = (values: ArticleValues, year: string | null): ReadonlyArray<ArticleField> => [
   ...(["familyName", "title"] as const).filter((name) => values[name].trim() === ""),
@@ -77,7 +77,7 @@ const articlePayload = (
     familyName: values.familyName.trim(),
     givenName: blank(values.givenName),
     otherAuthors: values.otherAuthors
-      .split(/\n/)
+      .split(/\n/u)
       .map((name) => name.trim())
       .filter((name) => name !== ""),
     title: values.title.trim(),
@@ -276,7 +276,7 @@ function useSaveArticle({
   const importText = useAtomSet(importTextAtom, { mode: "promiseExit" });
   const { setMissing, setSubmitProblem, setBusy } = form;
 
-  return async (event: FormEvent) => {
+  return async (event: SubmitEvent) => {
     event.preventDefault();
     const { text, pasting } = way;
     if (text === null) {
@@ -401,7 +401,7 @@ function DetailsForm({
   readonly fromPaste: boolean;
   readonly chosen: boolean;
   readonly reading: boolean;
-  readonly onSubmit: (event: FormEvent) => void;
+  readonly onSubmit: (event: SubmitEvent) => void;
 }) {
   const t = useT();
   return (

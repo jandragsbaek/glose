@@ -20,7 +20,7 @@ export interface OverviewPicture {
 import { headingOf } from "../domain/writing.ts";
 
 const REFERENCE_AS_NUMBER = "\u0001\u0001";
-const REFERENCE_TOKEN = /\s?\[\[[^\]\n]*\]\](?:\{[^}\n]*\})?/g;
+const REFERENCE_TOKEN = /\s?\[\[[^\]\n]*\]\](?:\{[^}\n]*\})?/gu;
 const HEADING_SIZE_OVER_TEXT = { h2: 22 / 16, h3: 18 / 16 } as const;
 
 const kindOf = (line: string): "h2" | "h3" | "p" | null => {
@@ -34,14 +34,14 @@ const shownText = (line: string) =>
   line
     .slice(headingOf(line)?.marker ?? 0)
     .replaceAll(REFERENCE_TOKEN, REFERENCE_AS_NUMBER)
-    .replaceAll(/\*+/g, "");
+    .replaceAll(/\*+/gu, "");
 
 const wrapRows = (text: string, columns: number): ReadonlyArray<readonly [number, number]> => {
   const width = Math.max(1, Math.floor(columns));
   const rows: Array<readonly [number, number]> = [];
   let start = -1;
   let end = -1;
-  for (const word of text.matchAll(/\S+/g)) {
+  for (const word of text.matchAll(/\S+/gu)) {
     let from = word.index;
     const to = from + word[0].length;
     if (start >= 0 && to - start <= width) {

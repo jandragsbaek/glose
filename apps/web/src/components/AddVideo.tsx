@@ -5,7 +5,7 @@ import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import { CircleAlert } from "lucide-react";
-import { type FormEvent, type RefObject, useId, useRef, useState } from "react";
+import { type SubmitEvent, type RefObject, useId, useRef, useState } from "react";
 
 import type { Messages } from "../i18n/en.ts";
 import { useT } from "../i18n/I18n.tsx";
@@ -332,7 +332,7 @@ function useSaveVideo({
   const [failure, setFailure] = useState<Say | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const found = fieldProblems(details.values);
     const url = finder.address.trim();

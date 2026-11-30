@@ -3,7 +3,7 @@ import type { BookPassage } from "@glose/contracts";
 import { Link } from "@tanstack/react-router";
 import * as Exit from "effect/Exit";
 import { Check, TriangleAlert } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { type SubmitEvent, useId, useState } from "react";
 
 import { useT } from "../i18n/I18n.tsx";
 import { deletePassageAtom, updatePassageAtom } from "../state/passages.ts";
@@ -210,7 +210,7 @@ function usePassageEdit(source: string, passage: BookPassage, onDone: () => void
   const [failed, setFailed] = useState(false);
   const update = useAtomSet(updatePassageAtom, { mode: "promiseExit" });
 
-  const save = async (event: FormEvent) => {
+  const save = async (event: SubmitEvent) => {
     event.preventDefault();
     if (words.trim() === "") return;
     setBusy(true);

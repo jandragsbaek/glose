@@ -4,7 +4,7 @@ import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import { Check, Link2 } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { type SubmitEvent, useId, useState } from "react";
 
 import { wordCount } from "../domain/source.ts";
 import { useT } from "../i18n/I18n.tsx";
@@ -51,7 +51,7 @@ const usePointSave = (session: Session, point: Point, draft: PointDraft) => {
   const { title, text, aiText, page, added } = draft;
   const canSave = !busy && title.trim() !== "" && text.trim() !== "";
 
-  const save = async (event: FormEvent) => {
+  const save = async (event: SubmitEvent) => {
     event.preventDefault();
     if (!canSave) return;
     setBusy(true);
@@ -396,4 +396,4 @@ export function WritePoint({
 }
 
 const paragraphCount = (text: string) =>
-  text.split(/\n[ \t]*\n/).filter((paragraph) => paragraph.trim() !== "").length;
+  text.split(/\n[ \t]*\n/u).filter((paragraph) => paragraph.trim() !== "").length;

@@ -34,7 +34,7 @@ import { movePencilMemory, useDeskPencil } from "./WritingPencil.tsx";
 import { useWritingSave } from "./WritingSave.ts";
 import { useDeskWebLink } from "./WritingWebLink.tsx";
 
-const fileNameOf = (file: string) => file.split(/[\\/]/).pop() ?? file;
+const fileNameOf = (file: string) => file.split(/[\\/]/u).pop() ?? file;
 
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 

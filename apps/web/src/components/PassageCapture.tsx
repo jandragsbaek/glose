@@ -38,8 +38,9 @@ const writeDraft = (source: string, words: string) => {
   try {
     if (words === "") window.localStorage.removeItem(draftKey(source));
     else window.localStorage.setItem(draftKey(source), words);
+    return true;
   } catch {
-    return;
+    return false;
   }
 };
 

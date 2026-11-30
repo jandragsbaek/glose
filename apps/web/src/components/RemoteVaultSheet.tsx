@@ -10,7 +10,7 @@ import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { CircleAlert, Waypoints } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { type SubmitEvent, useId, useState } from "react";
 
 import { useT } from "../i18n/I18n.tsx";
 import {
@@ -157,7 +157,7 @@ function RepositoryStep({
   const current = chosen ?? repositories.find((repository) => repository.vault)?.url ?? null;
   const picked = repositories.find((repository) => repository.url === current) ?? null;
 
-  const submit = (event: FormEvent) => {
+  const submit = (event: SubmitEvent) => {
     event.preventDefault();
     if (picked !== null) onChoose({ url: picked.url, repository: picked });
   };
@@ -305,7 +305,7 @@ function useRemoteCheck(onChoose: (chosen: ChosenRemote) => void) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<VaultRemoteUnavailableReason | "failed" | null>(null);
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const trimmed = url.trim();
     if (trimmed === "") return;

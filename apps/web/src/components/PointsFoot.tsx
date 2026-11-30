@@ -2,7 +2,7 @@ import { useAtomSet } from "@effect/atom-react";
 import type { Point, Session } from "@glose/contracts";
 import * as Exit from "effect/Exit";
 import { Plus } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { type SubmitEvent, useId, useState } from "react";
 
 import { useT } from "../i18n/I18n.tsx";
 import { addPointAtom, restorePointAtom, sendMessageAtom } from "../state/sessions.ts";
@@ -29,7 +29,7 @@ export function PointsFoot({
   const restore = useAtomSet(restorePointAtom, { mode: "promiseExit" });
   const send = useAtomSet(sendMessageAtom, { mode: "promiseExit" });
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (title.trim() === "") return;
     const exit = await add({ payload: { id: session.id, title } });
@@ -116,7 +116,7 @@ function AddPointForm({
   readonly title: string;
   readonly failed: boolean;
   readonly onTitle: (title: string) => void;
-  readonly onSubmit: (event: FormEvent) => void;
+  readonly onSubmit: (event: SubmitEvent) => void;
   readonly onCancel: () => void;
 }) {
   const t = useT();

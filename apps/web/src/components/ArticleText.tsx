@@ -25,7 +25,7 @@ interface TextProps {
   readonly skipTitle: string;
 }
 
-const isRemote = (src: string) => /^(https?:)?\/\//i.test(src) || src.startsWith("data:image/");
+const isRemote = (src: string) => /^(https?:)?\/\//iu.test(src) || src.startsWith("data:image/");
 
 type Messages = ReturnType<typeof useT>;
 

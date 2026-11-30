@@ -30,12 +30,12 @@ const isToday = (date: Date) => dayOf(date) === dayOf(new Date());
 
 export const remotePlace = (url: string): { label: string; href: string | null } => {
   const github =
-    /^https:\/\/github\.com\/([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i.exec(url) ??
-    /^(?:ssh:\/\/)?git@github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?$/i.exec(url);
+    /^https:\/\/github\.com\/([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/iu.exec(url) ??
+    /^(?:ssh:\/\/)?git@github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?$/iu.exec(url);
   if (github !== null) {
     return { label: `github.com/${github[1]}`, href: `https://github.com/${github[1]}` };
   }
-  return { label: url.replace(/^https?:\/\//i, ""), href: null };
+  return { label: url.replace(/^https?:\/\//iu, ""), href: null };
 };
 
 function Place({ url }: { readonly url: string }) {
@@ -49,7 +49,7 @@ function Place({ url }: { readonly url: string }) {
   );
 }
 
-const usesGitHubSignIn = (url: string) => /^https:\/\/github\.com\//i.test(url);
+const usesGitHubSignIn = (url: string) => /^https:\/\/github\.com\//iu.test(url);
 
 function useVersions() {
   return AsyncResult.getOrElse(useAtomValue(versionsStatusAtom), () => null);

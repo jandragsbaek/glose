@@ -3,7 +3,13 @@ import { BOOK_TEXT_DETAILS, courseVideoExtension, type ImportText } from "@glose
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import { type FormEvent, type RefObject, useId, useRef, useState } from "react";
+import {
+  type SubmitEvent as ReactSubmitEvent,
+  type RefObject,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import { type Course, type Shelf, slotAfter } from "../domain/course.ts";
 import { isMarkdownName, lessonTitle, partFromName } from "../domain/importText.ts";
@@ -101,7 +107,7 @@ const titleErrorOf = (problems: ReadonlySet<Problem>, t: Messages) => {
   return problems.has("title") ? t.course.needTitle : undefined;
 };
 
-const isThen = (event: FormEvent) => {
+const isThen = (event: ReactSubmitEvent) => {
   const native = event.nativeEvent;
   return native instanceof SubmitEvent && native.submitter?.dataset["then"] === "";
 };
@@ -346,7 +352,7 @@ export function AddCourseDay(props: AddDayProps) {
   const { next, submit } = useSubmitDay(props, day, refs);
   const locked = day.busy !== null;
 
-  const onSubmit = (event: FormEvent) => {
+  const onSubmit = (event: ReactSubmitEvent) => {
     event.preventDefault();
     void submit(isThen(event));
   };

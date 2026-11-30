@@ -8,11 +8,11 @@ import {
 } from "@glose/contracts";
 import * as Exit from "effect/Exit";
 import { BookOpen, Check } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { type SubmitEvent, useId, useState } from "react";
 
 import { useT } from "../i18n/I18n.tsx";
 import { answerProbeAtom, askHintAtom } from "../state/sessions.ts";
-import { AnswerView, Judgment } from "./ProbeRows.tsx";
+import { AnswerView, Judgment } from "./ProbeJudgment.tsx";
 import { type AnswerDraft, answerParts, useAnswerDraft } from "./ProbeAnswer.tsx";
 import { ChoiceOptions, SureChoice } from "./ProbeChoice.tsx";
 import { IS_MAC, MessageText } from "./Session.tsx";
@@ -77,9 +77,7 @@ export function Deeper({
           {t.reader.margin.understood}
         </p>
       ) : null}
-      {openHere && open !== null ? (
-        <DeeperAnswer session={probe} question={open} draft={draft} />
-      ) : null}
+      {openHere ? <DeeperAnswer session={probe} question={open} draft={draft} /> : null}
     </div>
   );
 }
@@ -276,7 +274,7 @@ const useDeeperAnswer = (
   const choice = question.choice;
   const ready = !session.working;
   const canSend = ready && (choice === undefined ? text.trim() !== "" : draft.choice.length > 0);
-  const submit = async (teachMe: boolean, event?: FormEvent) => {
+  const submit = async (teachMe: boolean, event?: SubmitEvent) => {
     event?.preventDefault();
     if (!ready || (!teachMe && !canSend)) return;
     const exit = await send({

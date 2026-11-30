@@ -258,7 +258,7 @@ const asText = (value: PropertyValue): string =>
 
 const linkedNode = (value: PropertyValue, index: GraphIndex): GraphNode | undefined => {
   if (typeof value !== "string") return undefined;
-  const match = /^\s*\[\[([^[\]\n]+)\]\]\s*$/.exec(value);
+  const match = /^\s*\[\[([^[\]\n]+)\]\]\s*$/u.exec(value);
   if (match === null) return undefined;
   return index.byKey.get(linkKey(parseWikilink(match[1] ?? "").target));
 };

@@ -17,7 +17,7 @@ export type PublishState =
   | { readonly kind: "failed" };
 
 export const isMac = () =>
-  /mac|iphone|ipad/i.test(navigator.platform === "" ? navigator.userAgent : navigator.platform);
+  /mac|iphone|ipad/iu.test(navigator.platform === "" ? navigator.userAgent : navigator.platform);
 
 export const saveLabel = (t: Messages, saveState: SaveState, pending: boolean) => {
   if (saveState === "saving") return t.writing.saving;

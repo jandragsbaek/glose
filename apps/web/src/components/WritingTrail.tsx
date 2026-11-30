@@ -210,9 +210,8 @@ function TrailStart({
   );
 }
 
-const linkRenderer =
-  (index: GraphIndex, onOpen: TrailOpened) =>
-  (part: WikilinkPart): ReactNode => {
+const linkRenderer = (index: GraphIndex, onOpen: TrailOpened) => {
+  const link = (part: WikilinkPart): ReactNode => {
     const target = index.byKey.get(linkKey(part.target));
     return target === undefined ? (
       <MissingLink key={part.at} name={part.target} label={part.label} />
@@ -232,6 +231,8 @@ const linkRenderer =
       </Link>
     );
   };
+  return link;
+};
 
 function ReaderSource({
   node,

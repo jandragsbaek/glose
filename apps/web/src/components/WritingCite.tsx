@@ -51,6 +51,22 @@ const matchOrder =
     return byText(a.node.id, b.node.id);
   };
 
+const pickedCite = (
+  matches: ReadonlyArray<Match>,
+  slip: { readonly target: CiteTarget; readonly active: string | null },
+  current: string,
+) => {
+  const { editing } = slip.target;
+  const { active } = slip;
+  const picked = matches.find((match) => match.key === linkKey(active ?? ""))?.node ?? null;
+  const missing =
+    editing !== null && picked === null && linkKey(active ?? "") === current
+      ? editing.target
+      : null;
+  const chosen = picked ?? (missing === null ? (matches[0]?.node ?? null) : null);
+  return { missing, chosen };
+};
+
 const chooseCite = (slip: {
   readonly target: CiteTarget;
   readonly nodes: ReadonlyArray<GraphNode>;
@@ -65,7 +81,7 @@ const chooseCite = (slip: {
   const { entries, sourceOf } = slipIndex(slip.nodes, slip.sources);
   const current = linkKey(editing?.target ?? "");
   const first = new Set(slip.cited.map(linkKey));
-  const words = slip.query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const words = slip.query.toLocaleLowerCase().split(/\s+/u).filter(Boolean);
   const matches: ReadonlyArray<Match> = entries
     .flatMap((entry): ReadonlyArray<Match> => {
       if (entry.node.kind === "person") return [];
@@ -76,12 +92,7 @@ const chooseCite = (slip: {
     })
     .sort(matchOrder(current, first, words.length > 0))
     .slice(0, MAX_MATCHES);
-  const picked = matches.find((match) => match.key === linkKey(slip.active ?? ""))?.node ?? null;
-  const missing =
-    editing !== null && picked === null && linkKey(slip.active ?? "") === current
-      ? editing.target
-      : null;
-  const chosen = picked ?? (missing === null ? (matches[0]?.node ?? null) : null);
+  const { missing, chosen } = pickedCite(matches, slip, current);
   const ownPage = chosen?.kind === "note" ? chosen.page : null;
   const chosenVideo = chosen !== null && sourceOf(chosen)?.kind === "video";
   const carried = slip.inherited && chosen !== null && linkKey(chosen.id) !== current;

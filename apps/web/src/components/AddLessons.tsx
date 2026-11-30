@@ -3,7 +3,7 @@ import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { type FormEvent, type RefObject, useId, useRef, useState } from "react";
+import { type SubmitEvent, type RefObject, useId, useRef, useState } from "react";
 
 import { partByOrder } from "../domain/importText.ts";
 import type { Messages } from "../i18n/en.ts";
@@ -266,7 +266,7 @@ function useSubmitLessons(
     return addFrom(0, 0, 0);
   };
 
-  return async (event: FormEvent) => {
+  return async (event: SubmitEvent) => {
     event.preventDefault();
     if (busy.isBusy() || files.reading) return;
     if (files.choosing && list.lessons.length > 0) files.setChoosing(false);

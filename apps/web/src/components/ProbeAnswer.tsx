@@ -1,7 +1,14 @@
 import { useAtomSet } from "@effect/atom-react";
 import type { Confidence, Session, SessionEntry } from "@glose/contracts";
 import * as Exit from "effect/Exit";
-import { type FormEvent, type KeyboardEvent, type RefObject, useId, useRef, useState } from "react";
+import {
+  type SubmitEvent,
+  type KeyboardEvent,
+  type RefObject,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 
 import { useT } from "../i18n/I18n.tsx";
@@ -228,7 +235,7 @@ function useAnswerSend({
   const ready = !session.working;
   const canSend = ready && (choice === undefined ? text.trim() !== "" : draft.choice.length > 0);
 
-  const submit = async (teachMe: boolean, event?: FormEvent) => {
+  const submit = async (teachMe: boolean, event?: SubmitEvent) => {
     event?.preventDefault();
     if (!ready || (!teachMe && !canSend)) return;
     const exit = await send({
@@ -345,7 +352,7 @@ function useTalkSend({
   const retry = useAtomSet(retrySessionAtom);
   const canSend = !session.working && text.trim() !== "";
 
-  const submit = async (event?: FormEvent) => {
+  const submit = async (event?: SubmitEvent) => {
     event?.preventDefault();
     if (!canSend) return;
     const exit = await send({
