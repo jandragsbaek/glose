@@ -61,11 +61,11 @@ export const readNote = (view: GraphView, name: string) => {
   const linkedFrom = view.links
     .filter((link) => link.to === node.id)
     .map((link) => link.from)
-    .sort(
-      (a, b) =>
-        Number(linksBack.has(b)) - Number(linksBack.has(a)) ||
-        changed(byId.get(b)).localeCompare(changed(byId.get(a))),
-    );
+    .sort((a, b) => {
+      const linkedBack = Number(linksBack.has(b)) - Number(linksBack.has(a));
+      if (linkedBack !== 0) return linkedBack;
+      return changed(byId.get(b)).localeCompare(changed(byId.get(a)));
+    });
   return {
     name: node.id,
     kind: node.kind,

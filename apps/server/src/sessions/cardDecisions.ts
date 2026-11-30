@@ -8,6 +8,18 @@ import { type Live, type Load, patch } from "./liveSession.ts";
 import { proposalsOf, quoted, setProposal } from "./sessionEntries.ts";
 import type { SessionStore } from "./sessionStore.ts";
 
+const openProposal = Effect.fn("Sessions.openProposal")(function* (
+  session: Live,
+  proposalId: string,
+) {
+  const view = yield* SubscriptionRef.get(session.view);
+  const proposal = proposalsOf(view.entries).find((other) => other.id === proposalId);
+  if (proposal === undefined || proposal.state !== "open") {
+    return yield* new ProposalNotOpen({ id: view.id, proposal: proposalId });
+  }
+  return { proposal, subject: view.subject };
+});
+
 export const make = Effect.fn("Sessions.makeCardDecisions")(function* ({
   load,
   save,
@@ -18,18 +30,6 @@ export const make = Effect.fn("Sessions.makeCardDecisions")(function* ({
   readonly deciding: Semaphore.Semaphore;
 }) {
   const cards = yield* Cards.Cards;
-
-  const openProposal = Effect.fn("Sessions.openProposal")(function* (
-    session: Live,
-    proposalId: string,
-  ) {
-    const view = yield* SubscriptionRef.get(session.view);
-    const proposal = proposalsOf(view.entries).find((other) => other.id === proposalId);
-    if (proposal === undefined || proposal.state !== "open") {
-      return yield* new ProposalNotOpen({ id: view.id, proposal: proposalId });
-    }
-    return { proposal, subject: view.subject };
-  });
 
   const keepProposal = Effect.fn("Sessions.keepProposal")(
     function* ({

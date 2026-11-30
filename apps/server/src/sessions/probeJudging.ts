@@ -74,6 +74,11 @@ interface KeyedOption {
   readonly tests: string | null;
 }
 
+const trimmedTests = (tests: string | null) => {
+  const trimmed = tests?.trim() ?? "";
+  return trimmed === "" ? null : trimmed;
+};
+
 export const choiceKey = (
   select: ChoiceSelect,
   given: ReadonlyArray<KeyedOption>,
@@ -81,7 +86,7 @@ export const choiceKey = (
   const options = given.map((option) => ({
     text: option.text.trim(),
     right: option.right,
-    tests: option.tests?.trim() || null,
+    tests: trimmedTests(option.tests),
   }));
   if (options.length < 2 || options.length > MAX_OPTIONS) {
     return { error: `A choice question has 2 to ${MAX_OPTIONS} options.` };
@@ -109,33 +114,94 @@ export const choiceKey = (
 export const correctedKey = (
   choice: ProbeChoice,
   corrected: ReadonlyArray<{ readonly right: boolean; readonly tests: string | null }>,
-): ProbeChoice | { readonly error: string } =>
-  corrected.length === choice.options.length
-    ? choiceKey(
-        choice.select,
-        choice.options.map((text, index) => ({ text, ...corrected[index]! })),
-      )
-    : {
-        error: `corrected_options needs one entry for each of the ${choice.options.length} options, in order.`,
-      };
-
-const stateStep = (judgment: Judgment, answer: Answer) => {
-  switch (answerState(judgment, answer)) {
-    case "known":
-      return "No gap: move on to another topic.";
-    case "unconfirmed":
-      return "Right, but not confirmed: a guess, or a choice with no Reasoning. Do not count it known; later, ask about this topic again in another form, usually open.";
-    case "gap":
-      return "A gap: teach it with teach, then ask again with again_of.";
+): ProbeChoice | { readonly error: string } => {
+  const lengthError = {
+    error: `corrected_options needs one entry for each of the ${choice.options.length} options, in order.`,
+  };
+  if (corrected.length !== choice.options.length) return lengthError;
+  const keyed: Array<KeyedOption> = [];
+  for (const [index, text] of choice.options.entries()) {
+    const key = corrected[index];
+    if (key === undefined) return lengthError;
+    keyed.push({ text, ...key });
   }
+  return choiceKey(choice.select, keyed);
 };
 
-const nextStep = (again: boolean, judgment: Judgment, answer: Answer, open: number | null) =>
-  !again
-    ? stateStep(judgment, answer)
-    : open === null
-      ? `Judged again: say so in one sentence. ${stateStep(judgment, answer)}`
-      : `Judged again: say so in one sentence, and end your turn. Question ${open} stays open; after the user answers it, ${answerState(judgment, answer) === "gap" ? "teach this gap and ask about it again" : "go on"}.`;
+const stateStep = (judgment: Judgment, answer: Answer) => {
+  const state = answerState(judgment, answer);
+  if (state === "known") return "No gap: move on to another topic.";
+  if (state === "unconfirmed") {
+    return "Right, but not confirmed: a guess, or a choice with no Reasoning. Do not count it known; later, ask about this topic again in another form, usually open.";
+  }
+  return "A gap: teach it with teach, then ask again with again_of.";
+};
+
+interface Judged {
+  readonly again: boolean;
+  readonly judgment: Judgment;
+  readonly answer: Answer;
+  readonly open: number | null;
+}
+
+const nextStep = ({ again, judgment, answer, open }: Judged) => {
+  if (!again) return stateStep(judgment, answer);
+  if (open === null) return `Judged again: say so in one sentence. ${stateStep(judgment, answer)}`;
+  return `Judged again: say so in one sentence, and end your turn. Question ${open} stays open; after the user answers it, ${answerState(judgment, answer) === "gap" ? "teach this gap and ask about it again" : "go on"}.`;
+};
+
+interface JudgeAsked {
+  readonly entries: ReadonlyArray<SessionEntry>;
+  readonly asked: typeof JudgeArguments.Type;
+  readonly answer: Answer;
+  readonly again: boolean;
+  readonly corrected: ProbeChoice | undefined;
+}
+
+const withKey = (
+  entries: ReadonlyArray<SessionEntry>,
+  question: number,
+  corrected: ProbeChoice | undefined,
+): ReadonlyArray<SessionEntry> => {
+  if (corrected === undefined) return entries;
+  return entries.map((entry) =>
+    entry._tag === "ProbeQuestion" && entry.number === question
+      ? { ...entry, choice: corrected }
+      : entry,
+  );
+};
+
+const judgedOutcome = ({
+  entries,
+  asked,
+  answer,
+  again,
+  corrected,
+}: JudgeAsked): readonly [Outcome, ReadonlyArray<SessionEntry>] => {
+  const words = answerWords(answer);
+  const quote = asked.quote === null ? null : findQuote(words, asked.quote);
+  const judgment: Judgment = {
+    _tag: "ProbeJudgment",
+    question: asked.question,
+    reasoning: words === "" ? "none" : asked.reasoning_verdict,
+    reasoningWhy: asked.reasoning_why.trim(),
+    result: asked.result_verdict,
+    resultWhy: asked.result_why.trim(),
+    quote,
+  };
+  const after = [...withKey(entries, asked.question, corrected), judgment];
+  return [
+    {
+      shown: true,
+      ...(asked.quote !== null && quote === null
+        ? { note: "The quote is not in the user's words, so it is not shown." }
+        : {}),
+      next: nextStep({ again, judgment, answer, open: openQuestion(entries)?.number ?? null }),
+      ...topicsNow(after),
+    },
+    after,
+  ];
+};
 
 export const judgeAnswer = (
   entries: ReadonlyArray<SessionEntry>,
@@ -185,35 +251,5 @@ export const judgeAnswer = (
       entries,
     ];
   }
-  const words = answerWords(answer);
-  const quote = asked.quote === null ? null : findQuote(words, asked.quote);
-  const judgment: Judgment = {
-    _tag: "ProbeJudgment",
-    question: asked.question,
-    reasoning: words === "" ? "none" : asked.reasoning_verdict,
-    reasoningWhy: asked.reasoning_why.trim(),
-    result: asked.result_verdict,
-    resultWhy: asked.result_why.trim(),
-    quote,
-  };
-  const keyed =
-    corrected === undefined
-      ? entries
-      : entries.map((entry) =>
-          entry._tag === "ProbeQuestion" && entry.number === asked.question
-            ? { ...entry, choice: corrected }
-            : entry,
-        );
-  const after = [...keyed, judgment];
-  return [
-    {
-      shown: true,
-      ...(asked.quote !== null && quote === null
-        ? { note: "The quote is not in the user's words, so it is not shown." }
-        : {}),
-      next: nextStep(again, judgment, answer, openQuestion(entries)?.number ?? null),
-      ...topicsNow(after),
-    },
-    after,
-  ];
+  return judgedOutcome({ entries, asked, answer, again, corrected });
 };

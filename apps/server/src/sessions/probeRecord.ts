@@ -2,6 +2,7 @@ import {
   type Confidence,
   judgmentsOf,
   type Language,
+  type ProbeChoice,
   probeFindings,
   type ReasoningVerdict,
   type ResultVerdict,
@@ -116,6 +117,93 @@ const localDate = (time: number) => {
 const callout = (head: string, text: string) =>
   [head, ...text.split(/\r?\n/).map((line) => (line.trim() === "" ? ">" : `> ${line}`))].join("\n");
 
+type Labels = (typeof LABELS)[Language];
+type EntryOf<Tag extends SessionEntry["_tag"]> = Extract<SessionEntry, { _tag: Tag }>;
+
+const optionKey = (labels: Labels, choice: ProbeChoice, index: number) => {
+  if (choice.right?.includes(index) === true) return ` *(${labels.rightOption})*`;
+  const tests = choice.tests?.[index];
+  if (tests === undefined || tests === null || tests === "") return "";
+  return ` *(${labels.tests}: ${tests})*`;
+};
+
+const questionBlocks = (labels: Labels, entry: EntryOf<"ProbeQuestion">) => {
+  const blocks = [
+    `## ${labels.question}${entry.number} · ${entry.topic}${entry.paragraph === undefined ? "" : ` · ¶ ${entry.paragraph}`}${entry.again === null ? "" : ` (${labels.again(entry.again)})`}`,
+    entry.text,
+  ];
+  const { choice } = entry;
+  if (choice !== undefined) {
+    blocks.push(
+      choice.options
+        .map(
+          (option, index) =>
+            `${String.fromCharCode(65 + index)}. ${option}${optionKey(labels, choice, index)}`,
+        )
+        .join("\n"),
+    );
+  }
+  return blocks;
+};
+
+const answerBlocks = (labels: Labels, entry: EntryOf<"ProbeAnswer">) => {
+  const blocks: Array<string> = [];
+  if (entry.teachMe) blocks.push(`*${labels.teachMe}*`);
+  if (entry.reasoning !== "") blocks.push(`**${labels.reasoning}:** ${entry.reasoning}`);
+  if (entry.answer !== "") blocks.push(`**${labels.answer}:** ${entry.answer}`);
+  if (entry.choice !== undefined) {
+    const letters = entry.choice.map((index) => String.fromCharCode(65 + index));
+    blocks.push(`**${labels.choice}:** ${letters.join(", ")}`);
+  }
+  if (entry.confidence !== undefined) {
+    blocks.push(`**${labels.sure}:** ${labels.confidence[entry.confidence]}`);
+  }
+  return blocks;
+};
+
+const judgmentBlock = (
+  labels: Labels,
+  entry: EntryOf<"ProbeJudgment">,
+  entries: ReadonlyArray<SessionEntry>,
+) =>
+  callout(
+    `> [!ai] ${judgmentsOf(entries, entry.question)[0] === entry ? labels.judged : `${labels.judgedAgain} · ${labels.question}${entry.question}`}`,
+    [
+      `${labels.reasoningVerdicts[entry.reasoning]}. ${entry.reasoningWhy}`,
+      "",
+      `${labels.resultVerdicts[entry.result]}. ${entry.resultWhy}`,
+    ].join("\n"),
+  );
+
+const taughtBlock = (labels: Labels, entry: EntryOf<"ProbeTaught">) =>
+  callout(
+    `> [!ai] ${entry.kind === "gap" ? labels.taught : labels.intro} · ${entry.topic}`,
+    `${entry.text}\n\n*${entry.paragraph === undefined ? labels.checkCopy : labels.fromText(entry.paragraph)}*`,
+  );
+
+const entryBlocks = (
+  labels: Labels,
+  entry: SessionEntry,
+  entries: ReadonlyArray<SessionEntry>,
+): ReadonlyArray<string> => {
+  if (entry._tag === "ProbeQuestion") return questionBlocks(labels, entry);
+  if (entry._tag === "ProbeAnswer") return answerBlocks(labels, entry);
+  if (entry._tag === "ProbeHint") return [callout(`> [!ai] ${labels.hint}`, entry.text)];
+  if (entry._tag === "UserMessage") {
+    return [
+      `**${entry.question === undefined ? labels.you : `${labels.you} · ${labels.question}${entry.question}`}:** ${entry.text}`,
+    ];
+  }
+  if (entry._tag === "AiMessage") {
+    return entry.text.trim() === "" ? [] : [callout("> [!ai] AI", entry.text)];
+  }
+  if (entry._tag === "ProbePlan") return [`*${labels.plan}: ${entry.topics.join(" · ")}*`];
+  if (entry._tag === "ProbeJudgment") return [judgmentBlock(labels, entry, entries)];
+  if (entry._tag === "ProbeTaught") return [taughtBlock(labels, entry)];
+  if (entry._tag === "ProbeFocus") return [`*${labels.focus(entry.paragraph)}*`, `> ${entry.text}`];
+  return [];
+};
+
 export const renderRecord = (input: {
   readonly source: Pick<Source, "id" | "title">;
   readonly entries: ReadonlyArray<SessionEntry>;
@@ -131,84 +219,10 @@ export const renderRecord = (input: {
     ...(finished?._tag === "ProbeFinished" ? { finished: localDate(finished.at) } : {}),
     ai: true,
   };
-  const blocks: Array<string> = [`# ${labels.title(input.source.title)}`];
-  for (const entry of input.entries) {
-    switch (entry._tag) {
-      case "ProbeQuestion":
-        blocks.push(
-          `## ${labels.question}${entry.number} · ${entry.topic}${entry.paragraph === undefined ? "" : ` · ¶ ${entry.paragraph}`}${entry.again === null ? "" : ` (${labels.again(entry.again)})`}`,
-          entry.text,
-        );
-        if (entry.choice !== undefined) {
-          const { options, right, tests } = entry.choice;
-          blocks.push(
-            options
-              .map((option, index) => {
-                const key = right?.includes(index)
-                  ? ` *(${labels.rightOption})*`
-                  : tests?.[index]
-                    ? ` *(${labels.tests}: ${tests[index]})*`
-                    : "";
-                return `${String.fromCharCode(65 + index)}. ${option}${key}`;
-              })
-              .join("\n"),
-          );
-        }
-        break;
-      case "ProbeAnswer": {
-        if (entry.teachMe) blocks.push(`*${labels.teachMe}*`);
-        if (entry.reasoning !== "") blocks.push(`**${labels.reasoning}:** ${entry.reasoning}`);
-        if (entry.answer !== "") blocks.push(`**${labels.answer}:** ${entry.answer}`);
-        if (entry.choice !== undefined) {
-          const letters = entry.choice.map((index) => String.fromCharCode(65 + index));
-          blocks.push(`**${labels.choice}:** ${letters.join(", ")}`);
-        }
-        if (entry.confidence !== undefined) {
-          blocks.push(`**${labels.sure}:** ${labels.confidence[entry.confidence]}`);
-        }
-        break;
-      }
-      case "ProbeHint":
-        blocks.push(callout(`> [!ai] ${labels.hint}`, entry.text));
-        break;
-      case "UserMessage":
-        blocks.push(
-          `**${entry.question === undefined ? labels.you : `${labels.you} · ${labels.question}${entry.question}`}:** ${entry.text}`,
-        );
-        break;
-      case "AiMessage":
-        if (entry.text.trim() !== "") blocks.push(callout("> [!ai] AI", entry.text));
-        break;
-      case "ProbePlan":
-        blocks.push(`*${labels.plan}: ${entry.topics.join(" · ")}*`);
-        break;
-      case "ProbeJudgment":
-        blocks.push(
-          callout(
-            `> [!ai] ${judgmentsOf(input.entries, entry.question)[0] === entry ? labels.judged : `${labels.judgedAgain} · ${labels.question}${entry.question}`}`,
-            [
-              `${labels.reasoningVerdicts[entry.reasoning]}. ${entry.reasoningWhy}`,
-              "",
-              `${labels.resultVerdicts[entry.result]}. ${entry.resultWhy}`,
-            ].join("\n"),
-          ),
-        );
-        break;
-      case "ProbeTaught":
-        blocks.push(
-          callout(
-            `> [!ai] ${entry.kind === "gap" ? labels.taught : labels.intro} · ${entry.topic}`,
-            `${entry.text}\n\n*${entry.paragraph === undefined ? labels.checkCopy : labels.fromText(entry.paragraph)}*`,
-          ),
-        );
-        break;
-      case "ProbeFocus":
-        blocks.push(`*${labels.focus(entry.paragraph)}*`, `> ${entry.text}`);
-        break;
-      default:
-        break;
-    }
-  }
+  const blocks: Array<string> = [
+    `# ${labels.title(input.source.title)}`,
+    ...input.entries.flatMap((entry) => entryBlocks(labels, entry, input.entries)),
+  ];
   const findings = probeFindings(input.entries);
   if (findings.length > 0) {
     blocks.push(

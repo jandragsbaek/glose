@@ -1,4 +1,5 @@
 import {
+  type Article,
   findInArticle,
   type Language,
   type BookPassage,
@@ -6,6 +7,7 @@ import {
   plainNotes,
   plainStamps,
   type Point,
+  type PlainNotes,
   type PointLink,
   type SessionEntry,
   youtubeId,
@@ -68,9 +70,9 @@ export const kickoff = (language: Language): InputItem => ({
 
 export const isKickoff = (item: InputItem): boolean =>
   "role" in item &&
-  item.role === "developer" &&
-  typeof item.content === "string" &&
-  item.content.startsWith(KICKOFF);
+  item["role"] === "developer" &&
+  typeof item["content"] === "string" &&
+  item["content"].startsWith(KICKOFF);
 
 export const aboutMessage = (point: Point, text: string): string =>
   `(About point ${numberOf(point)}: "${point.title}")\n\n${text}`;
@@ -139,23 +141,30 @@ export interface Context {
   readonly probeWords: (entries: ReadonlyArray<SessionEntry>) => string;
 }
 
-export const tools = ({
-  sources,
-  graph,
-  passages,
-  source,
-  points,
-  propose,
-  addLinks,
-  setDraft,
-  probe,
-  probeSummary,
-  probeWords,
-}: Context): AgentTool[] => {
-  const resolver = graph.read.pipe(
-    Effect.map((view) => {
+type Resolve = (name: string | null) => string | null;
+
+type AskedPoint = (typeof ProposeArguments.Type)["points"][number];
+
+interface Origins {
+  readonly resolve: Resolve;
+  readonly freeText: string;
+  readonly notes: PlainNotes | null;
+  readonly probeText: string;
+  readonly article: Article | null;
+  readonly kept: ReadonlyArray<BookPassage>;
+}
+
+interface Found {
+  readonly inArticle: ReturnType<typeof findInArticle>;
+  readonly inPassage: ReturnType<typeof passageWith>;
+  readonly inNotes: ReturnType<typeof findInNotes>;
+}
+
+const resolverOf = (graph: Graph.Graph["Service"]) =>
+  graph.read.pipe(
+    Effect.map((view): Resolve => {
       const byKey = new Map(view.nodes.map((node) => [linkKey(node.id), node.id]));
-      return (name: string | null) => (name === null ? null : (byKey.get(linkKey(name)) ?? null));
+      return (name) => (name === null ? null : (byKey.get(linkKey(name)) ?? null));
     }),
     Effect.orElseSucceed(
       () =>
@@ -164,283 +173,324 @@ export const tools = ({
     ),
   );
 
-  const checkedLinks = (
-    resolve: (name: string | null) => string | null,
-    links: ReadonlyArray<{ readonly note: string; readonly why: string }>,
-  ) => {
-    const seen = new Set<string>();
-    return links.flatMap(({ note, why }) => {
-      const name = resolve(note);
-      if (name === null || seen.has(linkKey(name))) return [];
-      seen.add(linkKey(name));
-      return [{ note: name, why: why.trim(), added: false }];
-    });
-  };
-
-  return [
-    {
-      name: "read_source",
-      entry: "read-source",
-      description:
-        "Read the Source of this Session: its bibliographic data and the user's Free text about it.",
-      parameters: NO_ARGUMENTS,
-      run: () =>
-        sources.get(source).pipe(
-          Effect.map((found) => ({
-            ...describeSource(found),
-            freeText:
-              found.kind === "video"
-                ? plainStamps(found.freeText, youtubeId(found.url ?? ""))
-                : found.freeText,
-          })),
-          Effect.orElseSucceed(() => ({ error: "The Source could not be read." })),
-        ),
-    },
-    listSourcesTool(sources),
-    searchGraphTool(graph),
-    readNoteTool(graph),
-    readArticleTool(sources, source),
-    {
-      name: "read_probe",
-      entry: "read-probe",
-      description:
-        "Read the Probe of this Source: each question, the user's Reasoning and answer, how each was judged, and what the Probe found per topic.",
-      parameters: NO_ARGUMENTS,
-      run: () =>
-        probe.pipe(
-          Effect.map((entries) =>
-            entries === null ? { error: "This Source has no Probe yet." } : probeSummary(entries),
-          ),
-        ),
-    },
-    readPassagesTool(passages, source),
-    {
-      name: "list_points",
-      entry: null,
-      description:
-        "List the Points in this Session: number, title, where it comes from, and what the user did with it (open, kept, written as a Note, dropped).",
-      parameters: NO_ARGUMENTS,
-      run: () =>
-        points.pipe(
-          Effect.map((all) => ({
-            points: all.map((point) => ({
-              number: numberOf(point),
-              title: point.title,
-              origin: point.origin,
-              state: point.state,
-              note: point.note,
-              hasDraft: point.draft !== null,
-            })),
-          })),
-        ),
-    },
-    {
-      name: "propose_points",
-      entry: null,
-      description: `Show proposed Points to the user, each with a draft of its Note. The user keeps, edits or drops each one, and writes the kept ones as Notes from your draft or in their own words. At most ${MAX_POINTS} per call.`,
-      parameters: {
-        type: "object",
-        properties: {
-          points: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                title: {
-                  type: "string",
-                  description: "The claim, as a full sentence: the Note's title.",
-                },
-                origin: {
-                  type: "string",
-                  enum: ["free-text", "probe", "article", "passage", "ai"],
-                },
-                quote: nullable(
-                  "The exact words the Point comes from: the user's in the Free text or in their Reasoning or answers in the Probe, the text's own words for origin article, or a Passage's words for origin passage.",
-                ),
-                repeats: nullable("A Note that already says this Point."),
-                pulls_against_note: nullable("A Note that disagrees with this Point."),
-                pulls_against_why: nullable("How that Note and this Point disagree."),
-                links: LINK_ITEMS,
-                draft: {
-                  type: "string",
-                  description:
-                    "A draft of the Note's text: one to three short paragraphs, plain text. Glose marks it as AI text.",
-                },
-                timestamp: nullable(
-                  "For a Video: the timestamp the quoted words come after in the watch notes, such as 12:34. Null for other Sources.",
-                ),
-              },
-              required: [
-                "title",
-                "origin",
-                "quote",
-                "repeats",
-                "pulls_against_note",
-                "pulls_against_why",
-                "links",
-                "draft",
-                "timestamp",
-              ],
-              additionalProperties: false,
-            },
-          },
-        },
-        required: ["points"],
-        additionalProperties: false,
-      },
-      run: Effect.fn("Extraction.proposePoints")(function* (args: unknown) {
-        const asked = Option.getOrNull(decodePropose(args))?.points ?? [];
-        const resolve = yield* resolver;
-        const { freeText, notes } = yield* sources.get(source).pipe(
-          Effect.map((found) => {
-            if (found.kind !== "video") return { freeText: found.freeText, notes: null };
-            const plain = plainNotes(found.freeText, youtubeId(found.url ?? ""));
-            return { freeText: plain.text, notes: plain };
-          }),
-          Effect.orElseSucceed(() => ({ freeText: "", notes: null })),
-        );
-        const probeEntries = yield* probe;
-        const probeText = probeEntries === null ? "" : probeWords(probeEntries);
-        const article = yield* articleOf(sources, source);
-        const kept = yield* passages
-          .list(source)
-          .pipe(Effect.orElseSucceed((): ReadonlyArray<BookPassage> => []));
-        const existing = new Set((yield* points).map((point) => linkKey(point.title)));
-        const proposed: Array<ProposedPoint> = [];
-        const unquoted: Array<boolean> = [];
-        for (const point of asked) {
-          const title = point.title.trim();
-          if (title === "" || existing.has(linkKey(title))) continue;
-          existing.add(linkKey(title));
-          const against = resolve(point.pulls_against_note);
-          const inArticle =
-            point.origin === "article" && point.quote !== null && article !== null
-              ? findInArticle(article, point.quote)
-              : null;
-          const inPassage =
-            point.origin === "passage" && point.quote !== null
-              ? passageWith(kept, point.quote)
-              : null;
-          const inNotes =
-            notes !== null && point.origin === "free-text" && point.quote !== null
-              ? findInNotes(notes, point.quote, point.timestamp ?? null)
-              : null;
-          const quote =
-            point.quote === null
-              ? null
-              : point.origin === "article"
-                ? (inArticle?.text.replace(/\s+/g, " ") ?? null)
-                : point.origin === "passage"
-                  ? (inPassage?.text ?? null)
-                  : notes !== null && point.origin === "free-text"
-                    ? (inNotes?.text ?? null)
-                    : findQuote(point.origin === "probe" ? probeText : freeText, point.quote);
-          unquoted.push(point.quote !== null && quote === null);
-          proposed.push({
-            title,
-            origin:
-              (point.origin === "article" && article === null) ||
-              (point.origin === "passage" && inPassage === null)
-                ? "ai"
-                : point.origin,
-            quote,
-            page:
-              inArticle !== null
-                ? `¶ ${inArticle.n}`
-                : inPassage !== null
-                  ? inPassage.passage.page
-                  : (inNotes?.page ?? null),
-            ...(inPassage === null
-              ? {}
-              : {
-                  aiTitle: true,
-                  passages: [
-                    {
-                      id: inPassage.passage.id,
-                      page: inPassage.passage.page,
-                      words: inPassage.passage.words,
-                    },
-                  ],
-                }),
-            repeats: resolve(point.repeats),
-            pullsAgainst:
-              against === null
-                ? null
-                : { note: against, why: (point.pulls_against_why ?? "").trim() },
-            links: checkedLinks(resolve, point.links).slice(0, MAX_LINKS),
-            draft: point.draft.trim() === "" ? null : point.draft.trim(),
-          });
-        }
-        if (proposed.length === 0) {
-          return { error: "Give at least one new Point with a title." };
-        }
-        const shown = proposed.slice(0, MAX_POINTS);
-        const numbers = yield* propose(shown);
-        const dropped = shown.flatMap((_, index) =>
-          unquoted[index] === true
-            ? [
-                `The quote for point ${numbers[index]} is not word for word in its origin, so it is not shown.`,
-              ]
-            : [],
-        );
-        return {
-          shown: numbers,
-          ...(proposed.length > shown.length
-            ? { skipped: `Only the first ${MAX_POINTS} were shown.` }
-            : {}),
-          ...(dropped.length > 0 ? { notes: dropped } : {}),
-          next: "The user now decides on each Point. You will hear what they kept, wrote and dropped.",
-        };
-      }),
-    },
-    {
-      name: "propose_links",
-      entry: null,
-      description: `Propose more Links for a Point the user kept or has open, each to a Note that exists, with a reason. At most ${MAX_LINKS} per Point.`,
-      parameters: {
-        type: "object",
-        properties: {
-          point: { type: "number", description: "The Point's number." },
-          links: LINK_ITEMS,
-        },
-        required: ["point", "links"],
-        additionalProperties: false,
-      },
-      run: Effect.fn("Extraction.proposeLinks")(function* (args: unknown) {
-        const asked = Option.getOrNull(decodeLinks(args));
-        if (asked === null) return { error: "Give a Point's number and Links." };
-        const links = checkedLinks(yield* resolver, asked.links);
-        if (links.length === 0) return { error: "None of these names a Note in the Graph." };
-        const added = yield* addLinks(asked.point, links);
-        return added
-          ? { shown: links.map((link) => link.note) }
-          : { error: `Point ${asked.point} is not open or kept.` };
-      }),
-    },
-    {
-      name: "draft_note",
-      entry: null,
-      description:
-        "Give a Point a new draft of its Note text, only when the user asked for one. It replaces the text in the user's form, marked as AI text.",
-      parameters: {
-        type: "object",
-        properties: {
-          point: { type: "number", description: "The Point's number." },
-          text: { type: "string", description: "One to three short paragraphs, plain text." },
-        },
-        required: ["point", "text"],
-        additionalProperties: false,
-      },
-      run: Effect.fn("Extraction.draftNote")(function* (args: unknown) {
-        const asked = Option.getOrNull(decodeDraft(args));
-        if (asked === null || asked.text.trim() === "") {
-          return { error: "Give a Point's number and the draft." };
-        }
-        const set = yield* setDraft(asked.point, asked.text.trim());
-        return set
-          ? { shown: true, next: "The user edits the draft or rewrites it in their own words." }
-          : { error: `Point ${asked.point} is not open or kept.` };
-      }),
-    },
-  ];
+const checkedLinks = (
+  resolve: Resolve,
+  links: ReadonlyArray<{ readonly note: string; readonly why: string }>,
+) => {
+  const seen = new Set<string>();
+  return links.flatMap(({ note, why }) => {
+    const name = resolve(note);
+    if (name === null || seen.has(linkKey(name))) return [];
+    seen.add(linkKey(name));
+    return [{ note: name, why: why.trim(), added: false }];
+  });
 };
+
+const readSourceTool = ({ sources, source }: Context): AgentTool => ({
+  name: "read_source",
+  entry: "read-source",
+  description:
+    "Read the Source of this Session: its bibliographic data and the user's Free text about it.",
+  parameters: NO_ARGUMENTS,
+  run: () =>
+    sources.get(source).pipe(
+      Effect.map((found) => ({
+        ...describeSource(found),
+        freeText:
+          found.kind === "video"
+            ? plainStamps(found.freeText, youtubeId(found.url ?? ""))
+            : found.freeText,
+      })),
+      Effect.orElseSucceed(() => ({ error: "The Source could not be read." })),
+    ),
+});
+
+const readProbeTool = ({ probe, probeSummary }: Context): AgentTool => ({
+  name: "read_probe",
+  entry: "read-probe",
+  description:
+    "Read the Probe of this Source: each question, the user's Reasoning and answer, how each was judged, and what the Probe found per topic.",
+  parameters: NO_ARGUMENTS,
+  run: () =>
+    probe.pipe(
+      Effect.map((entries) =>
+        entries === null ? { error: "This Source has no Probe yet." } : probeSummary(entries),
+      ),
+    ),
+});
+
+const listPointsTool = ({ points }: Context): AgentTool => ({
+  name: "list_points",
+  entry: null,
+  description:
+    "List the Points in this Session: number, title, where it comes from, and what the user did with it (open, kept, written as a Note, dropped).",
+  parameters: NO_ARGUMENTS,
+  run: () =>
+    points.pipe(
+      Effect.map((all) => ({
+        points: all.map((point) => ({
+          number: numberOf(point),
+          title: point.title,
+          origin: point.origin,
+          state: point.state,
+          note: point.note,
+          hasDraft: point.draft !== null,
+        })),
+      })),
+    ),
+});
+
+const PROPOSE_PARAMETERS = {
+  type: "object",
+  properties: {
+    points: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          title: {
+            type: "string",
+            description: "The claim, as a full sentence: the Note's title.",
+          },
+          origin: {
+            type: "string",
+            enum: ["free-text", "probe", "article", "passage", "ai"],
+          },
+          quote: nullable(
+            "The exact words the Point comes from: the user's in the Free text or in their Reasoning or answers in the Probe, the text's own words for origin article, or a Passage's words for origin passage.",
+          ),
+          repeats: nullable("A Note that already says this Point."),
+          pulls_against_note: nullable("A Note that disagrees with this Point."),
+          pulls_against_why: nullable("How that Note and this Point disagree."),
+          links: LINK_ITEMS,
+          draft: {
+            type: "string",
+            description:
+              "A draft of the Note's text: one to three short paragraphs, plain text. Glose marks it as AI text.",
+          },
+          timestamp: nullable(
+            "For a Video: the timestamp the quoted words come after in the watch notes, such as 12:34. Null for other Sources.",
+          ),
+        },
+        required: [
+          "title",
+          "origin",
+          "quote",
+          "repeats",
+          "pulls_against_note",
+          "pulls_against_why",
+          "links",
+          "draft",
+          "timestamp",
+        ],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["points"],
+  additionalProperties: false,
+};
+
+const originsOf = Effect.fn("Extraction.origins")(function* ({
+  sources,
+  graph,
+  passages,
+  source,
+  probe,
+  probeWords,
+}: Context) {
+  const resolve = yield* resolverOf(graph);
+  const { freeText, notes } = yield* sources.get(source).pipe(
+    Effect.map((found) => {
+      if (found.kind !== "video") return { freeText: found.freeText, notes: null };
+      const plain = plainNotes(found.freeText, youtubeId(found.url ?? ""));
+      return { freeText: plain.text, notes: plain };
+    }),
+    Effect.orElseSucceed(() => ({ freeText: "", notes: null })),
+  );
+  const probeEntries = yield* probe;
+  const probeText = probeEntries === null ? "" : probeWords(probeEntries);
+  const article = yield* articleOf(sources, source);
+  const kept = yield* passages
+    .list(source)
+    .pipe(Effect.orElseSucceed((): ReadonlyArray<BookPassage> => []));
+  const origins: Origins = { resolve, freeText, notes, probeText, article, kept };
+  return origins;
+});
+
+const foundOf = ({ article, kept, notes }: Origins, point: AskedPoint): Found => ({
+  inArticle:
+    point.origin === "article" && point.quote !== null && article !== null
+      ? findInArticle(article, point.quote)
+      : null,
+  inPassage:
+    point.origin === "passage" && point.quote !== null ? passageWith(kept, point.quote) : null,
+  inNotes:
+    notes !== null && point.origin === "free-text" && point.quote !== null
+      ? findInNotes(notes, point.quote, point.timestamp ?? null)
+      : null,
+});
+
+const quoteOf = (origins: Origins, point: AskedPoint, found: Found): string | null => {
+  if (point.quote === null) return null;
+  if (point.origin === "article") return found.inArticle?.text.replace(/\s+/g, " ") ?? null;
+  if (point.origin === "passage") return found.inPassage?.text ?? null;
+  if (origins.notes !== null && point.origin === "free-text") return found.inNotes?.text ?? null;
+  return findQuote(point.origin === "probe" ? origins.probeText : origins.freeText, point.quote);
+};
+
+const pageOf = ({ inArticle, inPassage, inNotes }: Found) => {
+  if (inArticle !== null) return `¶ ${inArticle.n}`;
+  if (inPassage !== null) return inPassage.passage.page;
+  return inNotes?.page ?? null;
+};
+
+const proposedPoint = (origins: Origins, point: AskedPoint, title: string): ProposedPoint => {
+  const { resolve } = origins;
+  const against = resolve(point.pulls_against_note);
+  const found = foundOf(origins, point);
+  const { inPassage } = found;
+  return {
+    title,
+    origin:
+      (point.origin === "article" && origins.article === null) ||
+      (point.origin === "passage" && inPassage === null)
+        ? "ai"
+        : point.origin,
+    quote: quoteOf(origins, point, found),
+    page: pageOf(found),
+    ...(inPassage === null
+      ? {}
+      : {
+          aiTitle: true,
+          passages: [
+            {
+              id: inPassage.passage.id,
+              page: inPassage.passage.page,
+              words: inPassage.passage.words,
+            },
+          ],
+        }),
+    repeats: resolve(point.repeats),
+    pullsAgainst:
+      against === null ? null : { note: against, why: (point.pulls_against_why ?? "").trim() },
+    links: checkedLinks(resolve, point.links).slice(0, MAX_LINKS),
+    draft: point.draft.trim() === "" ? null : point.draft.trim(),
+  };
+};
+
+const proposePoints = Effect.fn("Extraction.proposePoints")(function* (
+  context: Context,
+  args: unknown,
+) {
+  const asked = Option.getOrNull(decodePropose(args))?.points ?? [];
+  const origins = yield* originsOf(context);
+  const existing = new Set((yield* context.points).map((point) => linkKey(point.title)));
+  const proposed: Array<ProposedPoint> = [];
+  const unquoted: Array<boolean> = [];
+  for (const point of asked) {
+    const title = point.title.trim();
+    if (title === "" || existing.has(linkKey(title))) continue;
+    existing.add(linkKey(title));
+    const shown = proposedPoint(origins, point, title);
+    unquoted.push(point.quote !== null && shown.quote === null);
+    proposed.push(shown);
+  }
+  if (proposed.length === 0) {
+    return { error: "Give at least one new Point with a title." };
+  }
+  const shown = proposed.slice(0, MAX_POINTS);
+  const numbers = yield* context.propose(shown);
+  const dropped = shown.flatMap((_, index) =>
+    unquoted[index] === true
+      ? [
+          `The quote for point ${numbers[index]} is not word for word in its origin, so it is not shown.`,
+        ]
+      : [],
+  );
+  return {
+    shown: numbers,
+    ...(proposed.length > shown.length
+      ? { skipped: `Only the first ${MAX_POINTS} were shown.` }
+      : {}),
+    ...(dropped.length > 0 ? { notes: dropped } : {}),
+    next: "The user now decides on each Point. You will hear what they kept, wrote and dropped.",
+  };
+});
+
+const proposeLinks = Effect.fn("Extraction.proposeLinks")(function* (
+  { graph, addLinks }: Context,
+  args: unknown,
+) {
+  const asked = Option.getOrNull(decodeLinks(args));
+  if (asked === null) return { error: "Give a Point's number and Links." };
+  const links = checkedLinks(yield* resolverOf(graph), asked.links);
+  if (links.length === 0) return { error: "None of these names a Note in the Graph." };
+  const added = yield* addLinks(asked.point, links);
+  return added
+    ? { shown: links.map((link) => link.note) }
+    : { error: `Point ${asked.point} is not open or kept.` };
+});
+
+const draftNote = Effect.fn("Extraction.draftNote")(function* (
+  { setDraft }: Context,
+  args: unknown,
+) {
+  const asked = Option.getOrNull(decodeDraft(args));
+  if (asked === null || asked.text.trim() === "") {
+    return { error: "Give a Point's number and the draft." };
+  }
+  const set = yield* setDraft(asked.point, asked.text.trim());
+  return set
+    ? { shown: true, next: "The user edits the draft or rewrites it in their own words." }
+    : { error: `Point ${asked.point} is not open or kept.` };
+});
+
+export const tools = (context: Context): AgentTool[] => [
+  readSourceTool(context),
+  listSourcesTool(context.sources),
+  searchGraphTool(context.graph),
+  readNoteTool(context.graph),
+  readArticleTool(context.sources, context.source),
+  readProbeTool(context),
+  readPassagesTool(context.passages, context.source),
+  listPointsTool(context),
+  {
+    name: "propose_points",
+    entry: null,
+    description: `Show proposed Points to the user, each with a draft of its Note. The user keeps, edits or drops each one, and writes the kept ones as Notes from your draft or in their own words. At most ${MAX_POINTS} per call.`,
+    parameters: PROPOSE_PARAMETERS,
+    run: (args) => proposePoints(context, args),
+  },
+  {
+    name: "propose_links",
+    entry: null,
+    description: `Propose more Links for a Point the user kept or has open, each to a Note that exists, with a reason. At most ${MAX_LINKS} per Point.`,
+    parameters: {
+      type: "object",
+      properties: {
+        point: { type: "number", description: "The Point's number." },
+        links: LINK_ITEMS,
+      },
+      required: ["point", "links"],
+      additionalProperties: false,
+    },
+    run: (args) => proposeLinks(context, args),
+  },
+  {
+    name: "draft_note",
+    entry: null,
+    description:
+      "Give a Point a new draft of its Note text, only when the user asked for one. It replaces the text in the user's form, marked as AI text.",
+    parameters: {
+      type: "object",
+      properties: {
+        point: { type: "number", description: "The Point's number." },
+        text: { type: "string", description: "One to three short paragraphs, plain text." },
+      },
+      required: ["point", "text"],
+      additionalProperties: false,
+    },
+    run: (args) => draftNote(context, args),
+  },
+];

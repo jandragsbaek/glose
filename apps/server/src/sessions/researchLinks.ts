@@ -27,6 +27,9 @@ export const LINK_INSTRUCTIONS = `You are the AI in Glose, a desktop app where a
 export const linksKickoff = (entries: ReadonlyArray<SessionEntry>): InputItem => {
   const start = entries.findLast((entry) => entry._tag === "ResearchStart");
   const pages = pagesOf(entries).filter((page) => page.state !== "dropped");
+  const proposed = linksOf(entries)
+    .map((link) => `[[${link.note}]]`)
+    .join(", ");
   return {
     type: "message",
     role: "user",
@@ -44,11 +47,7 @@ export const linksKickoff = (entries: ReadonlyArray<SessionEntry>): InputItem =>
       pages.length === 0
         ? null
         : `Pages found for it:\n${pages.map((page) => `- ${page.title}: ${page.why}`).join("\n")}`,
-      `Already proposed: ${
-        linksOf(entries)
-          .map((link) => `[[${link.note}]]`)
-          .join(", ") || "none"
-      }`,
+      `Already proposed: ${proposed === "" ? "none" : proposed}`,
     ]
       .filter((line) => line !== null)
       .join("\n\n"),
