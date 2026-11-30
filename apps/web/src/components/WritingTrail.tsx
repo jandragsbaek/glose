@@ -1,6 +1,6 @@
 import { type GraphNode, linkKey } from "@glose/contracts";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useId, useLayoutEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useId, useLayoutEffect, useRef } from "react";
 
 import type { GraphIndex } from "../graph/graphIndex.ts";
 import { useT } from "../i18n/I18n.tsx";
@@ -26,7 +26,6 @@ export function Trail({
   readonly onOpen: TrailOpened;
   readonly onClear: () => void;
 }) {
-  const t = useT();
   const headingId = useId();
   const here = useRef<HTMLLIElement>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -45,60 +44,21 @@ export function Trail({
 
   return (
     <section className="graph-beside__reader" aria-labelledby={headingId}>
-      <div className="graph-beside__head">
-        <h2 className="graph-beside__title" id={headingId}>
-          {t.writing.trailTitle}
-        </h2>
-        {stops.length === 0 ? null : (
-          <>
-            <span className="graph-beside__count">{t.writing.trailCount(stops.length)}</span>
-            <button type="button" className="button button--quiet" onClick={onClear}>
-              {t.writing.clearTrail}
-            </button>
-          </>
-        )}
-      </div>
+      <TrailHead headingId={headingId} count={stops.length} onClear={onClear} />
       {stops.length === 0 ? (
         <div className="graph-beside__page">
           <TrailStart index={index} numbers={numbers} onOpen={onOpen} />
         </div>
       ) : (
         <>
-          <ol className="trail" aria-labelledby={headingId}>
-            {stops.map((node, at) =>
-              node.id === open ? (
-                <li
-                  key={node.id}
-                  ref={here}
-                  className="trail__slip trail__slip--here"
-                  aria-current="step"
-                >
-                  <span className="trail__no trail__no--here" aria-hidden="true">
-                    {at + 1}
-                  </span>
-                  <span className="trail__name">
-                    <span className="sr-only">{t.writing.trailOpen(at + 1)} </span>
-                    {node.title}
-                  </span>
-                  <StopCall node={node} index={index} />
-                </li>
-              ) : (
-                <li key={node.id} className="trail__slip">
-                  <button
-                    type="button"
-                    aria-label={t.writing.trailStop(at + 1, node.title)}
-                    onClick={() => onOpen(node.id, "reader")}
-                  >
-                    <span className="trail__no" aria-hidden="true">
-                      {at + 1}
-                    </span>
-                    <span className="trail__name">{node.title}</span>
-                    <StopCall node={node} index={index} />
-                  </button>
-                </li>
-              ),
-            )}
-          </ol>
+          <TrailStops
+            headingId={headingId}
+            stops={stops}
+            open={open}
+            here={here}
+            index={index}
+            onOpen={onOpen}
+          />
           <div className="graph-beside__page" ref={page}>
             {reading === undefined ? null : (
               <NoteReader
@@ -113,6 +73,88 @@ export function Trail({
         </>
       )}
     </section>
+  );
+}
+
+function TrailHead({
+  headingId,
+  count,
+  onClear,
+}: {
+  readonly headingId: string;
+  readonly count: number;
+  readonly onClear: () => void;
+}) {
+  const t = useT();
+  return (
+    <div className="graph-beside__head">
+      <h2 className="graph-beside__title" id={headingId}>
+        {t.writing.trailTitle}
+      </h2>
+      {count === 0 ? null : (
+        <>
+          <span className="graph-beside__count">{t.writing.trailCount(count)}</span>
+          <button type="button" className="button button--quiet" onClick={onClear}>
+            {t.writing.clearTrail}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+function TrailStops({
+  headingId,
+  stops,
+  open,
+  here,
+  index,
+  onOpen,
+}: {
+  readonly headingId: string;
+  readonly stops: ReadonlyArray<GraphNode>;
+  readonly open: string | null;
+  readonly here: RefObject<HTMLLIElement | null>;
+  readonly index: GraphIndex;
+  readonly onOpen: TrailOpened;
+}) {
+  const t = useT();
+  return (
+    <ol className="trail" aria-labelledby={headingId}>
+      {stops.map((node, at) =>
+        node.id === open ? (
+          <li
+            key={node.id}
+            ref={here}
+            className="trail__slip trail__slip--here"
+            aria-current="step"
+          >
+            <span className="trail__no trail__no--here" aria-hidden="true">
+              {at + 1}
+            </span>
+            <span className="trail__name">
+              <span className="sr-only">{t.writing.trailOpen(at + 1)} </span>
+              {node.title}
+            </span>
+            <StopCall node={node} index={index} />
+          </li>
+        ) : (
+          <li key={node.id} className="trail__slip">
+            <button
+              type="button"
+              aria-label={t.writing.trailStop(at + 1, node.title)}
+              onClick={() => onOpen(node.id, "reader")}
+            >
+              <span className="trail__no" aria-hidden="true">
+                {at + 1}
+              </span>
+              <span className="trail__name">{node.title}</span>
+              <StopCall node={node} index={index} />
+            </button>
+          </li>
+        ),
+      )}
+    </ol>
   );
 }
 
@@ -168,29 +210,9 @@ function TrailStart({
   );
 }
 
-function NoteReader({
-  node,
-  index,
-  numbers,
-  onOpen,
-}: {
-  readonly node: GraphNode;
-  readonly index: GraphIndex;
-  readonly numbers: ReadonlyArray<number>;
-  readonly onOpen: TrailOpened;
-}) {
-  const t = useT();
-  const isSource = node.kind === "source";
-  const source = index.sources.get(isSource ? node.id : (node.sourceId ?? ""));
-  const linked = index.linked.get(node.id) ?? [];
-  const fromSource = isSource ? linked.filter((other) => other.sourceId === node.id) : [];
-  const others = isSource ? linked.filter((other) => other.sourceId !== node.id) : linked;
-  const title = (
-    <h3 className="trail__title" tabIndex={-1}>
-      {node.title}
-    </h3>
-  );
-  const renderLink = (part: WikilinkPart): ReactNode => {
+const linkRenderer =
+  (index: GraphIndex, onOpen: TrailOpened) =>
+  (part: WikilinkPart): ReactNode => {
     const target = index.byKey.get(linkKey(part.target));
     return target === undefined ? (
       <MissingLink key={part.at} name={part.target} label={part.label} />
@@ -210,28 +232,67 @@ function NoteReader({
       </Link>
     );
   };
+
+function ReaderSource({
+  node,
+  index,
+  onOpen,
+}: {
+  readonly node: GraphNode;
+  readonly index: GraphIndex;
+  readonly onOpen: TrailOpened;
+}) {
+  const t = useT();
+  const isSource = node.kind === "source";
+  const source = index.sources.get(isSource ? node.id : (node.sourceId ?? ""));
+  if (source === undefined) {
+    return isSource ? null : (
+      <p className="graph__source graph__source--none">{t.graph.noSource}</p>
+    );
+  }
+  return (
+    <p className="graph__source trail__source">
+      <CallNumber source={source} page={isSource ? null : node.page} />
+      {isSource ? (
+        <span>{[source.givenName, source.familyName].filter(Boolean).join(" ")}</span>
+      ) : (
+        <button
+          type="button"
+          className="trail__source-link"
+          onClick={() => onOpen(source.id, "reader")}
+        >
+          {source.title}
+        </button>
+      )}
+    </p>
+  );
+}
+
+function NoteReader({
+  node,
+  index,
+  numbers,
+  onOpen,
+}: {
+  readonly node: GraphNode;
+  readonly index: GraphIndex;
+  readonly numbers: ReadonlyArray<number>;
+  readonly onOpen: TrailOpened;
+}) {
+  const t = useT();
+  const isSource = node.kind === "source";
+  const linked = index.linked.get(node.id) ?? [];
+  const fromSource = isSource ? linked.filter((other) => other.sourceId === node.id) : [];
+  const others = isSource ? linked.filter((other) => other.sourceId !== node.id) : linked;
+  const title = (
+    <h3 className="trail__title" tabIndex={-1}>
+      {node.title}
+    </h3>
+  );
+  const renderLink = linkRenderer(index, onOpen);
   return (
     <article className="trail__note">
-      {source === undefined ? (
-        isSource ? null : (
-          <p className="graph__source graph__source--none">{t.graph.noSource}</p>
-        )
-      ) : (
-        <p className="graph__source trail__source">
-          <CallNumber source={source} page={isSource ? null : node.page} />
-          {isSource ? (
-            <span>{[source.givenName, source.familyName].filter(Boolean).join(" ")}</span>
-          ) : (
-            <button
-              type="button"
-              className="trail__source-link"
-              onClick={() => onOpen(source.id, "reader")}
-            >
-              {source.title}
-            </button>
-          )}
-        </p>
-      )}
+      <ReaderSource node={node} index={index} onOpen={onOpen} />
       {node.aiTitle ? <AiText scope="title">{title}</AiText> : title}
       {numbers.length === 0 ? null : <p className="trail__cited">{t.writing.citedAs(numbers)}</p>}
       <NoteText

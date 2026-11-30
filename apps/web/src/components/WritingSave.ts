@@ -70,7 +70,7 @@ export function useWritingSave(project: WritingProject, onRenamed: (id: string) 
   });
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- a timer, not state: the text is written to its file when the writer pauses.
   useEffect(() => {
-    if (!pending) return;
+    if (!pending) return undefined;
     const timer = window.setTimeout(() => void latest.current.save(fields), SAVE_AFTER_MS);
     return () => window.clearTimeout(timer);
   }, [fields, pending]);

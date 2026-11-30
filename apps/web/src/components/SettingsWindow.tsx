@@ -1,5 +1,6 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import type { Language } from "@glose/contracts";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   type LucideIcon,
@@ -12,7 +13,7 @@ import {
   Type,
   X,
 } from "lucide-react";
-import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { LANGUAGES, useT } from "../i18n/I18n.tsx";
 import { KEYS, setLanguageAtom, settingsAtom } from "../state/vault.ts";
@@ -51,7 +52,7 @@ const isSection = (value: unknown): value is SettingsSection =>
 export const validateSettingsSearch = (
   search: Record<string, unknown>,
 ): { readonly settings?: SettingsSection } =>
-  isSection(search.settings) ? { settings: search.settings } : {};
+  isSection(search["settings"]) ? { settings: search["settings"] } : {};
 
 export function useOpenSettings() {
   const navigate = useNavigate();
@@ -99,14 +100,12 @@ function showFromTop(leaf: HTMLElement | null, section: SettingsSection) {
 }
 
 function SettingsDialog({ shown }: { readonly shown: SettingsSection }) {
-  const t = useT();
   const navigate = useNavigate();
   const titleId = useId();
   const pagesId = useId();
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const leafRef = useRef<HTMLDivElement>(null);
-  const veilPressed = useRef(false);
-  const [closing, setClosing] = useState(false);
+  const { dialogRef, closing, close, openDialog } = useClosingDialog();
+  const veil = useVeilPress(close);
 
   const leave = () =>
     void navigate({
@@ -115,27 +114,19 @@ function SettingsDialog({ shown }: { readonly shown: SettingsSection }) {
       replace: true,
     });
 
-  const close = () => {
-    if (reducedMotion()) dialogRef.current?.close();
-    else setClosing(true);
-  };
-
-  const openDialog = (node: HTMLDialogElement | null) => {
-    dialogRef.current = node;
-    if (node !== null && !node.open) node.showModal();
-  };
-
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- scroll and focus, not state: a page can take focus only once it is no longer hidden, so the shown page starts at the top and takes focus after it renders.
   useLayoutEffect(() => showFromTop(leafRef.current, shown), [shown]);
 
   const goTo = (section: SettingsSection) => {
-    if (section === shown) showFromTop(leafRef.current, section);
-    else
+    if (section === shown) {
+      showFromTop(leafRef.current, section);
+    } else {
       void navigate({
         to: ".",
         search: (prev) => ({ ...prev, settings: section }),
         replace: true,
       });
+    }
   };
 
   return (
@@ -152,57 +143,16 @@ function SettingsDialog({ shown }: { readonly shown: SettingsSection }) {
         event.preventDefault();
         close();
       }}
-      onPointerDown={(event) => {
-        veilPressed.current = event.target === event.currentTarget;
-      }}
-      onPointerUp={(event) => {
-        if (veilPressed.current && event.target === event.currentTarget) close();
-        veilPressed.current = false;
-      }}
-      onPointerCancel={() => {
-        veilPressed.current = false;
-      }}
+      onPointerDown={veil.onPointerDown}
+      onPointerUp={veil.onPointerUp}
+      onPointerCancel={veil.onPointerCancel}
       onAnimationEnd={(event) => {
         if (closing && event.target === event.currentTarget) dialogRef.current?.close();
       }}
     >
-      <nav className="settings-window__spine" aria-label={t.settings.sections}>
-        <ul>
-          {SETTINGS_SECTIONS.map((section) => {
-            const Icon = SECTION_ICONS[section];
-            return (
-              <li key={section}>
-                <button
-                  type="button"
-                  className="settings-window__section-link"
-                  aria-current={section === shown ? "page" : undefined}
-                  aria-controls={`${pagesId}-${section}`}
-                  onClick={() => goTo(section)}
-                >
-                  <Icon className="settings-window__icon" aria-hidden="true" />
-                  {sectionTitle(t, section)}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      <SettingsSpine shown={shown} pagesId={pagesId} onGo={goTo} />
       <div className="settings-window__leaf">
-        <header className="settings-window__head">
-          <h2 id={titleId}>{t.settings.title}</h2>
-          <button
-            type="button"
-            className="button button--quiet settings-window__close"
-            aria-label={t.settings.close}
-            aria-keyshortcuts="Escape"
-            onClick={close}
-          >
-            <kbd className="key" aria-hidden="true">
-              {t.settings.closeKey}
-            </kbd>
-            <X className="settings-window__close-icon" aria-hidden="true" />
-          </button>
-        </header>
+        <SettingsHead titleId={titleId} onClose={close} />
         <div ref={leafRef} className="settings-window__body">
           <SettingsPages idPrefix={pagesId} shown={shown} />
         </div>
@@ -211,23 +161,109 @@ function SettingsDialog({ shown }: { readonly shown: SettingsSection }) {
   );
 }
 
+function useClosingDialog() {
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const [closing, setClosing] = useState(false);
+  const close = () => {
+    if (reducedMotion()) dialogRef.current?.close();
+    else setClosing(true);
+  };
+  const openDialog = (node: HTMLDialogElement | null) => {
+    dialogRef.current = node;
+    if (node !== null && !node.open) node.showModal();
+  };
+  return { dialogRef, closing, close, openDialog };
+}
+
+function useVeilPress(close: () => void) {
+  const veilPressed = useRef(false);
+  return {
+    onPointerDown: (event: PointerEvent<HTMLDialogElement>) => {
+      veilPressed.current = event.target === event.currentTarget;
+    },
+    onPointerUp: (event: PointerEvent<HTMLDialogElement>) => {
+      if (veilPressed.current && event.target === event.currentTarget) close();
+      veilPressed.current = false;
+    },
+    onPointerCancel: () => {
+      veilPressed.current = false;
+    },
+  };
+}
+
+function SettingsSpine({
+  shown,
+  pagesId,
+  onGo,
+}: {
+  readonly shown: SettingsSection;
+  readonly pagesId: string;
+  readonly onGo: (section: SettingsSection) => void;
+}) {
+  const t = useT();
+  return (
+    <nav className="settings-window__spine" aria-label={t.settings.sections}>
+      <ul>
+        {SETTINGS_SECTIONS.map((section) => {
+          const Icon = SECTION_ICONS[section];
+          return (
+            <li key={section}>
+              <button
+                type="button"
+                className="settings-window__section-link"
+                aria-current={section === shown ? "page" : undefined}
+                aria-controls={`${pagesId}-${section}`}
+                onClick={() => onGo(section)}
+              >
+                <Icon className="settings-window__icon" aria-hidden="true" />
+                {sectionTitle(t, section)}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+function SettingsHead({
+  titleId,
+  onClose,
+}: {
+  readonly titleId: string;
+  readonly onClose: () => void;
+}) {
+  const t = useT();
+  return (
+    <header className="settings-window__head">
+      <h2 id={titleId}>{t.settings.title}</h2>
+      <button
+        type="button"
+        className="button button--quiet settings-window__close"
+        aria-label={t.settings.close}
+        aria-keyshortcuts="Escape"
+        onClick={onClose}
+      >
+        <kbd className="key" aria-hidden="true">
+          {t.settings.closeKey}
+        </kbd>
+        <X className="settings-window__close-icon" aria-hidden="true" />
+      </button>
+    </header>
+  );
+}
+
 function sectionTitle(t: ReturnType<typeof useT>, section: SettingsSection) {
-  switch (section) {
-    case "language":
-      return t.settings.language;
-    case "appearance":
-      return t.appearance.title;
-    case "text":
-      return t.text.title;
-    case "vault-folder":
-      return t.settings.vaultFolder;
-    case "backup":
-      return t.backup.title;
-    case "chatgpt":
-      return t.chatgpt.title;
-    case "site":
-      return t.settings.site;
-  }
+  const titles: Record<SettingsSection, string> = {
+    language: t.settings.language,
+    appearance: t.appearance.title,
+    text: t.text.title,
+    "vault-folder": t.settings.vaultFolder,
+    backup: t.backup.title,
+    chatgpt: t.chatgpt.title,
+    site: t.settings.site,
+  };
+  return titles[section];
 }
 
 function SettingsPage({
@@ -266,7 +302,6 @@ function SettingsPages({
 }) {
   const t = useT();
   const settings = useAtomValue(settingsAtom);
-  const setLanguage = useAtomSet(setLanguageAtom);
   const current = AsyncResult.getOrElse(
     AsyncResult.map(settings, (view) => view.settings),
     () => null,
@@ -274,29 +309,7 @@ function SettingsPages({
   return (
     <>
       <SettingsPage section="language" idPrefix={idPrefix} shown={shown}>
-        <Panel title={t.settings.language} initial="rubric" level={3}>
-          <div className="panel__body">
-            <fieldset className="fieldset settings-window__fieldset">
-              <legend className="sr-only">{t.settings.language}</legend>
-              <div className="choice-list">
-                {LANGUAGES.map((language) => (
-                  <label key={language} className="choice">
-                    <input
-                      type="radio"
-                      name="settings-language"
-                      value={language}
-                      checked={current?.language === language}
-                      onChange={() =>
-                        setLanguage({ payload: { language }, reactivityKeys: KEYS.settings })
-                      }
-                    />
-                    <span lang={language}>{t.languages[language]}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          </div>
-        </Panel>
+        <LanguagePanel chosen={current?.language} />
       </SettingsPage>
       <SettingsPage section="appearance" idPrefix={idPrefix} shown={shown}>
         <AppearancePanel />
@@ -327,6 +340,36 @@ function SettingsPages({
         <SitePanel folder={current?.siteFolder ?? null} />
       </SettingsPage>
     </>
+  );
+}
+
+function LanguagePanel({ chosen }: { readonly chosen: Language | null | undefined }) {
+  const t = useT();
+  const setLanguage = useAtomSet(setLanguageAtom);
+  return (
+    <Panel title={t.settings.language} initial="rubric" level={3}>
+      <div className="panel__body">
+        <fieldset className="fieldset settings-window__fieldset">
+          <legend className="sr-only">{t.settings.language}</legend>
+          <div className="choice-list">
+            {LANGUAGES.map((language) => (
+              <label key={language} className="choice">
+                <input
+                  type="radio"
+                  name="settings-language"
+                  value={language}
+                  checked={chosen === language}
+                  onChange={() =>
+                    setLanguage({ payload: { language }, reactivityKeys: KEYS.settings })
+                  }
+                />
+                <span lang={language}>{t.languages[language]}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+    </Panel>
   );
 }
 

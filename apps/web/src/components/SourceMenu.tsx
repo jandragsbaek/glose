@@ -14,6 +14,7 @@ import { Ellipsis } from "lucide-react";
 import { type ReactNode, useId, useRef, useState } from "react";
 
 import { wordCount } from "../domain/source.ts";
+import type { Messages } from "../i18n/en.ts";
 import { useT } from "../i18n/I18n.tsx";
 import {
   deleteSourceAtom,
@@ -41,6 +42,14 @@ export function SourceMenu({ source }: { readonly source: Source }) {
     menu.current?.hidePopover();
     setOpen(next);
   };
+  const deleteSheet =
+    open === "delete" ? (
+      <DeleteSourceSheet
+        source={source}
+        onClose={() => setOpen(null)}
+        onStartOver={() => setOpen("start-over")}
+      />
+    ) : null;
   return (
     <>
       <button
@@ -66,13 +75,9 @@ export function SourceMenu({ source }: { readonly source: Source }) {
       </div>
       {open === "start-over" ? (
         <StartOverSheet source={source} onClose={() => setOpen(null)} />
-      ) : open === "delete" ? (
-        <DeleteSourceSheet
-          source={source}
-          onClose={() => setOpen(null)}
-          onStartOver={() => setOpen("start-over")}
-        />
-      ) : null}
+      ) : (
+        deleteSheet
+      )}
     </>
   );
 }
@@ -114,53 +119,9 @@ function StartOverSheet({
   return (
     <Sheet title={t.startOver.title(source.title)} onClose={onClose}>
       <p>{t.startOver.lead}</p>
-      {book ? (
-        <fieldset className="start-choices">
-          <legend className="start-over__where">{t.startOver.where}</legend>
-          {STARTS.map((option) => (
-            <label key={option} className="choice start-choice">
-              <input
-                type="radio"
-                name={`start-over-${source.id}`}
-                value={option}
-                checked={start === option}
-                onChange={() => setStart(option)}
-              />
-              <span className="start-choice__text">
-                <span className="start-choice__label">{t.start.choices[option]}</span>
-                <span className="start-choice__hint">{t.start.choiceHints[option]}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      ) : null}
+      {book ? <StartChoices source={source} start={start} onStart={setStart} /> : null}
       <FootprintOf source={source} result={footprint}>
-        {(found) => {
-          const aside = [
-            ...(found.probeQuestions === null ? [] : [t.startOver.probe(found.probeQuestions)]),
-            ...(found.extraction ? [t.startOver.extraction] : []),
-          ];
-          const stays = [
-            ...(words === 0 ? [] : [t.startOver.freeText(words)]),
-            ...(found.passages === 0 ? [] : [t.startOver.passages(found.passages)]),
-            ...(found.notes.length === 0 ? [] : [t.startOver.notes(found.notes.length)]),
-          ];
-          return (
-            <div className="start-over__ledger">
-              <div>
-                <h3 className="start-over__head">{t.startOver.setAside}</h3>
-                <Items items={aside} empty={t.startOver.nothingSetAside} />
-                {found.probeQuestions === null ? null : (
-                  <p className="field__hint">{t.startOver.setAsideHint}</p>
-                )}
-              </div>
-              <div>
-                <h3 className="start-over__head">{t.startOver.stays}</h3>
-                <Items items={stays} empty={t.startOver.nothingStays} />
-              </div>
-            </div>
-          );
-        }}
+        {(found) => <StartOverLedger found={found} words={words} />}
       </FootprintOf>
       {state === "failed" ? (
         <Notice tone="error" title={t.errors.storage}>
@@ -172,13 +133,9 @@ function StartOverSheet({
           type="button"
           className="button button--primary"
           disabled={(book && start === null) || state === "saving"}
-          onClick={begin}
+          onClick={() => void begin()}
         >
-          {state === "saving"
-            ? t.startOver.starting
-            : book && start !== null
-              ? t.startOver.startAt(stepName(t, firstReadingStep(start, source.kind), source.kind))
-              : t.startOver.start}
+          {state === "saving" ? t.startOver.starting : beginLabel(t, source, start)}
         </button>
         <button
           type="button"
@@ -190,6 +147,79 @@ function StartOverSheet({
         </button>
       </SheetFoot>
     </Sheet>
+  );
+}
+
+function beginLabel(t: Messages, source: Source, start: Start | null) {
+  if (source.kind === "book" && start !== null) {
+    return t.startOver.startAt(stepName(t, firstReadingStep(start, source.kind), source.kind));
+  }
+  return t.startOver.start;
+}
+
+function StartChoices({
+  source,
+  start,
+  onStart,
+}: {
+  readonly source: Source;
+  readonly start: Start | null;
+  readonly onStart: (start: Start) => void;
+}) {
+  const t = useT();
+  return (
+    <fieldset className="start-choices">
+      <legend className="start-over__where">{t.startOver.where}</legend>
+      {STARTS.map((option) => (
+        <label key={option} className="choice start-choice">
+          <input
+            type="radio"
+            name={`start-over-${source.id}`}
+            value={option}
+            checked={start === option}
+            onChange={() => onStart(option)}
+          />
+          <span className="start-choice__text">
+            <span className="start-choice__label">{t.start.choices[option]}</span>
+            <span className="start-choice__hint">{t.start.choiceHints[option]}</span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function StartOverLedger({
+  found,
+  words,
+}: {
+  readonly found: SourceFootprint;
+  readonly words: number;
+}) {
+  const t = useT();
+  const aside = [
+    ...(found.probeQuestions === null ? [] : [t.startOver.probe(found.probeQuestions)]),
+    ...(found.extraction ? [t.startOver.extraction] : []),
+  ];
+  const stays = [
+    ...(words === 0 ? [] : [t.startOver.freeText(words)]),
+    ...(found.passages === 0 ? [] : [t.startOver.passages(found.passages)]),
+    ...(found.notes.length === 0 ? [] : [t.startOver.notes(found.notes.length)]),
+  ];
+  return (
+    <div className="start-over__ledger">
+      <div>
+        <h3 className="start-over__head">{t.startOver.setAside}</h3>
+        <Items items={aside} empty={t.startOver.nothingSetAside} />
+        {found.probeQuestions === null ? null : (
+          <p className="field__hint">{t.startOver.setAsideHint}</p>
+        )}
+      </div>
+      <div>
+        <h3 className="start-over__head">{t.startOver.stays}</h3>
+        <Items items={stays} empty={t.startOver.nothingStays} />
+      </div>
+    </div>
   );
 }
 
@@ -224,99 +254,141 @@ function DeleteSourceSheet({
     setState("failed");
   };
 
-  const words = wordCount(source.freeText);
   return (
     <Sheet title={t.deleteSource.title(source.title)} onClose={onClose}>
       <FootprintOf source={source} result={footprint}>
         {(found) => {
           const blocking = inUse ?? found;
           if (blocking.notes.length > 0 || blocking.writing.length > 0) {
-            return (
-              <>
-                <Notice tone="warning" title={t.deleteSource.inUseTitle}>
-                  <p>{t.deleteSource.inUse}</p>
-                </Notice>
-                {blocking.notes.length === 0 ? null : (
-                  <div>
-                    <h3 className="start-over__head">{t.deleteSource.notes}</h3>
-                    <Items items={blocking.notes} empty="" />
-                  </div>
-                )}
-                {blocking.writing.length === 0 ? null : (
-                  <div>
-                    <h3 className="start-over__head">{t.deleteSource.writing}</h3>
-                    <Items items={blocking.writing} empty="" />
-                  </div>
-                )}
-                <SheetFoot>
-                  <button type="button" className="button" onClick={onStartOver}>
-                    {t.deleteSource.startOverInstead}
-                  </button>
-                  <button
-                    type="button"
-                    className="button button--quiet sheet__cancel"
-                    data-autofocus
-                    onClick={onClose}
-                  >
-                    {t.deleteSource.close}
-                  </button>
-                </SheetFoot>
-              </>
-            );
+            return <SourceInUse blocking={blocking} onStartOver={onStartOver} onClose={onClose} />;
           }
-          const removes = [
-            t.deleteSource.file(`${source.id}.md`),
-            ...(source.hasText ? [t.deleteSource.text] : []),
-            ...(source.videoFile === null ? [] : [t.deleteSource.video]),
-            ...(words === 0 ? [] : [t.deleteSource.freeText(words)]),
-            ...(found.passages === 0 ? [] : [t.deleteSource.passages(found.passages)]),
-            ...(found.probeQuestions === null ? [] : [t.deleteSource.probe(found.probeQuestions)]),
-            ...(found.extraction ? [t.deleteSource.extraction] : []),
-            ...(found.setAside === 0 ? [] : [t.deleteSource.setAside(found.setAside)]),
-          ];
           return (
-            <>
-              <div>
-                <p>{t.deleteSource.lead}</p>
-                <Items items={removes} empty="" />
-              </div>
-              {found.linkedFrom.length === 0 ? null : (
-                <div>
-                  <p>{t.deleteSource.linkedFrom(found.linkedFrom.length)}</p>
-                  <Items items={found.linkedFrom} empty="" />
-                </div>
-              )}
-              {versions?._tag === "On" ? (
-                <p className="field__hint">{t.deleteSource.versions}</p>
-              ) : null}
-              {state === "failed" ? (
-                <Notice tone="error" title={t.errors.storage}>
-                  <p>{t.errors.storageRecovery}</p>
-                </Notice>
-              ) : null}
-              <SheetFoot>
-                <button
-                  type="button"
-                  className="button button--grave"
-                  disabled={state === "deleting"}
-                  onClick={confirm}
-                >
-                  {state === "deleting" ? t.deleteSource.deleting : t.deleteSource.delete}
-                </button>
-                <button
-                  type="button"
-                  className="button button--quiet sheet__cancel"
-                  data-autofocus
-                  onClick={onClose}
-                >
-                  {t.deleteSource.cancel}
-                </button>
-              </SheetFoot>
-            </>
+            <DeleteLedger
+              source={source}
+              found={found}
+              state={state}
+              versionsOn={versions?._tag === "On"}
+              onConfirm={() => void confirm()}
+              onClose={onClose}
+            />
           );
         }}
       </FootprintOf>
     </Sheet>
+  );
+}
+
+function SourceInUse({
+  blocking,
+  onStartOver,
+  onClose,
+}: {
+  readonly blocking: Pick<SourceFootprint, "notes" | "writing">;
+  readonly onStartOver: () => void;
+  readonly onClose: () => void;
+}) {
+  const t = useT();
+  return (
+    <>
+      <Notice tone="warning" title={t.deleteSource.inUseTitle}>
+        <p>{t.deleteSource.inUse}</p>
+      </Notice>
+      {blocking.notes.length === 0 ? null : (
+        <div>
+          <h3 className="start-over__head">{t.deleteSource.notes}</h3>
+          <Items items={blocking.notes} empty="" />
+        </div>
+      )}
+      {blocking.writing.length === 0 ? null : (
+        <div>
+          <h3 className="start-over__head">{t.deleteSource.writing}</h3>
+          <Items items={blocking.writing} empty="" />
+        </div>
+      )}
+      <SheetFoot>
+        <button type="button" className="button" onClick={onStartOver}>
+          {t.deleteSource.startOverInstead}
+        </button>
+        <button
+          type="button"
+          className="button button--quiet sheet__cancel"
+          data-autofocus
+          onClick={onClose}
+        >
+          {t.deleteSource.close}
+        </button>
+      </SheetFoot>
+    </>
+  );
+}
+
+function removedOf(t: Messages, source: Source, found: SourceFootprint) {
+  const words = wordCount(source.freeText);
+  return [
+    t.deleteSource.file(`${source.id}.md`),
+    ...(source.hasText ? [t.deleteSource.text] : []),
+    ...(source.videoFile === null ? [] : [t.deleteSource.video]),
+    ...(words === 0 ? [] : [t.deleteSource.freeText(words)]),
+    ...(found.passages === 0 ? [] : [t.deleteSource.passages(found.passages)]),
+    ...(found.probeQuestions === null ? [] : [t.deleteSource.probe(found.probeQuestions)]),
+    ...(found.extraction ? [t.deleteSource.extraction] : []),
+    ...(found.setAside === 0 ? [] : [t.deleteSource.setAside(found.setAside)]),
+  ];
+}
+
+function DeleteLedger({
+  source,
+  found,
+  state,
+  versionsOn,
+  onConfirm,
+  onClose,
+}: {
+  readonly source: Source;
+  readonly found: SourceFootprint;
+  readonly state: "idle" | "deleting" | "failed";
+  readonly versionsOn: boolean;
+  readonly onConfirm: () => void;
+  readonly onClose: () => void;
+}) {
+  const t = useT();
+  return (
+    <>
+      <div>
+        <p>{t.deleteSource.lead}</p>
+        <Items items={removedOf(t, source, found)} empty="" />
+      </div>
+      {found.linkedFrom.length === 0 ? null : (
+        <div>
+          <p>{t.deleteSource.linkedFrom(found.linkedFrom.length)}</p>
+          <Items items={found.linkedFrom} empty="" />
+        </div>
+      )}
+      {versionsOn ? <p className="field__hint">{t.deleteSource.versions}</p> : null}
+      {state === "failed" ? (
+        <Notice tone="error" title={t.errors.storage}>
+          <p>{t.errors.storageRecovery}</p>
+        </Notice>
+      ) : null}
+      <SheetFoot>
+        <button
+          type="button"
+          className="button button--grave"
+          disabled={state === "deleting"}
+          onClick={onConfirm}
+        >
+          {state === "deleting" ? t.deleteSource.deleting : t.deleteSource.delete}
+        </button>
+        <button
+          type="button"
+          className="button button--quiet sheet__cancel"
+          data-autofocus
+          onClick={onClose}
+        >
+          {t.deleteSource.cancel}
+        </button>
+      </SheetFoot>
+    </>
   );
 }
 

@@ -21,8 +21,7 @@ export interface Player {
 
 export const embedAddress = (
   videoId: string,
-  start: number,
-  language: string,
+  { start, language }: { readonly start: number; readonly language: string },
   origin: string,
 ): string => {
   const params = new URLSearchParams({
@@ -45,6 +44,105 @@ interface Clock {
 const numberOr = (value: unknown, fallback: number) =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
 
+interface PlayerRefs {
+  readonly clock: { current: Clock };
+  readonly ready: { current: boolean };
+  readonly going: { current: boolean };
+  readonly pending: { current: number | null };
+}
+
+interface PlayerSetters {
+  readonly setState: (state: PlayerState) => void;
+  readonly setTime: (time: number) => void;
+}
+
+interface Heard {
+  readonly playerState: unknown;
+  readonly currentTime: unknown;
+}
+
+type Post = (message: Record<string, unknown>) => void;
+
+const hearPlayer = (refs: PlayerRefs, setTime: (time: number) => void, info: Heard) => {
+  const { playerState } = info;
+  const now = numberOr(info.currentTime, refs.clock.current.time);
+  const moving =
+    typeof playerState === "number" ? playerState === PLAYING : refs.clock.current.playing;
+  refs.clock.current = { time: now, at: performance.now(), playing: moving };
+  setTime(now);
+  if (typeof playerState === "number") {
+    refs.going.current = playerState === PLAYING || playerState === BUFFERING;
+  }
+};
+
+const heardOf = (info: object): Heard => ({
+  playerState: "playerState" in info ? info.playerState : undefined,
+  currentTime: "currentTime" in info ? info.currentTime : undefined,
+});
+
+const parsedOf = (data: unknown): unknown => {
+  if (typeof data !== "string") return data;
+  try {
+    return JSON.parse(data);
+  } catch {
+    return undefined;
+  }
+};
+
+const answerReady = (refs: PlayerRefs, post: Post, listen: number) => {
+  refs.ready.current = true;
+  window.clearInterval(listen);
+  for (const listened of ["onReady", "onStateChange", "onError"]) {
+    post({ event: "command", func: "addEventListener", args: [listened] });
+  }
+  const asked = refs.pending.current;
+  refs.pending.current = null;
+  if (asked !== null) {
+    post({ event: "command", func: "seekTo", args: [asked, true] });
+    post({ event: "command", func: "playVideo", args: [] });
+  }
+};
+
+const listenToPlayer = (node: HTMLIFrameElement, refs: PlayerRefs, set: PlayerSetters) => {
+  refs.ready.current = false;
+  const post: Post = (message) =>
+    node.contentWindow?.postMessage(
+      JSON.stringify({ ...message, id: 1, channel: "widget" }),
+      PLAYER_ORIGIN,
+    );
+  const listen = window.setInterval(() => post({ event: "listening" }), LISTEN_EVERY);
+  const giveUp = window.setTimeout(() => {
+    if (!refs.ready.current) set.setState("offline");
+  }, READY_TIMEOUT);
+  const onMessage = (event: MessageEvent) => {
+    if (event.origin !== PLAYER_ORIGIN || event.source !== node.contentWindow) return;
+    const message = parsedOf(event.data);
+    if (typeof message !== "object" || message === null) return;
+    const { event: name, info } = message as { event?: unknown; info?: unknown };
+    if ((name === "initialDelivery" || name === "onReady") && !refs.ready.current) {
+      answerReady(refs, post, listen);
+      set.setState("ready");
+    }
+    if (name === "onError") {
+      refs.clock.current = { ...refs.clock.current, playing: false };
+      refs.going.current = false;
+      set.setState(NOT_EMBEDDABLE.has(numberOr(info, 0)) ? "blocked" : "failed");
+      return;
+    }
+    if (name === "onStateChange" && typeof info === "number") {
+      hearPlayer(refs, set.setTime, { playerState: info, currentTime: undefined });
+      return;
+    }
+    if (typeof info === "object" && info !== null) hearPlayer(refs, set.setTime, heardOf(info));
+  };
+  window.addEventListener("message", onMessage);
+  return () => {
+    window.removeEventListener("message", onMessage);
+    window.clearInterval(listen);
+    window.clearTimeout(giveUp);
+  };
+};
+
 export function useYouTubePlayer(videoId: string | null, start: number, language: string): Player {
   const [node, setNode] = useState<HTMLIFrameElement | null>(null);
   const [state, setState] = useState<PlayerState>("loading");
@@ -58,10 +156,7 @@ export function useYouTubePlayer(videoId: string | null, start: number, language
     setShown({ language, start: time });
     setState("loading");
   }
-  const src =
-    videoId === null
-      ? null
-      : embedAddress(videoId, shown.start, shown.language, window.location.origin);
+  const src = videoId === null ? null : embedAddress(videoId, shown, window.location.origin);
 
   const send = (func: string, args: ReadonlyArray<unknown> = []) =>
     node?.contentWindow?.postMessage(
@@ -71,70 +166,8 @@ export function useYouTubePlayer(videoId: string | null, start: number, language
 
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- the player is another page: Glose hears it through window messages and asks it to talk until it answers.
   useEffect(() => {
-    if (node === null || src === null) return;
-    ready.current = false;
-    const post = (message: Record<string, unknown>) =>
-      node.contentWindow?.postMessage(
-        JSON.stringify({ ...message, id: 1, channel: "widget" }),
-        PLAYER_ORIGIN,
-      );
-    const listen = window.setInterval(() => post({ event: "listening" }), LISTEN_EVERY);
-    const giveUp = window.setTimeout(() => {
-      if (!ready.current) setState("offline");
-    }, READY_TIMEOUT);
-    const hear = (info: Record<string, unknown>) => {
-      const playerState = info["playerState"];
-      const now = numberOr(info["currentTime"], clock.current.time);
-      const moving =
-        typeof playerState === "number" ? playerState === PLAYING : clock.current.playing;
-      clock.current = { time: now, at: performance.now(), playing: moving };
-      setTime(now);
-      if (typeof playerState === "number") {
-        going.current = playerState === PLAYING || playerState === BUFFERING;
-      }
-    };
-    const onMessage = (event: MessageEvent) => {
-      if (event.origin !== PLAYER_ORIGIN || event.source !== node.contentWindow) return;
-      let message: unknown;
-      try {
-        message = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
-      } catch {
-        return;
-      }
-      if (typeof message !== "object" || message === null) return;
-      const { event: name, info } = message as { event?: unknown; info?: unknown };
-      if ((name === "initialDelivery" || name === "onReady") && !ready.current) {
-        ready.current = true;
-        window.clearInterval(listen);
-        for (const listened of ["onReady", "onStateChange", "onError"]) {
-          post({ event: "command", func: "addEventListener", args: [listened] });
-        }
-        const asked = pending.current;
-        pending.current = null;
-        if (asked !== null) {
-          post({ event: "command", func: "seekTo", args: [asked, true] });
-          post({ event: "command", func: "playVideo", args: [] });
-        }
-        setState("ready");
-      }
-      if (name === "onError") {
-        clock.current = { ...clock.current, playing: false };
-        going.current = false;
-        setState(NOT_EMBEDDABLE.has(numberOr(info, 0)) ? "blocked" : "failed");
-        return;
-      }
-      if (name === "onStateChange" && typeof info === "number") {
-        hear({ playerState: info });
-        return;
-      }
-      if (typeof info === "object" && info !== null) hear(info as Record<string, unknown>);
-    };
-    window.addEventListener("message", onMessage);
-    return () => {
-      window.removeEventListener("message", onMessage);
-      window.clearInterval(listen);
-      window.clearTimeout(giveUp);
-    };
+    if (node === null || src === null) return undefined;
+    return listenToPlayer(node, { clock, ready, going, pending }, { setState, setTime });
   }, [node, src]);
 
   const now = () => {

@@ -23,6 +23,7 @@ import {
 } from "react";
 
 import { hostOf } from "../domain/webAddress.ts";
+import type { Messages } from "../i18n/en.ts";
 import { useT } from "../i18n/I18n.tsx";
 import { chatGptStatusAtom } from "../state/chatgpt.ts";
 import {
@@ -130,10 +131,13 @@ const turnsOf = (entries: ReadonlyArray<SessionEntry>): ReadonlyArray<Turn> => {
   const turns: Array<Turn> = [];
   for (const entry of entries) {
     const last = turns.at(-1);
-    if (isUserEntry(entry)) turns.push({ from: "user", entry });
-    else if (last?.from === "ai")
+    if (isUserEntry(entry)) {
+      turns.push({ from: "user", entry });
+    } else if (last?.from === "ai") {
       turns[turns.length - 1] = { ...last, entries: [...last.entries, entry] };
-    else turns.push({ from: "ai", entries: [entry] });
+    } else {
+      turns.push({ from: "ai", entries: [entry] });
+    }
   }
   return turns;
 };
@@ -149,10 +153,13 @@ const stepsOf = (entries: ReadonlyArray<SessionEntry>): ReadonlyArray<Step> => {
   const steps: Array<Step> = [];
   for (const entry of entries) {
     const last = steps.at(-1);
-    if (entry._tag !== "ToolUse") steps.push({ kind: "entry", entry });
-    else if (last?.kind === "tools")
+    if (entry._tag !== "ToolUse") {
+      steps.push({ kind: "entry", entry });
+    } else if (last?.kind === "tools") {
       steps[steps.length - 1] = { kind: "tools", uses: [...last.uses, entry] };
-    else steps.push({ kind: "tools", uses: [entry] });
+    } else {
+      steps.push({ kind: "tools", uses: [entry] });
+    }
   }
   return steps;
 };
@@ -238,41 +245,41 @@ function UserEntry({
   readonly session: Session;
 }) {
   const t = useT();
-  switch (entry._tag) {
-    case "UserMessage": {
-      const about = pointsOf(session.entries).find((point) => point.id === entry.about);
-      return (
-        <div className="you">
-          <p className="you__who">
-            {about === undefined ? t.session.you : t.session.youAbout(pointNumber(about))}
-          </p>
-          <p className="you__text">{entry.text}</p>
-        </div>
-      );
-    }
-    case "Passage":
-      return (
-        <div className="you">
-          <p className="you__who">{t.session.passage}</p>
-          <blockquote className="you__text">{entry.text}</blockquote>
-        </div>
-      );
-    case "Points":
-      return (
-        <p className="turn__note">
-          {t.session.pointAdded} <PointRefs points={entry.points} />
+  if (entry._tag === "UserMessage") {
+    const about = pointsOf(session.entries).find((point) => point.id === entry.about);
+    return (
+      <div className="you">
+        <p className="you__who">
+          {about === undefined ? t.session.you : t.session.youAbout(pointNumber(about))}
         </p>
-      );
-    case "ResearchStart":
-      return (
-        <div className="you">
-          <p className="you__who">{t.research.youAsked(t.research.asks[entry.ask])}</p>
-          {entry.question === "" ? null : <p className="you__text">{entry.question}</p>}
-        </div>
-      );
-    default:
-      return null;
+        <p className="you__text">{entry.text}</p>
+      </div>
+    );
   }
+  if (entry._tag === "Passage") {
+    return (
+      <div className="you">
+        <p className="you__who">{t.session.passage}</p>
+        <blockquote className="you__text">{entry.text}</blockquote>
+      </div>
+    );
+  }
+  if (entry._tag === "Points") {
+    return (
+      <p className="turn__note">
+        {t.session.pointAdded} <PointRefs points={entry.points} />
+      </p>
+    );
+  }
+  if (entry._tag === "ResearchStart") {
+    return (
+      <div className="you">
+        <p className="you__who">{t.research.youAsked(t.research.asks[entry.ask])}</p>
+        {entry.question === "" ? null : <p className="you__text">{entry.question}</p>}
+      </div>
+    );
+  }
+  return null;
 }
 
 export function AiStep({
@@ -287,48 +294,54 @@ export function AiStep({
   readonly onPoint: ((point: string) => void) | undefined;
 }) {
   const t = useT();
-  switch (entry._tag) {
-    case "AiMessage":
-      return <MessageText text={entry.text} points={points} onPoint={onPoint} />;
-    case "Thinking":
-      return entry.text === "" ? (
-        <p className="turn__note">{t.session.thought(entry.ms)}</p>
-      ) : (
-        <details className="aside">
-          <summary>
-            <ChevronRight className="aside__chev" aria-hidden="true" />
-            {t.session.thought(entry.ms)}
-          </summary>
-          <div className="aside__body">
-            {paragraphs(entry.text).map((text, index) => (
-              // oxlint-disable-next-line react/no-array-index-key -- the summary never changes once kept.
-              <p key={index}>{withBold(text)}</p>
-            ))}
-          </div>
-        </details>
-      );
-    case "Points":
-      return (
-        <p className="turn__note">
-          {t.session.pointsProposed(entry.points.length)}{" "}
-          <PointRefs points={entry.points} onPoint={onPoint} />
-        </p>
-      );
-    case "CardProposals":
-      return <CardProposals sessionId={session.id} proposals={entry.proposals} />;
-    case "FoundPages":
-      return <FoundPages sessionId={session.id} pages={entry.pages} />;
-    case "ResearchLinks":
-      return <p className="turn__note">{t.research.linksProposed(entry.links.length)}</p>;
-    case "WebSearchOff":
-      return (
-        <Notice tone="info">
-          <p>{t.research.webSearchOff}</p>
-        </Notice>
-      );
-    default:
-      return null;
+  if (entry._tag === "AiMessage") {
+    return <MessageText text={entry.text} points={points} onPoint={onPoint} />;
   }
+  if (entry._tag === "Thinking") return <Thought entry={entry} />;
+  if (entry._tag === "Points") {
+    return (
+      <p className="turn__note">
+        {t.session.pointsProposed(entry.points.length)}{" "}
+        <PointRefs points={entry.points} onPoint={onPoint} />
+      </p>
+    );
+  }
+  if (entry._tag === "CardProposals") {
+    return <CardProposals sessionId={session.id} proposals={entry.proposals} />;
+  }
+  if (entry._tag === "FoundPages") {
+    return <FoundPages sessionId={session.id} pages={entry.pages} />;
+  }
+  if (entry._tag === "ResearchLinks") {
+    return <p className="turn__note">{t.research.linksProposed(entry.links.length)}</p>;
+  }
+  if (entry._tag === "WebSearchOff") {
+    return (
+      <Notice tone="info">
+        <p>{t.research.webSearchOff}</p>
+      </Notice>
+    );
+  }
+  return null;
+}
+
+function Thought({ entry }: { readonly entry: Extract<SessionEntry, { _tag: "Thinking" }> }) {
+  const t = useT();
+  if (entry.text === "") return <p className="turn__note">{t.session.thought(entry.ms)}</p>;
+  return (
+    <details className="aside">
+      <summary>
+        <ChevronRight className="aside__chev" aria-hidden="true" />
+        {t.session.thought(entry.ms)}
+      </summary>
+      <div className="aside__body">
+        {paragraphs(entry.text).map((text, index) => (
+          // oxlint-disable-next-line react/no-array-index-key -- the summary never changes once kept.
+          <p key={index}>{withBold(text)}</p>
+        ))}
+      </div>
+    </details>
+  );
 }
 
 function PointRefs({
@@ -411,52 +424,63 @@ export function ToolUses({
   );
 }
 
-function ToolUseLine({ use }: { readonly use: Extract<SessionEntry, { _tag: "ToolUse" }> }) {
+type ToolUse = Extract<SessionEntry, { _tag: "ToolUse" }>;
+
+type PlainTool = Exclude<
+  SessionTool,
+  "search-web" | "read-web-page" | "search-graph" | "read-note"
+>;
+
+const plainTrail = (t: Messages): Record<PlainTool, string> => ({
+  "read-source": t.session.trail.readSource,
+  "list-sources": t.session.trail.listSources,
+  "list-cards": t.session.trail.listCards,
+  "list-notes": t.session.trail.listNotes,
+  "read-probe": t.session.trail.readProbe,
+  "read-article": t.session.trail.readArticle,
+});
+
+function ToolUseLine({ use }: { readonly use: ToolUse }) {
   const t = useT();
-  switch (use.tool) {
-    case "read-source":
-      return t.session.trail.readSource;
-    case "list-sources":
-      return t.session.trail.listSources;
-    case "list-cards":
-      return t.session.trail.listCards;
-    case "list-notes":
-      return t.session.trail.listNotes;
-    case "read-probe":
-      return t.session.trail.readProbe;
-    case "read-article":
-      return t.session.trail.readArticle;
-    case "search-web":
-      return use.detail === undefined
-        ? t.session.tools["search-web"]
-        : t.session.trail.searchWeb(use.detail);
-    case "read-web-page":
-      return use.detail === undefined || !/^https?:\/\//i.test(use.detail) ? (
-        t.session.tools["read-web-page"]
-      ) : (
-        <>
-          {t.session.trail.readWebPage}{" "}
-          <a href={use.detail} target="_blank" rel="noreferrer" className="wikilink">
-            {hostOf(use.detail)}
-          </a>
-        </>
-      );
-    case "search-graph":
-      return use.detail === undefined
-        ? t.session.tools["search-graph"]
-        : t.session.trail.searchGraph(use.detail);
-    case "read-note":
-      return use.detail === undefined ? (
-        t.session.tools["read-note"]
-      ) : (
-        <>
-          {t.session.trail.readNote}{" "}
-          <Link to="/graph" search={{ node: use.detail }} className="wikilink">
-            {use.detail}
-          </Link>
-        </>
-      );
+  if (use.tool === "search-web") {
+    return use.detail === undefined
+      ? t.session.tools["search-web"]
+      : t.session.trail.searchWeb(use.detail);
   }
+  if (use.tool === "read-web-page") return <WebPageLine detail={use.detail} />;
+  if (use.tool === "search-graph") {
+    return use.detail === undefined
+      ? t.session.tools["search-graph"]
+      : t.session.trail.searchGraph(use.detail);
+  }
+  if (use.tool === "read-note") {
+    return use.detail === undefined ? (
+      t.session.tools["read-note"]
+    ) : (
+      <>
+        {t.session.trail.readNote}{" "}
+        <Link to="/graph" search={{ node: use.detail }} className="wikilink">
+          {use.detail}
+        </Link>
+      </>
+    );
+  }
+  return plainTrail(t)[use.tool];
+}
+
+function WebPageLine({ detail }: { readonly detail: string | undefined }) {
+  const t = useT();
+  if (detail === undefined || !/^https?:\/\//i.test(detail)) {
+    return t.session.tools["read-web-page"];
+  }
+  return (
+    <>
+      {t.session.trail.readWebPage}{" "}
+      <a href={detail} target="_blank" rel="noreferrer" className="wikilink">
+        {hostOf(detail)}
+      </a>
+    </>
+  );
 }
 
 const withBold = (text: string): ReadonlyArray<ReactNode> =>
@@ -510,15 +534,15 @@ const references = (
       match[2] === undefined ? undefined : points.find((other) => other.id === `p${match[2]}`);
     if (match[1] === undefined && point === undefined) continue;
     if (match.index > last) out.push(text.slice(last, match.index));
-    if (point !== undefined) {
-      out.push(<PointRef key={match.index} point={point} onPoint={onPoint} />);
-    } else {
+    if (point === undefined) {
       const { target, label } = parseWikilink(match[1] ?? "");
       out.push(
         <Link key={match.index} to="/graph" search={{ node: target }} className="wikilink">
           {label}
         </Link>,
       );
+    } else {
+      out.push(<PointRef key={match.index} point={point} onPoint={onPoint} />);
     }
     last = match.index + match[0].length;
   }
@@ -581,7 +605,6 @@ export function Composer({
   const [text, setText] = useState("");
   const [failed, setFailed] = useState(false);
   const send = useAtomSet(sendMessageAtom, { mode: "promiseExit" });
-  const stop = useAtomSet(stopSessionAtom);
   const canSend = !session.working && text.trim() !== "";
 
   const submit = async (event?: FormEvent) => {
@@ -599,28 +622,8 @@ export function Composer({
   };
 
   return (
-    <form className="composer" onSubmit={submit}>
-      {about === undefined ? null : (
-        <p className="composer__about">
-          <span>
-            {t.session.about}{" "}
-            <strong>
-              {pointNumber(about)} · {about.title}
-            </strong>
-          </span>
-          {onClearAbout === undefined ? null : (
-            <button
-              type="button"
-              className="composer__clear"
-              aria-label={t.session.clearAbout}
-              title={t.session.clearAbout}
-              onClick={onClearAbout}
-            >
-              <X size={14} aria-hidden="true" />
-            </button>
-          )}
-        </p>
-      )}
+    <form className="composer" onSubmit={(event) => void submit(event)}>
+      {about === undefined ? null : <ComposerAbout about={about} onClearAbout={onClearAbout} />}
       <label className="sr-only" htmlFor={textId}>
         {t.session.messageLabel}
       </label>
@@ -642,31 +645,76 @@ export function Composer({
           <p>{t.session.sendFailed}</p>
         </Notice>
       ) : null}
-      <div className="composer__row">
-        <button
-          type="submit"
-          className="button button--primary"
-          disabled={!canSend}
-          aria-keyshortcuts={IS_MAC ? "Meta+Enter" : "Control+Enter"}
-        >
-          {t.session.send}
-          <kbd className="key" aria-hidden="true">
-            {IS_MAC ? t.session.sendKey.mac : t.session.sendKey.other}
-          </kbd>
-        </button>
-        {session.working ? (
-          <button
-            type="button"
-            className="button"
-            onClick={() => stop({ payload: { id: session.id } })}
-          >
-            {t.session.stop}
-          </button>
-        ) : null}
-        <span className="composer__plan">
-          {t.chatgpt.usingPlan}. <ManageUsageLink />
-        </span>
-      </div>
+      <ComposerRow session={session} canSend={canSend} />
     </form>
+  );
+}
+
+function ComposerAbout({
+  about,
+  onClearAbout,
+}: {
+  readonly about: Point;
+  readonly onClearAbout: (() => void) | undefined;
+}) {
+  const t = useT();
+  return (
+    <p className="composer__about">
+      <span>
+        {t.session.about}{" "}
+        <strong>
+          {pointNumber(about)} · {about.title}
+        </strong>
+      </span>
+      {onClearAbout === undefined ? null : (
+        <button
+          type="button"
+          className="composer__clear"
+          aria-label={t.session.clearAbout}
+          title={t.session.clearAbout}
+          onClick={onClearAbout}
+        >
+          <X size={14} aria-hidden="true" />
+        </button>
+      )}
+    </p>
+  );
+}
+
+function ComposerRow({
+  session,
+  canSend,
+}: {
+  readonly session: Session;
+  readonly canSend: boolean;
+}) {
+  const t = useT();
+  const stop = useAtomSet(stopSessionAtom);
+  return (
+    <div className="composer__row">
+      <button
+        type="submit"
+        className="button button--primary"
+        disabled={!canSend}
+        aria-keyshortcuts={IS_MAC ? "Meta+Enter" : "Control+Enter"}
+      >
+        {t.session.send}
+        <kbd className="key" aria-hidden="true">
+          {IS_MAC ? t.session.sendKey.mac : t.session.sendKey.other}
+        </kbd>
+      </button>
+      {session.working ? (
+        <button
+          type="button"
+          className="button"
+          onClick={() => stop({ payload: { id: session.id } })}
+        >
+          {t.session.stop}
+        </button>
+      ) : null}
+      <span className="composer__plan">
+        {t.chatgpt.usingPlan}. <ManageUsageLink />
+      </span>
+    </div>
   );
 }

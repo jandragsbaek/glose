@@ -43,7 +43,7 @@ export function useMarginPlacement(editor: RefObject<ProseHandle | null>, mode: 
         const placed = items
           .map((item) => ({
             item,
-            top: (handle.topOf(Number(item.dataset.pos)) ?? 0) + offset,
+            top: (handle.topOf(Number(item.dataset["pos"])) ?? 0) + offset,
             height: item.offsetHeight,
           }))
           .sort((a, b) => a.top - b.top);
@@ -74,7 +74,7 @@ export function useMarginPlacement(editor: RefObject<ProseHandle | null>, mode: 
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- a resize observer, not state: the lines move when the desk changes width (the window, or the Graph opening beside it).
   useEffect(() => {
     const desk = rightMargin.current?.parentElement ?? null;
-    if (desk === null) return;
+    if (desk === null) return undefined;
     const observer = new ResizeObserver(() => latestPlace.current());
     observer.observe(desk);
     return () => observer.disconnect();
@@ -282,6 +282,55 @@ function FlagAction({
   return null;
 }
 
+function ChecksReady({
+  none,
+  resolved,
+  ready,
+}: {
+  readonly none: boolean;
+  readonly resolved: boolean;
+  readonly ready: number;
+}) {
+  const t = useT();
+  if (none) return <p className="checks__line">{t.writing.checkNone}</p>;
+  if (!resolved) return null;
+  return (
+    <p className="checks__line checks__line--ok">
+      <Check className="checks__icon" aria-hidden="true" />
+      <span>
+        {t.writing.checkReady(ready)}
+        <span className="checks__hint">{t.writing.checkReadyHint}</span>
+      </span>
+    </p>
+  );
+}
+
+function FlaggedCheck({
+  reference,
+  onFix,
+}: {
+  readonly reference: ResolvedReference;
+  readonly onFix: (reference: ResolvedReference) => void;
+}) {
+  const t = useT();
+  return (
+    <p className="checks__line checks__line--problem">
+      <TriangleAlert className="checks__icon" aria-hidden="true" />
+      <span>
+        <strong>
+          {t.writing.checkProblem(
+            reference.number,
+            reference.problems.map((problem) => t.writing.problems[problem]).join(" · "),
+          )}
+        </strong>{" "}
+        <button type="button" className="link-button" onClick={() => onFix(reference)}>
+          {reference.problems[0] === "no-location" ? t.writing.addPage : t.writing.write}
+        </button>
+      </span>
+    </p>
+  );
+}
+
 export function Checks({
   references,
   resolved,
@@ -306,32 +355,9 @@ export function Checks({
       <h2 className="margin-heading" id="checks-title">
         {t.writing.checksTitle}
       </h2>
-      {references.length === 0 ? (
-        <p className="checks__line">{t.writing.checkNone}</p>
-      ) : !resolved ? null : (
-        <p className="checks__line checks__line--ok">
-          <Check className="checks__icon" aria-hidden="true" />
-          <span>
-            {t.writing.checkReady(ready.length)}
-            <span className="checks__hint">{t.writing.checkReadyHint}</span>
-          </span>
-        </p>
-      )}
+      <ChecksReady none={references.length === 0} resolved={resolved} ready={ready.length} />
       {flagged.map((reference) => (
-        <p key={reference.start} className="checks__line checks__line--problem">
-          <TriangleAlert className="checks__icon" aria-hidden="true" />
-          <span>
-            <strong>
-              {t.writing.checkProblem(
-                reference.number,
-                reference.problems.map((problem) => t.writing.problems[problem]).join(" · "),
-              )}
-            </strong>{" "}
-            <button type="button" className="link-button" onClick={() => onFix(reference)}>
-              {reference.problems[0] === "no-location" ? t.writing.addPage : t.writing.write}
-            </button>
-          </span>
-        </p>
+        <FlaggedCheck key={reference.start} reference={reference} onFix={onFix} />
       ))}
       {claims === 0 ? null : (
         <p className="checks__line checks__line--problem">

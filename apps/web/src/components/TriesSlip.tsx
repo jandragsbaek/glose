@@ -6,6 +6,7 @@ import * as Option from "effect/Option";
 import { X } from "lucide-react";
 import { type RefObject, useEffect, useId, useRef, useState } from "react";
 
+import type { Messages } from "../i18n/en.ts";
 import { useT } from "../i18n/I18n.tsx";
 import { sentenceAround } from "../domain/writing.ts";
 import { tryWordsAtom } from "../state/writing.ts";
@@ -32,13 +33,20 @@ type Asked =
   | { readonly kind: "words"; readonly words: ReadonlyArray<string> }
   | { readonly kind: "off" | "failed" | "too-long" };
 
+type TriesWords = Messages["tries"];
+
 const SLIP_WIDTH = 360;
 
 export function useDeskTries(
   editor: RefObject<ProseHandle | null>,
   editorBox: RefObject<HTMLDivElement | null>,
-  fields: Pick<WritingProjectFields, "body" | "language" | "tries">,
-  onSaved: (tries: WritingProjectFields["tries"]) => void,
+  {
+    fields,
+    onSaved,
+  }: {
+    readonly fields: Pick<WritingProjectFields, "body" | "language" | "tries">;
+    readonly onSaved: (tries: WritingProjectFields["tries"]) => void;
+  },
 ) {
   const t = useT();
   const [open, setOpen] = useState<OpenTries | null>(null);
@@ -81,41 +89,10 @@ export function useDeskTries(
   };
 }
 
-export function TriesSlip({
-  open,
-  body,
-  language,
-  editor,
-}: {
-  readonly open: OpenTries;
-  readonly body: string;
-  readonly language: string;
-  readonly editor: RefObject<ProseHandle | null>;
-}) {
-  const { group, place } = open;
-  const sentence = sentenceAround(body, group.from, group.to);
-  const [refused, setRefused] = useState(false);
-  const onFlip = (index: number) =>
-    setRefused(!(editor.current?.tries.flip(group.id, index) ?? true));
-  const onAdd = (text: string, fromAi: boolean) => {
-    const result = editor.current?.tries.add(group.id, text, fromAi) ?? "invalid";
-    setRefused(result === "refused");
-    return result === "added";
-  };
-  const onRemove = (index: number) =>
-    setRefused(!(editor.current?.tries.remove(group.id, index) ?? true));
-  const onClose = (reason: TriesClose) => editor.current?.tries.close(reason === "escape");
-  const t = useT();
-  const titleId = useId();
-  const slip = useRef<HTMLDivElement | null>(null);
-  const field = useRef<HTMLInputElement | null>(null);
-  const [draft, setDraft] = useState("");
-  const [asked, setAsked] = useState<Asked>({ kind: "idle" });
-  const askWords = useAtomSet(tryWordsAtom, { mode: "promiseExit" });
-  const shown = group.tries[group.showing] ?? "";
-  const words = tryWordCount(shown);
-  const aiCan = words <= AI_TRY_WORDS;
-
+function useOutsideClose(
+  slip: RefObject<HTMLDivElement | null>,
+  onClose: (reason: TriesClose) => void,
+) {
   const close = useRef(onClose);
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- a ref, not state: the outside-click listener, made once, calls the newest close.
   useEffect(() => {
@@ -124,7 +101,7 @@ export function TriesSlip({
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- DOM, not state: a click outside the slip closes it, as the Cite Slip does.
   useEffect(() => {
     const outside = (event: MouseEvent) => {
-      if (event.target instanceof Node && slip.current?.contains(event.target)) return;
+      if (event.target instanceof Node && slip.current?.contains(event.target) === true) return;
       close.current("outside");
     };
     const listen = window.setTimeout(() => document.addEventListener("mousedown", outside), 0);
@@ -133,12 +110,26 @@ export function TriesSlip({
       window.clearTimeout(listen);
       document.removeEventListener("mousedown", outside);
     };
-  }, []);
+  }, [slip]);
+}
 
+function useAskWords({
+  language,
+  sentence,
+  shown,
+  tries,
+}: {
+  readonly language: string;
+  readonly sentence: string;
+  readonly shown: string;
+  readonly tries: LiveTry["tries"];
+}) {
+  const [asked, setAsked] = useState<Asked>({ kind: "idle" });
+  const askWords = useAtomSet(tryWordsAtom, { mode: "promiseExit" });
   const ask = async () => {
     setAsked({ kind: "asking" });
     const exit = await askWords({
-      payload: { language, sentence, text: shown, tries: group.tries },
+      payload: { language, sentence, text: shown, tries },
     });
     if (Exit.isSuccess(exit)) {
       setAsked({ kind: "words", words: exit.value.words });
@@ -152,6 +143,43 @@ export function TriesSlip({
           : "failed",
     });
   };
+  return { asked, ask };
+}
+
+function useTryEdits(editor: RefObject<ProseHandle | null>, group: LiveTry) {
+  const [refused, setRefused] = useState(false);
+  const onFlip = (index: number) =>
+    setRefused(!(editor.current?.tries.flip(group.id, index) ?? true));
+  const onAdd = (text: string, fromAi: boolean) => {
+    const result = editor.current?.tries.add(group.id, text, fromAi) ?? "invalid";
+    setRefused(result === "refused");
+    return result === "added";
+  };
+  const onRemove = (index: number) =>
+    setRefused(!(editor.current?.tries.remove(group.id, index) ?? true));
+  return { refused, onFlip, onAdd, onRemove };
+}
+
+interface TriesSlipProps {
+  readonly open: OpenTries;
+  readonly body: string;
+  readonly language: string;
+  readonly editor: RefObject<ProseHandle | null>;
+}
+
+export function TriesSlip({ open, body, language, editor }: TriesSlipProps) {
+  const { group, place } = open;
+  const sentence = sentenceAround(body, group.from, group.to);
+  const { refused, onFlip, onAdd, onRemove } = useTryEdits(editor, group);
+  const onClose = (reason: TriesClose) => editor.current?.tries.close(reason === "escape");
+  const t = useT();
+  const titleId = useId();
+  const slip = useRef<HTMLDivElement | null>(null);
+  const [draft, setDraft] = useState("");
+  const shown = group.tries[group.showing] ?? "";
+  const { asked, ask } = useAskWords({ language, sentence, shown, tries: group.tries });
+  const words = tryWordCount(shown);
+  useOutsideClose(slip, onClose);
 
   const add = () => {
     if (draft.trim() === "") {
@@ -163,7 +191,6 @@ export function TriesSlip({
 
   const fromAi =
     asked.kind === "words" ? asked.words.filter((word) => !group.tries.includes(word)) : [];
-  const newLabel = words === 1 ? t.tries.newWord : t.tries.newWords;
 
   return (
     <div
@@ -186,8 +213,53 @@ export function TriesSlip({
         </span>
         <span className="tries-slip__count">{t.tries.count(group.tries.length)}</span>
       </div>
-      <ul className="tries-slip__list" aria-label={t.tries.listLabel}>
-        {group.tries.map((text, index) => (
+      <TriesList group={group} words={t.tries} onFlip={onFlip} onRemove={onRemove} />
+      <NewTry
+        group={group}
+        language={language}
+        label={words === 1 ? t.tries.newWord : t.tries.newWords}
+        draft={{ value: draft, set: setDraft }}
+        on={{ flip: onFlip, add }}
+      />
+      <AiTries asked={asked} fromAi={fromAi} words={t.tries} onAdd={onAdd} />
+      {refused ? (
+        <p className="tries-slip__note tries-slip__note--alone" role="status">
+          {t.tries.refused}
+        </p>
+      ) : null}
+      <AskedNote asked={asked} fromAi={fromAi} words={t.tries} />
+      <TriesFoot
+        aiCan={words <= AI_TRY_WORDS}
+        asked={asked}
+        words={t.tries}
+        onAsk={() => void ask()}
+      />
+    </div>
+  );
+}
+
+const tagOf = (words: TriesWords, ai: boolean, index: number) => {
+  if (ai) return words.aiTag;
+  if (index === 0) return words.first;
+  return null;
+};
+
+function TriesList({
+  group,
+  words,
+  onFlip,
+  onRemove,
+}: {
+  readonly group: LiveTry;
+  readonly words: TriesWords;
+  readonly onFlip: (index: number) => void;
+  readonly onRemove: (index: number) => void;
+}) {
+  return (
+    <ul className="tries-slip__list" aria-label={words.listLabel}>
+      {group.tries.map((text, index) => {
+        const tag = tagOf(words, group.ai.includes(text), index);
+        return (
           <li
             key={text}
             className={["tries-slip__row", group.ai.includes(text) ? "tries-slip__row--ai" : ""]
@@ -205,18 +277,14 @@ export function TriesSlip({
                 {index + 1}
               </span>
               <span className="tries-slip__text">{text}</span>
-              {group.ai.includes(text) ? (
-                <span className="tries-slip__tag">{t.tries.aiTag}</span>
-              ) : index === 0 ? (
-                <span className="tries-slip__tag">{t.tries.first}</span>
-              ) : null}
+              {tag === null ? null : <span className="tries-slip__tag">{tag}</span>}
             </button>
             {group.tries.length < 2 ? null : (
               <button
                 type="button"
                 className="tries-slip__remove"
-                aria-label={t.tries.remove(text)}
-                title={t.tries.remove(text)}
+                aria-label={words.remove(text)}
+                title={words.remove(text)}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => onRemove(index)}
               >
@@ -224,91 +292,144 @@ export function TriesSlip({
               </button>
             )}
           </li>
-        ))}
-      </ul>
-      <div className="tries-slip__new">
-        <input
-          ref={field}
-          className="tries-slip__input"
-          type="text"
-          autoFocus
-          autoComplete="off"
-          spellCheck
-          lang={language}
-          aria-label={newLabel}
-          placeholder={newLabel}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if ((event.key === "ArrowDown" || event.key === "ArrowUp") && draft === "") {
-              event.preventDefault();
-              const next = group.showing + (event.key === "ArrowDown" ? 1 : -1);
-              if (next >= 0 && next < group.tries.length) onFlip(next);
-            } else if (event.key === "Enter") {
-              event.preventDefault();
-              add();
-            }
-          }}
-        />
-      </div>
-      {asked.kind === "asking" || fromAi.length > 0 ? (
-        <div className="tries-slip__ai ai-text" data-scope="paragraphs">
-          <p className="ai-text__gloss">{t.tries.aiGloss}</p>
-          {asked.kind === "asking" ? (
-            <p className="tries-slip__note" role="status">
-              {t.tries.asking}
-            </p>
-          ) : (
-            <ul className="tries-slip__list" aria-label={t.tries.aiListLabel}>
-              {fromAi.map((word) => (
-                <li key={word} className="tries-slip__row tries-slip__row--ai">
-                  <button
-                    type="button"
-                    className="tries-slip__try"
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => onAdd(word, true)}
-                  >
-                    <span className="tries-slip__text">{word}</span>
-                    <span className="tries-slip__tag">{t.tries.tryIt}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      ) : null}
-      {refused ? (
-        <p className="tries-slip__note tries-slip__note--alone" role="status">
-          {t.tries.refused}
+        );
+      })}
+    </ul>
+  );
+}
+
+function NewTry({
+  group,
+  language,
+  label,
+  draft,
+  on,
+}: {
+  readonly group: LiveTry;
+  readonly language: string;
+  readonly label: string;
+  readonly draft: { readonly value: string; readonly set: (draft: string) => void };
+  readonly on: { readonly flip: (index: number) => void; readonly add: () => void };
+}) {
+  return (
+    <div className="tries-slip__new">
+      <input
+        className="tries-slip__input"
+        type="text"
+        autoFocus
+        autoComplete="off"
+        spellCheck
+        lang={language}
+        aria-label={label}
+        placeholder={label}
+        value={draft.value}
+        onChange={(event) => draft.set(event.target.value)}
+        onKeyDown={(event) => {
+          if ((event.key === "ArrowDown" || event.key === "ArrowUp") && draft.value === "") {
+            event.preventDefault();
+            const next = group.showing + (event.key === "ArrowDown" ? 1 : -1);
+            if (next >= 0 && next < group.tries.length) on.flip(next);
+          } else if (event.key === "Enter") {
+            event.preventDefault();
+            on.add();
+          }
+        }}
+      />
+    </div>
+  );
+}
+
+function AiTries({
+  asked,
+  fromAi,
+  words,
+  onAdd,
+}: {
+  readonly asked: Asked;
+  readonly fromAi: ReadonlyArray<string>;
+  readonly words: TriesWords;
+  readonly onAdd: (text: string, fromAi: boolean) => boolean;
+}) {
+  if (asked.kind !== "asking" && fromAi.length === 0) return null;
+  return (
+    <div className="tries-slip__ai ai-text" data-scope="paragraphs">
+      <p className="ai-text__gloss">{words.aiGloss}</p>
+      {asked.kind === "asking" ? (
+        <p className="tries-slip__note" role="status">
+          {words.asking}
         </p>
-      ) : null}
-      {asked.kind === "idle" || asked.kind === "asking" || fromAi.length > 0 ? null : (
-        <p className="tries-slip__note tries-slip__note--alone" role="status">
-          {asked.kind === "off"
-            ? t.tries.off
-            : asked.kind === "failed"
-              ? t.tries.failed
-              : asked.kind === "too-long"
-                ? t.tries.tooLong(AI_TRY_WORDS)
-                : t.tries.noWords}
-        </p>
+      ) : (
+        <ul className="tries-slip__list" aria-label={words.aiListLabel}>
+          {fromAi.map((word) => (
+            <li key={word} className="tries-slip__row tries-slip__row--ai">
+              <button
+                type="button"
+                className="tries-slip__try"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => onAdd(word, true)}
+              >
+                <span className="tries-slip__text">{word}</span>
+                <span className="tries-slip__tag">{words.tryIt}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
-      <div className="tries-slip__foot">
-        {aiCan ? (
-          <button
-            type="button"
-            className="button button--small"
-            disabled={asked.kind === "asking"}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => void ask()}
-          >
-            {asked.kind === "words" ? t.tries.askAgain : t.tries.ask}
-          </button>
-        ) : (
-          <span className="tries-slip__hint">{t.tries.tooLong(AI_TRY_WORDS)}</span>
-        )}
-        <span className="tries-slip__hint">{t.tries.hint}</span>
-      </div>
+    </div>
+  );
+}
+
+const askedNoteOf = (words: TriesWords, asked: Asked) => {
+  if (asked.kind === "off") return words.off;
+  if (asked.kind === "failed") return words.failed;
+  if (asked.kind === "too-long") return words.tooLong(AI_TRY_WORDS);
+  return words.noWords;
+};
+
+function AskedNote({
+  asked,
+  fromAi,
+  words,
+}: {
+  readonly asked: Asked;
+  readonly fromAi: ReadonlyArray<string>;
+  readonly words: TriesWords;
+}) {
+  if (asked.kind === "idle" || asked.kind === "asking" || fromAi.length > 0) return null;
+  return (
+    <p className="tries-slip__note tries-slip__note--alone" role="status">
+      {askedNoteOf(words, asked)}
+    </p>
+  );
+}
+
+function TriesFoot({
+  aiCan,
+  asked,
+  words,
+  onAsk,
+}: {
+  readonly aiCan: boolean;
+  readonly asked: Asked;
+  readonly words: TriesWords;
+  readonly onAsk: () => void;
+}) {
+  return (
+    <div className="tries-slip__foot">
+      {aiCan ? (
+        <button
+          type="button"
+          className="button button--small"
+          disabled={asked.kind === "asking"}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={onAsk}
+        >
+          {asked.kind === "words" ? words.askAgain : words.ask}
+        </button>
+      ) : (
+        <span className="tries-slip__hint">{words.tooLong(AI_TRY_WORDS)}</span>
+      )}
+      <span className="tries-slip__hint">{words.hint}</span>
     </div>
   );
 }

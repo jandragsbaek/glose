@@ -1,4 +1,12 @@
-import { type Ref, useEffect, useEffectEvent, useImperativeHandle, useRef } from "react";
+import {
+  type PointerEvent,
+  type Ref,
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useRef,
+} from "react";
 
 import { scrollerOf } from "./deskPlace.ts";
 import { type OverviewRow, overviewPicture, overviewView } from "./overviewMap.ts";
@@ -44,13 +52,33 @@ interface Press {
   moved: boolean;
 }
 
+interface Parts {
+  readonly editor: RefObject<ProseHandle | null>;
+  readonly editorBox: RefObject<HTMLDivElement | null>;
+  readonly leaf: RefObject<HTMLElement | null>;
+  readonly strip: RefObject<HTMLDivElement | null>;
+  readonly canvas: RefObject<HTMLCanvasElement | null>;
+  readonly box: RefObject<HTMLDivElement | null>;
+  readonly label: RefObject<HTMLDivElement | null>;
+  readonly probe: RefObject<HTMLSpanElement | null>;
+  readonly picture: RefObject<Picture | null>;
+  readonly hover: RefObject<OverviewRow | null>;
+  readonly press: RefObject<Press | null>;
+}
+
 const isHeading = (row: OverviewRow) => row.kind !== "p";
 
 const paint = (
   context: CanvasRenderingContext2D,
-  picture: Picture,
-  tones: Tones,
-  size: { readonly width: number; readonly height: number; readonly offset: number },
+  {
+    picture,
+    tones,
+    size,
+  }: {
+    readonly picture: Picture;
+    readonly tones: Tones;
+    readonly size: { readonly width: number; readonly height: number; readonly offset: number };
+  },
 ) => {
   const { width, height, offset } = size;
   const y = (top: number) => top * STRIP_PX_PER_LEAF_PX - offset;
@@ -100,151 +128,221 @@ const paint = (
   }
 };
 
-export function WritingOverview({
-  ref,
-  editor,
-  editorBox,
-  leaf,
-}: {
-  readonly ref: Ref<OverviewHandle>;
-  readonly editor: React.RefObject<ProseHandle | null>;
-  readonly editorBox: React.RefObject<HTMLDivElement | null>;
-  readonly leaf: React.RefObject<HTMLElement | null>;
-}) {
-  const strip = useRef<HTMLDivElement | null>(null);
-  const canvas = useRef<HTMLCanvasElement | null>(null);
-  const box = useRef<HTMLDivElement | null>(null);
-  const label = useRef<HTMLDivElement | null>(null);
-  const probe = useRef<HTMLSpanElement | null>(null);
-  const picture = useRef<Picture | null>(null);
-  const hover = useRef<OverviewRow | null>(null);
-  const press = useRef<Press | null>(null);
-  const pending = useRef({ frame: 0, measure: false });
+const placeOf = (parts: Parts) => {
+  const node = parts.strip.current;
+  const scroller = scrollerOf(node);
+  const leafNode = parts.leaf.current;
+  const drawn = parts.picture.current;
+  if (node === null || scroller === null || leafNode === null || drawn === null) return null;
+  const frame = scroller.getBoundingClientRect();
+  const barBottom = Math.max(
+    frame.top,
+    document.querySelector(".desk-bar")?.getBoundingClientRect().bottom ?? frame.top,
+  );
+  const stripTop = barBottom - frame.top + GAP_UNDER_DESK_BAR;
+  const stripHeight = Math.max(0, scroller.clientHeight - stripTop - GAP_OVER_WINDOW_FOOT);
+  const viewHeight = frame.top + scroller.clientHeight - barBottom;
+  const view = overviewView({
+    pictureHeight: drawn.height * STRIP_PX_PER_LEAF_PX,
+    stripHeight,
+    scale: STRIP_PX_PER_LEAF_PX,
+    scrollTop: scroller.scrollTop,
+    scrollMax: scroller.scrollHeight - scroller.clientHeight,
+    viewTop: barBottom - leafNode.getBoundingClientRect().top,
+    viewHeight,
+  });
+  return {
+    node,
+    scroller,
+    drawn,
+    stripTop,
+    stripHeight,
+    barBottom,
+    readHeight: viewHeight,
+    ...view,
+  };
+};
 
-  const place = () => {
-    const node = strip.current;
-    const scroller = scrollerOf(node);
-    const leafNode = leaf.current;
-    const drawn = picture.current;
-    if (node === null || scroller === null || leafNode === null || drawn === null) return null;
-    const frame = scroller.getBoundingClientRect();
-    const barBottom = Math.max(
-      frame.top,
-      document.querySelector(".desk-bar")?.getBoundingClientRect().bottom ?? frame.top,
-    );
-    const stripTop = barBottom - frame.top + GAP_UNDER_DESK_BAR;
-    const stripHeight = Math.max(0, scroller.clientHeight - stripTop - GAP_OVER_WINDOW_FOOT);
-    const viewHeight = frame.top + scroller.clientHeight - barBottom;
-    const view = overviewView({
-      pictureHeight: drawn.height * STRIP_PX_PER_LEAF_PX,
-      stripHeight,
-      scale: STRIP_PX_PER_LEAF_PX,
-      scrollTop: scroller.scrollTop,
-      scrollMax: scroller.scrollHeight - scroller.clientHeight,
-      viewTop: barBottom - leafNode.getBoundingClientRect().top,
-      viewHeight,
+type Place = NonNullable<ReturnType<typeof placeOf>>;
+
+const measure = (parts: Parts) => {
+  const leafNode = parts.leaf.current;
+  const textBox = parts.editorBox.current;
+  const text = parts.editor.current?.lines() ?? null;
+  if (leafNode === null || textBox === null || text === null) return;
+  const leafTop = leafNode.getBoundingClientRect().top;
+  const shift = textBox.getBoundingClientRect().top - leafTop;
+  const lines = text.lines.map((line) => ({ ...line, top: line.top + shift }));
+  const drawn = overviewPicture(lines, text.columns, text.lineHeight);
+  const title = leafNode.querySelector<HTMLInputElement>(".leaf__title-input");
+  const name = title?.value.trim() ?? "";
+  const head: Array<OverviewRow> = [];
+  if (title != null && name !== "") {
+    const rect = title.getBoundingClientRect();
+    head.push({
+      kind: "title",
+      top: rect.top - leafTop,
+      height: rect.height,
+      length: Math.min(1, (name.length * TITLE_SIZE_OVER_TEXT) / text.columns),
+      text: name,
     });
-    return {
-      node,
-      scroller,
-      drawn,
-      stripTop,
-      stripHeight,
-      barBottom,
-      readHeight: viewHeight,
-      ...view,
-    };
+  }
+  parts.picture.current = {
+    rows: [...head, ...drawn.rows],
+    references: drawn.references,
+    height: leafNode.offsetHeight,
   };
+};
 
-  const measure = () => {
-    const leafNode = leaf.current;
-    const textBox = editorBox.current;
-    const text = editor.current?.lines() ?? null;
-    if (leafNode === null || textBox === null || text === null) return;
-    const leafTop = leafNode.getBoundingClientRect().top;
-    const shift = textBox.getBoundingClientRect().top - leafTop;
-    const lines = text.lines.map((line) => ({ ...line, top: line.top + shift }));
-    const drawn = overviewPicture(lines, text.columns, text.lineHeight);
-    const title = leafNode.querySelector<HTMLInputElement>(".leaf__title-input");
-    const name = title?.value.trim() ?? "";
-    const head: Array<OverviewRow> = [];
-    if (title != null && name !== "") {
-      const rect = title.getBoundingClientRect();
-      head.push({
-        kind: "title",
-        top: rect.top - leafTop,
-        height: rect.height,
-        length: Math.min(1, (name.length * TITLE_SIZE_OVER_TEXT) / text.columns),
-        text: name,
-      });
-    }
-    picture.current = {
-      rows: [...head, ...drawn.rows],
-      references: drawn.references,
-      height: leafNode.offsetHeight,
-    };
+const pixelRatio = () => {
+  const ratio = window.devicePixelRatio;
+  return ratio === 0 || Number.isNaN(ratio) ? 1 : ratio;
+};
+
+const tonesOf = (color: HTMLElement): Tones => {
+  const resolve = (name: string) => {
+    color.style.color = `var(${name})`;
+    return getComputedStyle(color).color;
   };
-
-  const draw = () => {
-    const at = place();
-    const surface = canvas.current;
-    const color = probe.current;
-    const context = surface?.getContext("2d") ?? null;
-    if (at === null || surface === null || color === null || context === null) return;
-    const { node, drawn, stripHeight, offset, viewY, viewHeight } = at;
-    node.style.top = `${at.stripTop}px`;
-    node.style.height = `${stripHeight}px`;
-    const width = node.clientWidth + TAB_REACH_PAST_STRIP;
-    const ratio = window.devicePixelRatio || 1;
-    const pixels = { width: Math.round(width * ratio), height: Math.round(stripHeight * ratio) };
-    if (surface.width !== pixels.width || surface.height !== pixels.height) {
-      surface.width = pixels.width;
-      surface.height = pixels.height;
-      surface.style.width = `${width}px`;
-      surface.style.height = `${stripHeight}px`;
-    }
-    const resolve = (name: string) => {
-      color.style.color = `var(${name})`;
-      return getComputedStyle(color).color;
-    };
-    const tones = {
-      paper: resolve("--paper"),
-      line: resolve("--line"),
-      ink: resolve("--ink"),
-      accent: resolve("--accent"),
-      mute: resolve("--mute"),
-    };
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    paint(context, drawn, tones, { width, height: stripHeight, offset });
-
-    if (box.current !== null) {
-      box.current.style.transform = `translateY(${viewY}px)`;
-      box.current.style.height = `${viewHeight}px`;
-    }
-    const tag = label.current;
-    const row = hover.current;
-    if (tag === null) return;
-    tag.hidden = row === null;
-    if (row === null) return;
-    tag.textContent = row.text;
-    tag.style.top = `${(row.top + row.height / 2) * STRIP_PX_PER_LEAF_PX - offset}px`;
+  return {
+    paper: resolve("--paper"),
+    line: resolve("--line"),
+    ink: resolve("--ink"),
+    accent: resolve("--accent"),
+    mute: resolve("--mute"),
   };
+};
+
+const showView = (parts: Parts, at: Place) => {
+  const { offset, viewY, viewHeight } = at;
+  if (parts.box.current !== null) {
+    parts.box.current.style.transform = `translateY(${viewY}px)`;
+    parts.box.current.style.height = `${viewHeight}px`;
+  }
+  const tag = parts.label.current;
+  const row = parts.hover.current;
+  if (tag === null) return;
+  tag.hidden = row === null;
+  if (row === null) return;
+  tag.textContent = row.text;
+  tag.style.top = `${(row.top + row.height / 2) * STRIP_PX_PER_LEAF_PX - offset}px`;
+};
+
+const draw = (parts: Parts) => {
+  const at = placeOf(parts);
+  const surface = parts.canvas.current;
+  const color = parts.probe.current;
+  const context = surface?.getContext("2d") ?? null;
+  if (at === null || surface === null || color === null || context === null) return;
+  const { node, drawn, stripHeight, offset } = at;
+  node.style.top = `${at.stripTop}px`;
+  node.style.height = `${stripHeight}px`;
+  const width = node.clientWidth + TAB_REACH_PAST_STRIP;
+  const ratio = pixelRatio();
+  const pixels = { width: Math.round(width * ratio), height: Math.round(stripHeight * ratio) };
+  if (surface.width !== pixels.width || surface.height !== pixels.height) {
+    surface.width = pixels.width;
+    surface.height = pixels.height;
+    surface.style.width = `${width}px`;
+    surface.style.height = `${stripHeight}px`;
+  }
+  const tones = tonesOf(color);
+  context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  paint(context, { picture: drawn, tones, size: { width, height: stripHeight, offset } });
+  showView(parts, at);
+};
+
+const pointAt = (parts: Parts, clientY: number) =>
+  clientY - (parts.strip.current?.getBoundingClientRect().top ?? 0);
+
+const jump = (parts: Parts, stripY: number) => {
+  const at = placeOf(parts);
+  const leafNode = parts.leaf.current;
+  if (at === null || leafNode === null) return;
+  const leafY = (stripY + at.offset) / STRIP_PX_PER_LEAF_PX;
+  const target = at.barBottom + at.readHeight / 3;
+  at.scroller.scrollTop += leafNode.getBoundingClientRect().top + leafY - target;
+};
+
+const headingNear = (parts: Parts, stripY: number) => {
+  const at = placeOf(parts);
+  if (at === null) return null;
+  const middleOf = (row: OverviewRow) =>
+    (row.top + row.height / 2) * STRIP_PX_PER_LEAF_PX - at.offset;
+  let nearest: OverviewRow | null = null;
+  let distance = HEADING_HOVER_PX;
+  for (const row of at.drawn.rows) {
+    const away = Math.abs(middleOf(row) - stripY);
+    if (!isHeading(row) || away > distance) continue;
+    nearest = row;
+    distance = away;
+  }
+  return nearest;
+};
+
+const pressDown = (parts: Parts, event: PointerEvent<HTMLDivElement>) => {
+  if (event.button !== 0) return;
+  const at = placeOf(parts);
+  if (at === null) return;
+  const y = pointAt(parts, event.clientY);
+  parts.press.current = {
+    y: event.clientY,
+    at: y,
+    top: at.scroller.scrollTop,
+    boxPerScrolledPixel: at.boxPerScrolledPixel,
+    inView: y >= at.viewY && y <= at.viewY + at.viewHeight,
+    moved: false,
+  };
+  event.currentTarget.setPointerCapture(event.pointerId);
+  event.preventDefault();
+};
+
+const pointerMove = (
+  parts: Parts,
+  event: PointerEvent<HTMLDivElement>,
+  schedule: (remeasure: boolean) => void,
+) => {
+  const held = parts.press.current;
+  if (held === null) {
+    const near = headingNear(parts, pointAt(parts, event.clientY));
+    if (near === parts.hover.current) return;
+    parts.hover.current = near;
+    schedule(false);
+    return;
+  }
+  if (!held.inView || (!held.moved && Math.abs(event.clientY - held.y) <= DRAG_AFTER_PX)) {
+    return;
+  }
+  held.moved = true;
+  event.currentTarget.setAttribute("data-dragging", "");
+  const scroller = scrollerOf(event.currentTarget);
+  if (scroller === null) return;
+  scroller.scrollTop = held.top + (event.clientY - held.y) / held.boxPerScrolledPixel;
+};
+
+const forgetHover = (parts: Parts) => {
+  parts.hover.current = null;
+};
+
+const useOverviewUpdates = (ref: Ref<OverviewHandle>, parts: Parts) => {
+  const { strip, leaf } = parts;
+  const pending = useRef({ frame: 0, measure: false });
 
   const schedule = (remeasure: boolean) => {
     pending.current.measure ||= remeasure;
     if (pending.current.frame !== 0) return;
     pending.current.frame = window.requestAnimationFrame(() => {
       pending.current.frame = 0;
-      if (pending.current.measure) measure();
+      if (pending.current.measure) measure(parts);
       pending.current.measure = false;
-      draw();
+      draw(parts);
     });
   };
 
   useImperativeHandle(ref, () => ({ refresh: () => schedule(true) }));
 
   const onScroll = useEffectEvent(() => {
-    hover.current = null;
+    forgetHover(parts);
     schedule(false);
   });
   const onChange = useEffectEvent(() => schedule(true));
@@ -272,34 +370,44 @@ export function WritingOverview({
       theme.disconnect();
       stop();
     };
-  }, [leaf]);
+  }, [strip, leaf]);
 
-  const pointAt = (clientY: number) => clientY - (strip.current?.getBoundingClientRect().top ?? 0);
+  return schedule;
+};
 
-  const jump = (stripY: number) => {
-    const at = place();
-    const leafNode = leaf.current;
-    if (at === null || leafNode === null) return;
-    const leafY = (stripY + at.offset) / STRIP_PX_PER_LEAF_PX;
-    const target = at.barBottom + at.readHeight / 3;
-    at.scroller.scrollTop += leafNode.getBoundingClientRect().top + leafY - target;
+export function WritingOverview({
+  ref,
+  editor,
+  editorBox,
+  leaf,
+}: {
+  readonly ref: Ref<OverviewHandle>;
+  readonly editor: React.RefObject<ProseHandle | null>;
+  readonly editorBox: React.RefObject<HTMLDivElement | null>;
+  readonly leaf: React.RefObject<HTMLElement | null>;
+}) {
+  const strip = useRef<HTMLDivElement | null>(null);
+  const canvas = useRef<HTMLCanvasElement | null>(null);
+  const box = useRef<HTMLDivElement | null>(null);
+  const label = useRef<HTMLDivElement | null>(null);
+  const probe = useRef<HTMLSpanElement | null>(null);
+  const picture = useRef<Picture | null>(null);
+  const hover = useRef<OverviewRow | null>(null);
+  const press = useRef<Press | null>(null);
+  const parts: Parts = {
+    editor,
+    editorBox,
+    leaf,
+    strip,
+    canvas,
+    box,
+    label,
+    probe,
+    picture,
+    hover,
+    press,
   };
-
-  const headingNear = (stripY: number) => {
-    const at = place();
-    if (at === null) return null;
-    const middleOf = (row: OverviewRow) =>
-      (row.top + row.height / 2) * STRIP_PX_PER_LEAF_PX - at.offset;
-    let nearest: OverviewRow | null = null;
-    let distance = HEADING_HOVER_PX;
-    for (const row of at.drawn.rows) {
-      const away = Math.abs(middleOf(row) - stripY);
-      if (!isHeading(row) || away > distance) continue;
-      nearest = row;
-      distance = away;
-    }
-    return nearest;
-  };
+  const schedule = useOverviewUpdates(ref, parts);
 
   const release = () => {
     press.current = null;
@@ -311,44 +419,12 @@ export function WritingOverview({
       <div
         ref={strip}
         className="overview"
-        onPointerDown={(event) => {
-          if (event.button !== 0) return;
-          const at = place();
-          if (at === null) return;
-          const y = pointAt(event.clientY);
-          press.current = {
-            y: event.clientY,
-            at: y,
-            top: at.scroller.scrollTop,
-            boxPerScrolledPixel: at.boxPerScrolledPixel,
-            inView: y >= at.viewY && y <= at.viewY + at.viewHeight,
-            moved: false,
-          };
-          event.currentTarget.setPointerCapture(event.pointerId);
-          event.preventDefault();
-        }}
-        onPointerMove={(event) => {
-          const held = press.current;
-          if (held === null) {
-            const near = headingNear(pointAt(event.clientY));
-            if (near === hover.current) return;
-            hover.current = near;
-            schedule(false);
-            return;
-          }
-          if (!held.inView || (!held.moved && Math.abs(event.clientY - held.y) <= DRAG_AFTER_PX)) {
-            return;
-          }
-          held.moved = true;
-          event.currentTarget.setAttribute("data-dragging", "");
-          const scroller = scrollerOf(event.currentTarget);
-          if (scroller === null) return;
-          scroller.scrollTop = held.top + (event.clientY - held.y) / held.boxPerScrolledPixel;
-        }}
+        onPointerDown={(event) => pressDown(parts, event)}
+        onPointerMove={(event) => pointerMove(parts, event, schedule)}
         onPointerUp={() => {
           const held = press.current;
           release();
-          if (held !== null && !held.moved) jump(held.at);
+          if (held !== null && !held.moved) jump(parts, held.at);
         }}
         onPointerCancel={release}
         onPointerLeave={() => {
