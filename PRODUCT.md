@@ -85,7 +85,9 @@ in the user's own words (fewer **AI marks** over time), and every **Publication*
 ## Brand Commitments
 
 - Name: **Glose**.
-- `assets/icon.svg` (a white "G" on a pink square) is a placeholder, not a brand asset.
+- The app icon is "The Gloss" (`assets/icon.svg`, with `assets/icon-small.svg` for 16–32px): a
+  white leaf on a Lapis tile, an Ink "G" on it and a Rubric pilcrow in its margin. Jan chose it
+  in November 2026; see "Decided, the app icon" in docs/ideas.md.
 - The interface today is an unstyled placeholder. Jan designs it from the ground up: every visual
   choice (layout, color, type, window chrome, icons) goes to him for a decision.
 - Voice: not decided.

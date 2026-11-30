@@ -18,6 +18,7 @@
     "lint": "vp lint --report-unused-disable-directives",
     "fmt": "vp fmt",
     "fmt:check": "vp fmt --check",
+    "icons": "node scripts/icons.ts",
     "check": "vp fmt --check && vp lint --report-unused-disable-directives && vp run -r --cache typecheck && tsc -p scripts && vp run -r test"
   },
   "devDependencies": {

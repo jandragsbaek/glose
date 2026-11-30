@@ -21,16 +21,20 @@ extraResources:
 # No spaces: GitHub renames them in release assets, and the update files would then name a
 # file that is not there.
 artifactName: ${productName}-${version}-${arch}.${ext}
+# The icons come from assets/icon.svg and assets/icon-small.svg: `pnpm icons` renders them.
 mac:
+  icon: build/icon.icns
   # The zip is what the updater downloads; the dmg is the first install.
   target:
     - dmg
     - zip
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch: x64
 linux:
+  icon: build/icon.png
   category: Education
   target:
     - target: AppImage
