@@ -15,7 +15,7 @@ export interface WebPage {
 const MAX_MARKDOWN = 400_000;
 
 const clean = (text: string | null | undefined): string | null => {
-  const value = text?.replaceAll(/\s+/g, " ").trim() ?? "";
+  const value = text?.replaceAll(/\s+/gu, " ").trim() ?? "";
   return value === "" ? null : value;
 };
 
@@ -56,7 +56,7 @@ const turndown = (base: string) => {
   return service;
 };
 
-const AUTHOR_PREFIX = /^(?:by|af|von|par)\s+/i;
+const AUTHOR_PREFIX = /^(?:by|af|von|par)\s+/iu;
 
 export const pageFromHtml = (html: string, url: string): WebPage | null => {
   const { document } = parseHTML(html);
@@ -76,7 +76,7 @@ export const pageFromHtml = (html: string, url: string): WebPage | null => {
   if (content === null) return null;
   const converted = turndown(url)
     .turndown(content)
-    .replaceAll(/\n{3,}/g, "\n\n")
+    .replaceAll(/\n{3,}/gu, "\n\n")
     .trim()
     .slice(0, MAX_MARKDOWN);
   const markdown = holdsImage(converted) ? withoutImages(converted, url) : converted;
@@ -93,18 +93,18 @@ export const pageFromHtml = (html: string, url: string): WebPage | null => {
   };
 };
 
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
-const IMAGE_MARK = /!\[/g;
-const HTML_IMAGE = /<img\b[^>]*>/gi;
+const FENCE = /^ {0,3}(`{3,}|~{3,})/u;
+const IMAGE_MARK = /!\[/gu;
+const HTML_IMAGE = /<img\b[^>]*>/giu;
 const MARKDOWN_LINK =
-  /\[((?:[^[\]]|\[[^[\]]*\])*)\]\(\s*(<[^>]*>|(?:[^()\s]|\([^()\s]*\))*)(?:\s+"[^"]*")?\s*\)/g;
+  /\[((?:[^[\]]|\[[^[\]]*\])*)\]\(\s*(<[^>]*>|(?:[^()\s]|\([^()\s]*\))*)(?:\s+"[^"]*")?\s*\)/gu;
 
 const cleanLine = (line: string, base: string): string =>
   line
     .replaceAll(HTML_IMAGE, "")
     .replaceAll(IMAGE_MARK, "[")
     .replaceAll(MARKDOWN_LINK, (_, text: string, href: string) => {
-      const target = absolute(href.replaceAll(/^<|>$/g, ""), base);
+      const target = absolute(href.replaceAll(/^<|>$/gu, ""), base);
       return target === null ? text : `[${text}](${target})`;
     });
 
@@ -138,11 +138,11 @@ const withoutImages = (markdown: string, base: string): string => {
 };
 
 export const pageFromText = (text: string, url: string): WebPage | null => {
-  const markdown = withoutImages(text.replaceAll(/\r\n?/g, "\n"), url)
+  const markdown = withoutImages(text.replaceAll(/\r\n?/gu, "\n"), url)
     .trim()
     .slice(0, MAX_MARKDOWN);
   if (markdown === "") return null;
-  const heading = /^#\s+(.+)$/m.exec(markdown)?.[1]?.trim();
+  const heading = /^#\s+(.+)$/mu.exec(markdown)?.[1]?.trim();
   return {
     url,
     title: heading ?? new URL(url).pathname.split("/").filter(Boolean).pop() ?? url,

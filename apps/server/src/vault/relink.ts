@@ -12,10 +12,10 @@ export const relinkWikilinks = (markdown: string, from: string, to: string): str
     const pipe = inner.indexOf("|");
     const ref = pipe === -1 ? inner : inner.slice(0, pipe);
     const shown = pipe === -1 ? "" : inner.slice(pipe);
-    const anchorAt = ref.search(/[#^]/);
+    const anchorAt = ref.search(/[#^]/u);
     const target = anchorAt === -1 ? ref : ref.slice(0, anchorAt);
     const anchor = anchorAt === -1 ? "" : ref.slice(anchorAt);
-    const [, before = "", after = ""] = /^(\s*(?:.*\/)?).*?((?:\.md)?\s*)$/i.exec(target) ?? [];
+    const [, before = "", after = ""] = /^(\s*(?:.*\/)?).*?((?:\.md)?\s*)$/iu.exec(target) ?? [];
     const open = whole.slice(0, whole.indexOf("[[") + 2);
     return `${open}${before}${to}${after}${anchor}${shown}]]`;
   });

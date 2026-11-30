@@ -4,6 +4,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
@@ -92,13 +93,28 @@ export const MODEL_LIST = {
   body: { models: [{ slug: "gpt-test", display_name: "GPT Test", visibility: "list" }] },
 };
 
-export type Body = {
-  readonly model: string;
-  readonly store: boolean;
-  readonly stream: boolean;
-  readonly tools: ReadonlyArray<{ readonly type: string; readonly name: string }>;
-  readonly input: ReadonlyArray<Record<string, unknown>>;
-};
+const Rest = Schema.Record(Schema.String, Schema.Unknown);
+
+const BodyJson = Schema.fromJsonString(
+  Schema.StructWithRest(
+    Schema.Struct({
+      model: Schema.String,
+      store: Schema.Boolean,
+      stream: Schema.Boolean,
+      tools: Schema.Array(
+        Schema.StructWithRest(
+          Schema.Struct({ type: Schema.String, name: Schema.optionalKey(Schema.String) }),
+          [Rest],
+        ),
+      ),
+      input: Schema.Array(Rest),
+    }),
+    [Rest],
+  ),
+);
+const decodeBody = Schema.decodeUnknownSync(BodyJson);
+
+export type Body = typeof BodyJson.Type;
 
 export const setUpWithPages = (pages: ReadonlyMap<string, WebPages.WebPage>) =>
   setUpOn(WebPages.layerTest(pages));
@@ -155,7 +171,7 @@ const setUpOn = Effect.fn("testkit.setUpOn")(function* (webPages: Layer.Layer<We
   const bodies = () =>
     fake.requests
       .filter((request) => request.url === RESPONSES && !isChecks(request.body))
-      .map((request): Body => JSON.parse(request.body));
+      .map((request) => decodeBody(request.body));
   return { fake, layer, vaultFolder, sourceId, bodies };
 });
 

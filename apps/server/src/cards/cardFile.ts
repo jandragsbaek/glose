@@ -10,8 +10,8 @@ export interface CardFileContent extends CardText {
   readonly ai: boolean;
 }
 
-const SEPARATOR = /^[ \t]*---[ \t]*$/m;
-const WIKILINK_VALUE = /^\s*\[\[([^[\]\n]+)\]\]\s*$/;
+const SEPARATOR = /^[ \t]*---[ \t]*$/mu;
+const WIKILINK_VALUE = /^\s*\[\[([^[\]\n]+)\]\]\s*$/u;
 
 const YAML_OPTIONS = { flowCollectionPadding: false } as const;
 

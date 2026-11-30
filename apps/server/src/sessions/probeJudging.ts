@@ -203,6 +203,21 @@ const judgedOutcome = ({
   ];
 };
 
+const correctedChoice = (
+  asked: typeof JudgeArguments.Type,
+  again: boolean,
+  choice: ProbeChoice | undefined,
+): ProbeChoice | { readonly error: string } | undefined => {
+  const correction = asked.corrected_options ?? null;
+  if (correction !== null && (!again || choice === undefined)) {
+    return {
+      error:
+        "corrected_options only corrects the key of a choice question you judge again after a dispute. Give null.",
+    };
+  }
+  return correction === null || choice === undefined ? undefined : correctedKey(choice, correction);
+};
+
 export const judgeAnswer = (
   entries: ReadonlyArray<SessionEntry>,
   args: unknown,
@@ -223,20 +238,7 @@ export const judgeAnswer = (
   }
   const again = judgmentsOf(entries, asked.question).length > 0;
   const question = questionsOf(entries).find((q) => q.number === asked.question);
-  const correction = asked.corrected_options ?? null;
-  if (correction !== null && (!again || question?.choice === undefined)) {
-    return [
-      {
-        error:
-          "corrected_options only corrects the key of a choice question you judge again after a dispute. Give null.",
-      },
-      entries,
-    ];
-  }
-  const corrected =
-    correction === null || question?.choice === undefined
-      ? undefined
-      : correctedKey(question.choice, correction);
+  const corrected = correctedChoice(asked, again, question?.choice);
   if (corrected !== undefined && "error" in corrected) return [corrected, entries];
   const choice = corrected ?? question?.choice;
   const checked =

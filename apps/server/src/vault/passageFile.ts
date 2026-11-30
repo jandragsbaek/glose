@@ -30,14 +30,14 @@ const text = (value: unknown): string | null => {
 
 const sourceName = (value: unknown): string | null => {
   if (typeof value !== "string") return null;
-  const wikilink = /^\s*\[\[([^[\]\n]+)\]\]\s*$/.exec(value);
+  const wikilink = /^\s*\[\[([^[\]\n]+)\]\]\s*$/u.exec(value);
   const name = wikilink === null ? value.trim() : parseWikilink(wikilink[1] ?? "").target;
   return name === "" ? null : name;
 };
 
 const quoted = (words: string): string =>
   words
-    .replaceAll(/\r\n?/g, "\n")
+    .replaceAll(/\r\n?/gu, "\n")
     .trim()
     .split("\n")
     .map((line) => (line.trim() === "" ? ">" : `> ${line.trim()}`))
@@ -50,7 +50,7 @@ export const renderPassageFile = (passage: PassageFile): string => {
     ...(passage.page === null ? {} : { page: pageValue(passage.page) }),
     ...(passage.created === null ? {} : { created: passage.created }),
   });
-  const mine = passage.yourWords.replaceAll(/\r\n?/g, "\n").trim();
+  const mine = passage.yourWords.replaceAll(/\r\n?/gu, "\n").trim();
   return `---\n${frontmatter.toString()}---\n\n${quoted(passage.words)}\n${mine === "" ? "" : `\n${mine}\n`}`;
 };
 
@@ -66,11 +66,11 @@ export const parsePassageFile = (markdown: string): PassageFile | null => {
   if (field(frontmatter, "glose") !== "passage") return null;
   const source = sourceName(field(frontmatter, "source"));
   if (source === null) return null;
-  const lines = (match[2] ?? "").replaceAll(/\r\n?/g, "\n").replace(/^\n+/, "").split("\n");
+  const lines = (match[2] ?? "").replaceAll(/\r\n?/gu, "\n").replace(/^\n+/u, "").split("\n");
   const quote: Array<string> = [];
   let index = 0;
-  for (; index < lines.length && /^\s*>/.test(lines[index] ?? ""); index++) {
-    quote.push((lines[index] ?? "").replace(/^\s*>\s?/, ""));
+  for (; index < lines.length && /^\s*>/u.test(lines[index] ?? ""); index++) {
+    quote.push((lines[index] ?? "").replace(/^\s*>\s?/u, ""));
   }
   return {
     source,
@@ -88,13 +88,13 @@ export const linkedNames = (markdown: string): ReadonlySet<string> =>
     ),
   );
 
-const FOOTNOTE = /^(\[\^[^\]\s]+\]:[ \t]*)(.*)$/;
+const FOOTNOTE = /^(\[\^[^\]\s]+\]:[ \t]*)(.*)$/u;
 
 export const refreshFootnotes = (markdown: string, passage: string, cite: string): string =>
   markdown
     .split("\n")
     .map((line) => {
-      const found = FOOTNOTE.exec(line.replace(/\r$/, ""));
+      const found = FOOTNOTE.exec(line.replace(/\r$/u, ""));
       if (found === null || !linkedNames(found[2] ?? "").has(linkKey(passage))) return line;
       return `${found[1]}${cite}${line.endsWith("\r") ? "\r" : ""}`;
     })
@@ -115,5 +115,5 @@ export interface Cited {
 
 export const passageCite = ({ id, page, words }: Cited, language: Language): string => {
   const label = citeLabel(id, page, language);
-  return `“${oneLine(words).replaceAll(/[[\]]/g, (bracket) => `\\${bracket}`)}” [[${id}|${label}]]`;
+  return `“${oneLine(words).replaceAll(/[[\]]/gu, (bracket) => `\\${bracket}`)}” [[${id}|${label}]]`;
 };

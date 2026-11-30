@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 
 import { webUrl } from "../research/WebPages.ts";
 
-const ADDRESS_IN_TEXT = /https?:\/\/[^\s<>"'`]+/gi;
+const ADDRESS_IN_TEXT = /https?:\/\/[^\s<>"'`]+/giu;
 
 const count = (text: string, mark: string) => text.split(mark).length - 1;
 

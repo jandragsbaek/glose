@@ -10,7 +10,7 @@ import * as NodeCrypto from "node:crypto";
 
 import * as ServerConfig from "../config.ts";
 import * as Server from "../server.ts";
-import { writeCredentials } from "../testkit/credentials.ts";
+import { decodeCredentials, writeCredentials } from "../testkit/credentials.ts";
 import { makeDirs } from "../testkit/services.ts";
 import { FAKE_OPENAI, makeFakeOpenAi } from "../testkit/openai.ts";
 import { Browser } from "./Browser.ts";
@@ -62,7 +62,7 @@ const browserUser = (
 };
 
 const onComputer =
-  (dirs: { readonly dataDir: string; readonly homeDir: string }, fakes: Layer.Layer<any>) =>
+  <R>(dirs: { readonly dataDir: string; readonly homeDir: string }, fakes: Layer.Layer<R>) =>
   <A, E>(effect: Effect.Effect<A, E, ChatGpt>) =>
     effect.pipe(
       Effect.provide(
@@ -111,17 +111,17 @@ it.layer(NodeServices.layer)("ChatGpt", (it) => {
       assert.strictEqual(Redacted.value(token), "access-1");
 
       const file = path.join(dirs.dataDir, "chatgpt.json");
-      const saved = JSON.parse(yield* fs.readFileString(file));
+      const saved = yield* decodeCredentials(yield* fs.readFileString(file));
       const [authorize] = user.opened;
       assert.isDefined(authorize);
       const query = authorize.searchParams;
       assert.strictEqual(query.get("client_id"), "dynamic_agent_client");
       assert.strictEqual(query.get("agent_name_hint"), "Glose");
       assert.strictEqual(query.get("ext_agent_host_id"), saved.hostId);
-      assert.match(saved.hostId, /^urn:uuid:/);
+      assert.match(saved.hostId, /^urn:uuid:/u);
       assert.strictEqual(query.get("resource"), FAKE_OPENAI.apiUrl);
       assert.include(query.get("scope") ?? "", "chatgpt.tokens.use.direct");
-      assert.strictEqual(saved.accounts[0].clientId, "oaiapp_issued");
+      assert.strictEqual(saved.accounts[0]?.clientId, "oaiapp_issued");
 
       const exchange = new URLSearchParams(requestTo(fake, FAKE_OPENAI.tokenUrl).body);
       assert.strictEqual(exchange.get("client_id"), "oaiapp_issued");
@@ -227,8 +227,10 @@ it.layer(NodeServices.layer)("ChatGpt", (it) => {
       assert.strictEqual(refresh.get("resource"), FAKE_OPENAI.apiUrl);
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const saved = JSON.parse(yield* fs.readFileString(path.join(dirs.dataDir, "chatgpt.json")));
-      assert.strictEqual(saved.accounts[0].tokens.refreshToken, "refresh-2");
+      const saved = yield* decodeCredentials(
+        yield* fs.readFileString(path.join(dirs.dataDir, "chatgpt.json")),
+      );
+      assert.strictEqual(saved.accounts[0]?.tokens?.refreshToken, "refresh-2");
     }).pipe(Effect.scoped),
   );
 

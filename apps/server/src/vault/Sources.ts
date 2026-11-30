@@ -122,12 +122,12 @@ export class Sources extends Context.Service<
 
 const MARKDOWN = ".md";
 
-const FIRST_KIND = /^glose:[ \t]*([\w-]+)[ \t]*(?:\r?\n|$)/;
+const FIRST_KIND = /^glose:[ \t]*([\w-]+)[ \t]*(?:\r?\n|$)/u;
 
 const cannotBeSource = (markdown: string): boolean => {
   const frontmatter = FRONTMATTER.exec(markdown)?.[1];
   if (frontmatter === undefined) return true;
-  if (/[\\!]/.test(frontmatter)) return false;
+  if (/[\\!]/u.test(frontmatter)) return false;
   if (!frontmatter.includes("glose")) return true;
   const kind = FIRST_KIND.exec(frontmatter)?.[1];
   return kind !== undefined && kind !== "source";

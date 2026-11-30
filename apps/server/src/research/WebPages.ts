@@ -1,6 +1,7 @@
 import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
+import { constVoid } from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as NodeHttp from "node:http";
 import * as NodeHttps from "node:https";
@@ -62,7 +63,7 @@ class Refused extends Error {
   }
 }
 
-const literalHost = (url: URL) => url.hostname.replaceAll(/^\[|\]$/g, "");
+const literalHost = (url: URL) => url.hostname.replaceAll(/^\[|\]$/gu, "");
 
 const get = (url: URL, signal: AbortSignal) =>
   new Promise<NodeHttp.IncomingMessage>((resolve, reject) => {
@@ -102,7 +103,7 @@ const decoderFor = (encoding: string | undefined): NodeStream.Transform | null =
 
 const decoded = (response: NodeHttp.IncomingMessage): NodeStream.Readable => {
   const decoder = decoderFor(response.headers["content-encoding"]);
-  return decoder === null ? response : NodeStream.pipeline(response, decoder, () => {});
+  return decoder === null ? response : NodeStream.pipeline(response, decoder, constVoid);
 };
 
 export const readCapped = async (response: NodeHttp.IncomingMessage): Promise<string | null> => {
@@ -117,7 +118,7 @@ export const readCapped = async (response: NodeHttp.IncomingMessage): Promise<st
     }
     chunks.push(buffer);
   }
-  const charset = /charset=([\w-]+)/i.exec(response.headers["content-type"] ?? "")?.[1];
+  const charset = /charset=([\w-]+)/iu.exec(response.headers["content-type"] ?? "")?.[1];
   try {
     return new TextDecoder(charset ?? "utf-8").decode(Buffer.concat(chunks));
   } catch {
@@ -131,11 +132,28 @@ const reasonOf = (cause: unknown): UnreadableReason => {
   return "failed";
 };
 
-const fetchFrom = async (url: URL, signal: AbortSignal, hop: number): Promise<WebPage> => {
-  if (hop > MAX_REDIRECTS) throw new Refused("failed");
+const refuseLocalHost = (url: URL) => {
   const host = literalHost(url);
   if (NodeNet.isIP(host) !== 0 && !isPublicAddress(host)) throw new Refused("address");
   if (host === "localhost" || host.endsWith(".localhost")) throw new Refused("address");
+};
+
+const refuseStatus = (status: number) => {
+  if (status === 401 || status === 403 || status === 451) throw new Refused("blocked");
+  if (status === 404 || status === 410) throw new Refused("not-found");
+  if (status < 200 || status >= 300) throw new Refused("failed");
+};
+
+const contentKind = (response: NodeHttp.IncomingMessage): "html" | "text" | null => {
+  const type = (response.headers["content-type"] ?? "text/html").toLowerCase();
+  if (type.includes("html") || type.includes("xml")) return "html";
+  if (type.startsWith("text/plain") || type.includes("markdown")) return "text";
+  return null;
+};
+
+const fetchFrom = async (url: URL, signal: AbortSignal, hop: number): Promise<WebPage> => {
+  if (hop > MAX_REDIRECTS) throw new Refused("failed");
+  refuseLocalHost(url);
   const response = await get(url, signal);
   const status = response.statusCode ?? 0;
   const location = response.headers.location;
@@ -145,19 +163,15 @@ const fetchFrom = async (url: URL, signal: AbortSignal, hop: number): Promise<We
     if (next === null) throw new Refused("address");
     return fetchFrom(next, signal, hop + 1);
   }
-  if (status === 401 || status === 403 || status === 451) throw new Refused("blocked");
-  if (status === 404 || status === 410) throw new Refused("not-found");
-  if (status < 200 || status >= 300) throw new Refused("failed");
-  const type = (response.headers["content-type"] ?? "text/html").toLowerCase();
-  const html = type.includes("html") || type.includes("xml");
-  const text = type.startsWith("text/plain") || type.includes("markdown");
-  if (!html && !text) {
+  refuseStatus(status);
+  const kind = contentKind(response);
+  if (kind === null) {
     response.destroy();
     throw new Refused("not-text");
   }
   const body = await readCapped(response);
   if (body === null) throw new Refused("too-large");
-  const page = html ? pageFromHtml(body, url.href) : pageFromText(body, url.href);
+  const page = kind === "html" ? pageFromHtml(body, url.href) : pageFromText(body, url.href);
   if (page === null) throw new Refused("no-text");
   return page;
 };

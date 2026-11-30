@@ -43,7 +43,8 @@ describe("choiceOf", () => {
     ];
     for (const [why, asked] of refusals) {
       const result = choiceOf(asked);
-      assert.isTrue(result !== undefined && "error" in result, why);
+      assert.isDefined(result, why);
+      assert.property(result, "error", why);
     }
   });
 

@@ -30,7 +30,7 @@ const FSRS_RATINGS = {
   easy: FsrsRating.Easy,
 } as const satisfies Record<Rating, FsrsRating>;
 
-const isStepUnit = (step: string): step is StepUnit => /^(?:\d+(?:\.\d+)?)[mhd]$/.test(step);
+const isStepUnit = (step: string): step is StepUnit => /^(?:\d+(?:\.\d+)?)[mhd]$/u.test(step);
 
 export const makeScheduler = (settings: RecallSettings): Promise<Scheduler> =>
   DefaultScheduler({

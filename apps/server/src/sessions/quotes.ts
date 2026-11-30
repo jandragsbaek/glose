@@ -1,12 +1,12 @@
 import { type PlainNotes, timestampSeconds, timestampText } from "@glose/contracts";
 
-const escape = (text: string) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escape = (text: string) => text.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
 export const quotePattern = (quote: string, flags: string): RegExp | null => {
   const words = quote
     .trim()
-    .replaceAll(/^["'“”‘’«»„…\s]+|["'“”‘’«»„…\s]+$/g, "")
-    .split(/\s+/)
+    .replaceAll(/^["'“”‘’«»„…\s]+|["'“”‘’«»„…\s]+$/gu, "")
+    .split(/\s+/u)
     .filter((word) => word !== "");
   if (words.length === 0) return null;
   return new RegExp(words.map(escape).join("\\s+"), flags);
@@ -15,10 +15,10 @@ export const quotePattern = (quote: string, flags: string): RegExp | null => {
 export const findQuote = (freeText: string, quote: string): string | null =>
   quotePattern(quote, "iu")?.exec(freeText)?.[0] ?? null;
 
-const EDGE_STAMPS = /^(?:\s*\[[0-9:]+\])+\s*|\s*(?:\[[0-9:]+\]\s*)+$/g;
+const EDGE_STAMPS = /^(?:\s*\[[0-9:]+\])+\s*|\s*(?:\[[0-9:]+\]\s*)+$/gu;
 
 const timeOf = (text: string | null) => {
-  const seconds = text === null ? null : timestampSeconds(text.replaceAll(/^\[|\]$/g, ""));
+  const seconds = text === null ? null : timestampSeconds(text.replaceAll(/^\[|\]$/gu, ""));
   return seconds === null ? null : timestampText(seconds);
 };
 

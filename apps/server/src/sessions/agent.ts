@@ -68,7 +68,7 @@ const summaryText = (item: OutputItem) =>
 
 const refusesSummaries = (error: ResponsesError) =>
   (error.status === 400 || error.status === null) &&
-  /reasoning/i.test(`${error.code ?? ""} ${error.detail}`);
+  /reasoning/iu.test(`${error.code ?? ""} ${error.detail}`);
 
 const toInput = ({ id: _id, ...item }: OutputItem): InputItem => item;
 
@@ -82,7 +82,7 @@ const decodeWebSearchCall = Schema.decodeUnknownOption(WebSearchCall);
 
 const refusesWebSearch = (error: ResponsesError) =>
   (error.status === 400 || error.status === 403 || error.status === null) &&
-  /web[_ ]search/i.test(`${error.code ?? ""} ${error.detail}`);
+  /web[_ ]search/iu.test(`${error.code ?? ""} ${error.detail}`);
 
 export interface WebSearch {
   readonly onRefused: Effect.Effect<ReadonlyArray<InputItem>>;

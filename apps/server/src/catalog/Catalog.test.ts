@@ -105,7 +105,7 @@ it.layer(NodeServices.layer)("Catalog", (it) => {
           const url = new URL(requests[0]?.url ?? "");
           assert.strictEqual(url.searchParams.get("q"), "ditlevsen barndom");
           assert.strictEqual(url.searchParams.get("lang"), "da");
-          assert.match(requests[0]?.headers.get("user-agent") ?? "", /^Glose /);
+          assert.match(requests[0]?.headers.get("user-agent") ?? "", /^Glose /u);
         }),
     ),
   );

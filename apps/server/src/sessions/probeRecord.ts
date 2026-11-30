@@ -115,7 +115,9 @@ const localDate = (time: number) => {
 };
 
 const callout = (head: string, text: string) =>
-  [head, ...text.split(/\r?\n/).map((line) => (line.trim() === "" ? ">" : `> ${line}`))].join("\n");
+  [head, ...text.split(/\r?\n/u).map((line) => (line.trim() === "" ? ">" : `> ${line}`))].join(
+    "\n",
+  );
 
 type Labels = (typeof LABELS)[Language];
 type EntryOf<Tag extends SessionEntry["_tag"]> = Extract<SessionEntry, { _tag: Tag }>;
@@ -138,7 +140,7 @@ const questionBlocks = (labels: Labels, entry: EntryOf<"ProbeQuestion">) => {
       choice.options
         .map(
           (option, index) =>
-            `${String.fromCharCode(65 + index)}. ${option}${optionKey(labels, choice, index)}`,
+            `${String.fromCodePoint(65 + index)}. ${option}${optionKey(labels, choice, index)}`,
         )
         .join("\n"),
     );
@@ -152,7 +154,7 @@ const answerBlocks = (labels: Labels, entry: EntryOf<"ProbeAnswer">) => {
   if (entry.reasoning !== "") blocks.push(`**${labels.reasoning}:** ${entry.reasoning}`);
   if (entry.answer !== "") blocks.push(`**${labels.answer}:** ${entry.answer}`);
   if (entry.choice !== undefined) {
-    const letters = entry.choice.map((index) => String.fromCharCode(65 + index));
+    const letters = entry.choice.map((index) => String.fromCodePoint(65 + index));
     blocks.push(`**${labels.choice}:** ${letters.join(", ")}`);
   }
   if (entry.confidence !== undefined) {

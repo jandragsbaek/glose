@@ -3,12 +3,17 @@ import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as Cards from "../cards/Cards.ts";
 import * as Settings from "../settings/Settings.ts";
 import { layerServices, makeDirs } from "../testkit/services.ts";
 import * as Recall from "./Recall.ts";
+
+const decodeReviewLine = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ card: Schema.String })),
+);
 
 const NOTE = "Retrieval practice strengthens memory";
 const MINUTE = 60_000;
@@ -121,13 +126,13 @@ it.layer(NodeServices.layer)("Recall", (it) => {
         );
 
         const queue = yield* recall.queue;
-        const id = /^id: (c-[0-9a-f]{8})$/m.exec(yield* read("Cards/By hand.md"))?.[1];
+        const id = /^id: (c-[0-9a-f]{8})$/mu.exec(yield* read("Cards/By hand.md"))?.[1];
         assert.isDefined(id);
         assert.strictEqual(queue.next?.card.id, id);
 
         yield* recall.review({ file: "By hand", rating: "again", answerMs: 900 });
         const log = yield* read(`.glose/recall/reviews/${computerId}/2026-11.jsonl`);
-        assert.strictEqual(JSON.parse(log).card, id);
+        assert.strictEqual(decodeReviewLine(log).card, id);
       }),
     ),
   );

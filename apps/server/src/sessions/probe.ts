@@ -229,7 +229,7 @@ export const tools = ({ sources, graph, source, update }: Context): AgentTool[] 
             .map((node) => ({
               name: node.id,
               page: node.page,
-              start: node.body.replaceAll(/\s+/g, " ").trim().slice(0, 240),
+              start: node.body.replaceAll(/\s+/gu, " ").trim().slice(0, 240),
             })),
         })),
         Effect.orElseSucceed(() => ({ error: "The Graph could not be read." })),

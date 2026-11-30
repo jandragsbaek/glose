@@ -31,7 +31,7 @@ const asideProbeOf = (source: string, name: string): boolean => {
   const rest = name.slice(0, -".md".length);
   return (
     linkKey(rest.slice(0, source.length)) === linkKey(source) &&
-    /^ \d{4}-\d{2}-\d{2}(?: \d+)?$/.test(rest.slice(source.length))
+    /^ \d{4}-\d{2}-\d{2}(?: \d+)?$/u.test(rest.slice(source.length))
   );
 };
 

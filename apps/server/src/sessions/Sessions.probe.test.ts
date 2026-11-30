@@ -187,7 +187,7 @@ it.layer(NodeServices.layer)("Sessions", (it) => {
           record,
           "## What the Probe found\n\n- Attention residue: Taught, not confirmed yet",
         );
-        assert.match(record, /finished: \d{4}-\d{2}-\d{2}/);
+        assert.match(record, /finished: \d{4}-\d{2}-\d{2}/u);
       }).pipe(Effect.scoped),
   );
 

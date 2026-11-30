@@ -93,13 +93,15 @@ const withGitHub = <A, E>(
     );
     const service = Context.get(context, GitHub);
     const savedFile = path.join(dirs.dataDir, "github.json");
+    const answer = (method: string, url: string, ...answers: ReadonlyArray<unknown>) => {
+      queues.set(`${method} ${url}`, [
+        ...(queues.get(`${method} ${url}`) ?? []),
+        ...answers.map((body) => (isAnswer(body) ? body : { status: 200, body })),
+      ]);
+    };
     return yield* test({
       service,
-      answer: (method, url, ...answers) =>
-        queues.set(`${method} ${url}`, [
-          ...(queues.get(`${method} ${url}`) ?? []),
-          ...answers.map((body) => (isAnswer(body) ? body : { status: 200, body })),
-        ]),
+      answer,
       requests,
       opened,
       savedFile,

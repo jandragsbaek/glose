@@ -2,20 +2,20 @@ import { type FoundPage, type ImportText, type Language, pageAuthorship } from "
 
 export const linkSafe = (text: string): string =>
   text
-    .replaceAll(/[<>:"/\\?*\u0000-\u001F]/g, " ")
+    .replaceAll(/[<>:"/\\?*\u0000-\u001F]/gu, " ")
     .replaceAll("[", "(")
     .replaceAll("]", ")")
     .replaceAll("|", "-")
-    .replaceAll(/[#^]/g, " ")
-    .replaceAll(/\s+/g, " ")
+    .replaceAll(/[#^]/gu, " ")
+    .replaceAll(/\s+/gu, " ")
     .trim()
-    .replace(/\.md$/i, "")
+    .replace(/\.md$/iu, "")
     .trim();
 
 const dateOnly = (text: string | null): string | null => {
   const value = text?.trim() ?? "";
   if (value === "") return null;
-  const iso = /^(\d{4}-\d{2}-\d{2})T/.exec(value);
+  const iso = /^(\d{4}-\d{2}-\d{2})T/u.exec(value);
   return iso?.[1] ?? value.slice(0, 40);
 };
 
@@ -48,12 +48,12 @@ export const sourceOfPage = (page: FoundPage, markdown: string, today: string): 
   };
 };
 
-const literal = (text: string) => text.replaceAll(/[\\[\]]/g, (mark) => `\\${mark}`);
+const literal = (text: string) => text.replaceAll(/[\\[\]]/gu, (mark) => `\\${mark}`);
 
 export const footnoteDefined = (body: string, label: string) =>
-  new RegExp(`^[ \t]{0,3}\\[\\^${label}\\]:`, "m").test(body);
+  new RegExp(`^[ \t]{0,3}\\[\\^${label}\\]:`, "mu").test(body);
 
-const RELATED_LINE = /^(Related|Se også):[ \t]*(.*)$/m;
+const RELATED_LINE = /^(Related|Se også):[ \t]*(.*)$/mu;
 const RELATED: Record<Language, string> = { en: "Related", da: "Se også" };
 
 interface Research {
@@ -65,7 +65,7 @@ interface Research {
 const withRelated = (text: string, links: string, language: Language): string => {
   const line = RELATED_LINE.exec(text);
   if (line === null) {
-    const firstFootnote = /^[ \t]{0,3}\[\^[^\]\s]+\]:/m.exec(text);
+    const firstFootnote = /^[ \t]{0,3}\[\^[^\]\s]+\]:/mu.exec(text);
     const at = firstFootnote?.index ?? text.length;
     const before = text.slice(0, at).trimEnd();
     const after = text.slice(at);
@@ -79,7 +79,7 @@ const withRelated = (text: string, links: string, language: Language): string =>
 };
 
 export const withResearch = (body: string, { footnotes, related, language }: Research): string => {
-  let text = body.replaceAll(/\r\n?/g, "\n").trimEnd();
+  let text = body.replaceAll(/\r\n?/gu, "\n").trimEnd();
   const fresh = related.filter(
     (name) => !text.toLocaleLowerCase("und").includes(`[[${name.toLocaleLowerCase("und")}]]`),
   );
@@ -87,7 +87,7 @@ export const withResearch = (body: string, { footnotes, related, language }: Res
     text = withRelated(text, fresh.map((name) => `[[${name}]]`).join(", "), language);
   }
   const lines = footnotes.map(
-    ({ label, text: note }) => `[^${label}]: ${note.replaceAll(/\s+/g, " ").trim()}`,
+    ({ label, text: note }) => `[^${label}]: ${note.replaceAll(/\s+/gu, " ").trim()}`,
   );
   return lines.length === 0 ? text : `${text}\n\n${lines.join("\n\n")}`;
 };
