@@ -153,7 +153,7 @@ const makeWritePoint = ({ load, save, deciding, settings, notes, passages }: Wri
         language: language ?? "en",
         footnotes: cites.map((cited, index) => ({
           label: `q${index + 1}`,
-          text: passageCite(cited.id, cited.page, cited.words, language ?? "en"),
+          text: passageCite(cited, language ?? "en"),
         })),
       });
       const added = new Set(related.map(linkKey));
