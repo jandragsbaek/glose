@@ -108,7 +108,7 @@ export default defineConfig({
       "typescript/prefer-readonly-parameter-types": "off",
       "unicorn/no-array-callback-reference": "off",
       "unicorn/no-useless-switch-case": "off",
-      "unicorn/no-useless-undefined": ["error", { checkArguments: false }],
+      "unicorn/no-useless-undefined": "off",
     },
     ignorePatterns: GENERATED_AND_BUILD_OUTPUT,
     options: {
