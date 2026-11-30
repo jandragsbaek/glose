@@ -4,12 +4,7 @@ import {
   VaultFolderNotSet,
   hasOwnText,
   type ImportText,
-  markPassage,
-  parseArticle,
   PassageRefused,
-  type PassageEdit,
-  removePassage,
-  setPassageWords,
   type ReadingStart,
   nextReadingStep,
   type ReadingStep,
@@ -42,6 +37,7 @@ import { writeFileAtomic } from "../storage.ts";
 import type { NotAVideoFile } from "./courseVideoFiles.ts";
 import { writeKeepingFields } from "./frontmatter.ts";
 import { lessonVideos } from "./lessonVideos.ts";
+import { type Marked, sourceArticles } from "./sourceArticles.ts";
 import { sourceEnds } from "./sourceEnds.ts";
 import {
   FRONTMATTER,
@@ -124,11 +120,6 @@ export class Sources extends Context.Service<
   }
 >()("glose/Sources") {}
 
-interface Marked {
-  readonly markdown: string;
-  readonly passage: string | null;
-}
-
 const MARKDOWN = ".md";
 
 const FIRST_KIND = /^glose:[ \t]*([\w-]+)[ \t]*(?:\r?\n|$)/;
@@ -142,41 +133,37 @@ const cannotBeSource = (markdown: string): boolean => {
   return kind !== undefined && kind !== "source";
 };
 
-const NOT_FOUND: PassageEdit = { _tag: "Refused", reason: "not-found" };
-
-const stillThere = (
-  markdown: string,
-  passage: string,
-  text: string | undefined,
-  at: number | undefined,
-) =>
-  text === undefined ||
-  parseArticle(markdown).passages.some(
-    (other) => other.id === passage && other.text === text && (at === undefined || other.at === at),
-  );
-
 export const ARTICLES_DIR = "Articles";
 
 const storageError = (cause: unknown) => new StorageError({ detail: String(cause) });
 
-export const make = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const settings = yield* Settings.Settings;
+interface Shelf {
+  readonly fs: FileSystem.FileSystem;
+  readonly path: Path.Path;
+  readonly vaultFolder: Effect.Effect<string, VaultError>;
+  readonly writing: Semaphore.Semaphore;
+}
 
-  const writing = yield* Semaphore.make(1);
+interface Library extends Shelf {
+  readonly fileOf: (folder: string, id: string) => string;
+  readonly articleOf: (folder: string, id: string) => string;
+  readonly readSource: ReturnType<typeof readSourceIn>;
+  readonly writeSource: ReturnType<typeof writeSourceIn>;
+  readonly get: ReturnType<typeof getIn>;
+}
 
-  const vaultFolder = settings.get.pipe(
-    Effect.flatMap(({ settings: { vaultFolder } }) =>
-      vaultFolder === null ? Effect.fail(new VaultFolderNotSet()) : Effect.succeed(vaultFolder),
-    ),
-  );
+const fileIn =
+  ({ path }: Shelf) =>
+  (folder: string, id: string) =>
+    path.join(folder, `${id}${MARKDOWN}`);
 
-  const fileOf = (folder: string, id: string) => path.join(folder, `${id}${MARKDOWN}`);
-  const articleOf = (folder: string, id: string) =>
+const articleIn =
+  ({ path }: Shelf) =>
+  (folder: string, id: string) =>
     path.join(folder, ARTICLES_DIR, `${id}${MARKDOWN}`);
 
-  const readSource = Effect.fn("Sources.readSource")(function* (folder: string, id: string) {
+const readSourceIn = ({ fs, fileOf, articleOf }: Pick<Library, "fs" | "fileOf" | "articleOf">) =>
+  Effect.fn("Sources.readSource")(function* (folder: string, id: string) {
     const file = fileOf(folder, id);
     const markdown = yield* fs.readFileString(file);
     if (cannotBeSource(markdown)) return Option.none<Source>();
@@ -199,39 +186,47 @@ export const make = Effect.gen(function* () {
     );
   });
 
-  const isFile = (file: string) =>
-    fs.stat(file).pipe(
-      Effect.map((info) => info.type === "File"),
-      Effect.orElseSucceed(() => false),
-    );
+const isFile = ({ fs }: Shelf, file: string) =>
+  fs.stat(file).pipe(
+    Effect.map((info) => info.type === "File"),
+    Effect.orElseSucceed(() => false),
+  );
 
-  const listedSource = (folder: string, id: string) =>
-    readSource(folder, id).pipe(
+const listedSource = (library: Library, folder: string, id: string) =>
+  library
+    .readSource(folder, id)
+    .pipe(
       Effect.catch((error) =>
-        isFile(fileOf(folder, id)).pipe(
+        isFile(library, library.fileOf(folder, id)).pipe(
           Effect.flatMap((file) => (file ? Effect.fail(error) : Effect.succeed(Option.none()))),
         ),
       ),
     );
 
-  const writeSource = Effect.fn("Sources.writeSource")(function* (
+const writeSourceIn = ({ fs, fileOf, readSource }: Pick<Library, "fs" | "fileOf" | "readSource">) =>
+  Effect.fn("Sources.writeSource")(function* (
     folder: string,
     id: string,
     content: SourceFileContent,
   ) {
-    yield* writeKeepingFields(
-      fs,
-      fileOf(folder, id),
-      renderSourceFile(content),
-      SOURCE_FIELDS,
-      false,
-    );
+    yield* writeKeepingFields(fs, {
+      file: fileOf(folder, id),
+      rendered: renderSourceFile(content),
+      owned: SOURCE_FIELDS,
+      created: false,
+    });
     const written = yield* readSource(folder, id);
     if (Option.isNone(written)) return yield* Effect.die(`Source ${id} did not read back.`);
     return written.value;
   });
 
-  const get = Effect.fn("Sources.get")(function* (id: string) {
+const getIn = ({
+  fs,
+  vaultFolder,
+  fileOf,
+  readSource,
+}: Pick<Library, "fs" | "vaultFolder" | "fileOf" | "readSource">) =>
+  Effect.fn("Sources.get")(function* (id: string) {
     const folder = yield* vaultFolder;
     const notFound = new SourceNotFound({ id });
     if (!isFileName(id)) return yield* notFound;
@@ -245,71 +240,54 @@ export const make = Effect.gen(function* () {
     });
   });
 
-  const newId = Effect.fn("Sources.newId")(function* (
-    folder: string,
-    details: {
-      readonly familyName: string;
-      readonly firstPublished: number | null;
-      readonly title: string;
-    },
-    part: string | null = null,
-  ) {
-    const id = toFileName(
-      [details.familyName, details.firstPublished, part, details.title]
-        .filter((piece) => piece !== null)
-        .join(" "),
-    );
-    const existing = yield* fs.readDirectory(folder).pipe(Effect.mapError(storageError));
-    const wanted = fileNameKey(`${id}${MARKDOWN}`);
-    if (id === "" || existing.some((entry) => fileNameKey(entry) === wanted)) {
-      return yield* new SourceNameTaken({ fileName: `${id}${MARKDOWN}` });
-    }
-    return id;
-  });
+interface Naming {
+  readonly familyName: string;
+  readonly firstPublished: number | null;
+  readonly title: string;
+  readonly part: string | null;
+}
 
-  const articleText = Effect.fn("Sources.articleText")(function* (id: string) {
-    const source = yield* get(id);
-    const folder = yield* vaultFolder;
-    if (!source.hasText) return yield* new PassageRefused({ reason: "no-text" });
-    return yield* fs.readFileString(articleOf(folder, id)).pipe(Effect.mapError(storageError));
-  });
-
-  const editArticle = Effect.fn("Sources.editArticle")(
-    function* (id: string, edit: (markdown: string) => PassageEdit) {
-      const markdown = yield* articleText(id);
-      const folder = yield* vaultFolder;
-      const result = edit(markdown);
-      if (result._tag === "Refused") return yield* new PassageRefused({ reason: result.reason });
-      if (result.markdown !== markdown) {
-        yield* writeFileAtomic(fs, articleOf(folder, id), result.markdown).pipe(
-          Effect.mapError(storageError),
-        );
-      }
-      return { markdown: result.markdown, passage: result.passage };
-    },
-    (effect) => writing.withPermit(effect),
+const newId = Effect.fn("Sources.newId")(function* (
+  { fs }: Shelf,
+  folder: string,
+  { part, ...details }: Naming,
+) {
+  const id = toFileName(
+    [details.familyName, details.firstPublished, part, details.title]
+      .filter((piece) => piece !== null)
+      .join(" "),
   );
+  const existing = yield* fs.readDirectory(folder).pipe(Effect.mapError(storageError));
+  const wanted = fileNameKey(`${id}${MARKDOWN}`);
+  if (id === "" || existing.some((entry) => fileNameKey(entry) === wanted)) {
+    return yield* new SourceNameTaken({ fileName: `${id}${MARKDOWN}` });
+  }
+  return id;
+});
 
-  return Sources.of({
-    list: Effect.gen(function* () {
-      const folder = yield* vaultFolder;
-      const names = (yield* fs.readDirectory(folder).pipe(Effect.mapError(storageError)))
-        .filter((entry) => entry.endsWith(MARKDOWN))
-        .map((entry) => entry.slice(0, -MARKDOWN.length));
-      const sources = yield* Effect.forEach(names, (name) => listedSource(folder, name), {
-        concurrency: 16,
-      }).pipe(Effect.mapError(storageError));
-      return sources
-        .flatMap((source) => Option.toArray(source))
-        .sort((a, b) => b.modified - a.modified);
-    }),
+const naming = (
+  details: Pick<ImportText, "familyName" | "firstPublished" | "title" | "kind" | "part">,
+): Naming => ({
+  familyName: details.familyName,
+  firstPublished: details.firstPublished,
+  title: details.title,
+  part: details.kind === "lesson" ? details.part : null,
+});
 
-    get,
+const chosenStep = (source: Source, start: ReadingStart): ReadingStep => {
+  if (source.readingStep === "read") return nextReadingStep(start, "read", source.kind);
+  if (start !== "write" && source.readingStep === "free-text") {
+    return nextReadingStep(start, "free-text");
+  }
+  return source.readingStep;
+};
 
-    create: Effect.fn("Sources.create")(function* (details) {
-      const folder = yield* vaultFolder;
-      const id = yield* newId(folder, details);
-      return yield* writeSource(folder, id, {
+const createIn = (library: Library) =>
+  Effect.fn("Sources.create")(function* (details: SourceDetails) {
+    const folder = yield* library.vaultFolder;
+    const id = yield* newId(library, folder, { ...details, part: null });
+    return yield* library
+      .writeSource(folder, id, {
         ...details,
         ...BOOK_TEXT_DETAILS,
         videoLink: null,
@@ -319,80 +297,91 @@ export const make = Effect.gen(function* () {
         readingStart: null,
         freeText: "",
         added: yield* Clock.currentTimeMillis,
-      }).pipe(Effect.mapError(storageError));
-    }),
+      })
+      .pipe(Effect.mapError(storageError));
+  });
 
-    saveFreeText: Effect.fn("Sources.saveFreeText")(
-      function* ({ id, freeText, finish }) {
-        const source = yield* get(id);
-        const folder = yield* vaultFolder;
-        const readingStep =
-          finish && source.readingStep === "free-text"
-            ? nextReadingStep(source.readingStart, "free-text", source.kind)
-            : source.readingStep;
-        return yield* writeSource(folder, id, { ...source, freeText, readingStep }).pipe(
-          Effect.mapError(storageError),
-        );
-      },
-      (effect) => writing.withPermit(effect),
-    ),
-
-    chooseStart: Effect.fn("Sources.chooseStart")(
-      function* ({ id, start }) {
-        const source = yield* get(id);
-        const folder = yield* vaultFolder;
-        const readingStep =
-          source.readingStep === "read"
-            ? nextReadingStep(start, "read", source.kind)
-            : start !== "write" && source.readingStep === "free-text"
-              ? nextReadingStep(start, "free-text")
-              : source.readingStep;
-        return yield* writeSource(folder, id, { ...source, readingStart: start, readingStep }).pipe(
-          Effect.mapError(storageError),
-        );
-      },
-      (effect) => writing.withPermit(effect),
-    ),
-
-    ...sourceEnds({ fs, path, vaultFolder, get, writeSource, fileOf, articleOf, writing }),
-
-    advance: Effect.fn("Sources.advance")(
-      function* ({ id, from }) {
-        const source = yield* get(id);
-        if (source.readingStep !== from) return source;
-        const folder = yield* vaultFolder;
-        return yield* writeSource(folder, id, {
-          ...source,
-          readingStep: nextReadingStep(source.readingStart, from, source.kind),
-        }).pipe(Effect.mapError(storageError));
-      },
-      (effect) => writing.withPermit(effect),
-    ),
-
-    freeId: Effect.fn("Sources.freeId")(function* (details) {
+const saveFreeTextIn = ({ vaultFolder, writeSource, get, writing }: Library) =>
+  Effect.fn("Sources.saveFreeText")(
+    function* ({
+      id,
+      freeText,
+      finish,
+    }: {
+      readonly id: string;
+      readonly freeText: string;
+      readonly finish: boolean;
+    }) {
+      const source = yield* get(id);
       const folder = yield* vaultFolder;
-      const id = yield* newId(
-        folder,
-        details,
-        details.kind === "lesson" ? details.part : null,
-      ).pipe(Effect.catchTags({ SourceNameTaken: () => Effect.succeed(null) }));
-      if (id === null) return null;
-      const article = yield* fs.exists(articleOf(folder, id)).pipe(Effect.mapError(storageError));
-      return article ? null : id;
-    }),
-
-    importText: Effect.fn("Sources.importText")(function* ({ markdown, videoLink, ...details }) {
-      const folder = yield* vaultFolder;
-      const id = yield* newId(folder, details, details.kind === "lesson" ? details.part : null);
-      const articles = path.join(folder, ARTICLES_DIR);
-      if (yield* fs.exists(articleOf(folder, id)).pipe(Effect.mapError(storageError))) {
-        return yield* new SourceNameTaken({ fileName: `${ARTICLES_DIR}/${id}${MARKDOWN}` });
-      }
-      yield* fs.makeDirectory(articles, { recursive: true }).pipe(Effect.mapError(storageError));
-      yield* writeFileAtomic(fs, articleOf(folder, id), markdown.replace(/\r\n/g, "\n")).pipe(
+      const readingStep =
+        finish && source.readingStep === "free-text"
+          ? nextReadingStep(source.readingStart, "free-text", source.kind)
+          : source.readingStep;
+      return yield* writeSource(folder, id, { ...source, freeText, readingStep }).pipe(
         Effect.mapError(storageError),
       );
+    },
+    (effect) => writing.withPermit(effect),
+  );
+
+const chooseStartIn = ({ vaultFolder, writeSource, get, writing }: Library) =>
+  Effect.fn("Sources.chooseStart")(
+    function* ({ id, start }: { readonly id: string; readonly start: ReadingStart }) {
+      const source = yield* get(id);
+      const folder = yield* vaultFolder;
+      const readingStep = chosenStep(source, start);
+      return yield* writeSource(folder, id, { ...source, readingStart: start, readingStep }).pipe(
+        Effect.mapError(storageError),
+      );
+    },
+    (effect) => writing.withPermit(effect),
+  );
+
+const advanceIn = ({ vaultFolder, writeSource, get, writing }: Library) =>
+  Effect.fn("Sources.advance")(
+    function* ({ id, from }: { readonly id: string; readonly from: ReadingStep }) {
+      const source = yield* get(id);
+      if (source.readingStep !== from) return source;
+      const folder = yield* vaultFolder;
       return yield* writeSource(folder, id, {
+        ...source,
+        readingStep: nextReadingStep(source.readingStart, from, source.kind),
+      }).pipe(Effect.mapError(storageError));
+    },
+    (effect) => writing.withPermit(effect),
+  );
+
+const freeIdIn = (library: Library) =>
+  Effect.fn("Sources.freeId")(function* (
+    details: Pick<ImportText, "familyName" | "firstPublished" | "title" | "kind" | "part">,
+  ) {
+    const folder = yield* library.vaultFolder;
+    const id = yield* newId(library, folder, naming(details)).pipe(
+      Effect.catchTags({ SourceNameTaken: () => Effect.succeed(null) }),
+    );
+    if (id === null) return null;
+    const article = yield* library.fs
+      .exists(library.articleOf(folder, id))
+      .pipe(Effect.mapError(storageError));
+    return article ? null : id;
+  });
+
+const importTextIn = (library: Library) =>
+  Effect.fn("Sources.importText")(function* ({ markdown, videoLink, ...details }: ImportText) {
+    const { fs, path, articleOf } = library;
+    const folder = yield* library.vaultFolder;
+    const id = yield* newId(library, folder, naming(details));
+    const articles = path.join(folder, ARTICLES_DIR);
+    if (yield* fs.exists(articleOf(folder, id)).pipe(Effect.mapError(storageError))) {
+      return yield* new SourceNameTaken({ fileName: `${ARTICLES_DIR}/${id}${MARKDOWN}` });
+    }
+    yield* fs.makeDirectory(articles, { recursive: true }).pipe(Effect.mapError(storageError));
+    yield* writeFileAtomic(fs, articleOf(folder, id), markdown.replace(/\r\n/g, "\n")).pipe(
+      Effect.mapError(storageError),
+    );
+    return yield* library
+      .writeSource(folder, id, {
         ...details,
         kind: hasOwnText(details.kind) ? details.kind : "article",
         videoLink: details.kind === "lesson" ? (videoLink ?? null) : null,
@@ -402,15 +391,18 @@ export const make = Effect.gen(function* () {
         readingStart: null,
         freeText: "",
         added: yield* Clock.currentTimeMillis,
-      }).pipe(Effect.mapError(storageError));
-    }),
+      })
+      .pipe(Effect.mapError(storageError));
+  });
 
-    addVideo: Effect.fn("Sources.addVideo")(function* ({ url, container, ...details }) {
-      const video = youtubeId(url);
-      if (video === null) return yield* new VideoNotFound({ reason: "not-youtube" });
-      const folder = yield* vaultFolder;
-      const id = yield* newId(folder, details);
-      return yield* writeSource(folder, id, {
+const addVideoIn = (library: Library) =>
+  Effect.fn("Sources.addVideo")(function* ({ url, container, ...details }: AddVideo) {
+    const video = youtubeId(url);
+    if (video === null) return yield* new VideoNotFound({ reason: "not-youtube" });
+    const folder = yield* library.vaultFolder;
+    const id = yield* newId(library, folder, { ...details, part: null });
+    return yield* library
+      .writeSource(folder, id, {
         ...BOOK_TEXT_DETAILS,
         edition: null,
         editionYear: null,
@@ -427,39 +419,72 @@ export const make = Effect.gen(function* () {
         readingStart: null,
         freeText: "",
         added: yield* Clock.currentTimeMillis,
-      }).pipe(Effect.mapError(storageError));
-    }),
+      })
+      .pipe(Effect.mapError(storageError));
+  });
 
-    setPlace: Effect.fn("Sources.setPlace")(
-      function* ({ id, place }) {
-        const source = yield* get(id);
-        if (source.readingPlace === place) return source;
-        const folder = yield* vaultFolder;
-        return yield* writeSource(folder, id, { ...source, readingPlace: place }).pipe(
-          Effect.mapError(storageError),
-        );
-      },
-      (effect) => writing.withPermit(effect),
+const setPlaceIn = ({ vaultFolder, writeSource, get, writing }: Library) =>
+  Effect.fn("Sources.setPlace")(
+    function* ({ id, place }: { readonly id: string; readonly place: number }) {
+      const source = yield* get(id);
+      if (source.readingPlace === place) return source;
+      const folder = yield* vaultFolder;
+      return yield* writeSource(folder, id, { ...source, readingPlace: place }).pipe(
+        Effect.mapError(storageError),
+      );
+    },
+    (effect) => writing.withPermit(effect),
+  );
+
+const libraryOf = (shelf: Shelf): Library => {
+  const fileOf = fileIn(shelf);
+  const articleOf = articleIn(shelf);
+  const readSource = readSourceIn({ fs: shelf.fs, fileOf, articleOf });
+  const writeSource = writeSourceIn({ fs: shelf.fs, fileOf, readSource });
+  const get = getIn({ fs: shelf.fs, vaultFolder: shelf.vaultFolder, fileOf, readSource });
+  return { ...shelf, fileOf, articleOf, readSource, writeSource, get };
+};
+
+export const make = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const settings = yield* Settings.Settings;
+
+  const writing = yield* Semaphore.make(1);
+
+  const vaultFolder = settings.get.pipe(
+    Effect.flatMap(({ settings: { vaultFolder } }) =>
+      vaultFolder === null ? Effect.fail(new VaultFolderNotSet()) : Effect.succeed(vaultFolder),
     ),
+  );
+  const library = libraryOf({ fs, path, vaultFolder, writing });
+  const { get, writeSource, fileOf, articleOf } = library;
 
+  return Sources.of({
+    list: Effect.gen(function* () {
+      const folder = yield* vaultFolder;
+      const names = (yield* fs.readDirectory(folder).pipe(Effect.mapError(storageError)))
+        .filter((entry) => entry.endsWith(MARKDOWN))
+        .map((entry) => entry.slice(0, -MARKDOWN.length));
+      const sources = yield* Effect.forEach(names, (name) => listedSource(library, folder, name), {
+        concurrency: 16,
+      }).pipe(Effect.mapError(storageError));
+      return sources
+        .flatMap((source) => Option.toArray(source))
+        .sort((a, b) => b.modified - a.modified);
+    }),
+    get,
+    create: createIn(library),
+    saveFreeText: saveFreeTextIn(library),
+    chooseStart: chooseStartIn(library),
+    ...sourceEnds({ fs, path, vaultFolder, get, writeSource, fileOf, articleOf, writing }),
+    advance: advanceIn(library),
+    freeId: freeIdIn(library),
+    importText: importTextIn(library),
+    addVideo: addVideoIn(library),
+    setPlace: setPlaceIn(library),
     ...lessonVideos({ fs, path, vaultFolder, get, writeSource, writing }),
-
-    articleText,
-
-    markPassage: ({ id, paragraph, start, end }) =>
-      editArticle(id, (markdown) => markPassage(markdown, { paragraph, start, end })),
-
-    removePassage: ({ id, passage, text, at }) =>
-      editArticle(id, (markdown) =>
-        stillThere(markdown, passage, text, at) ? removePassage(markdown, passage) : NOT_FOUND,
-      ),
-
-    setPassageWords: ({ id, passage, words, text, at }) =>
-      editArticle(id, (markdown) =>
-        stillThere(markdown, passage, text, at)
-          ? setPassageWords(markdown, passage, words)
-          : NOT_FOUND,
-      ),
+    ...sourceArticles({ fs, vaultFolder, get, articleOf, writing }),
   });
 });
 

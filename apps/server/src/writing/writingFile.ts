@@ -70,6 +70,11 @@ const tickRun = (line: string, at: number) => {
   return end - at;
 };
 
+const toggledCode = (code: number, ticks: number) => {
+  if (code === 0) return ticks;
+  return code === ticks ? 0 : code;
+};
+
 const scanInline = (line: string, open: Open) => {
   let at = 0;
   while (at < line.length) {
@@ -82,7 +87,7 @@ const scanInline = (line: string, open: Open) => {
       at = close + 3;
     } else if (line[at] === "`") {
       const ticks = tickRun(line, at);
-      open.code = open.code === 0 ? ticks : open.code === ticks ? 0 : open.code;
+      open.code = toggledCode(open.code, ticks);
       at += ticks;
     } else if (open.code === 0 && line.startsWith("<!--", at)) {
       open.comment = true;
@@ -99,15 +104,17 @@ const openBlocks = (text: string) => {
     const mark = FENCE.exec(line);
     const fenceMark = mark?.[1] ?? "";
     const info = mark?.[2] ?? "";
-    if (open.fence === null && !open.comment && (mark !== null || /^ {0,3}<!--/u.test(line)))
+    if (open.fence === null && !open.comment && (mark !== null || /^ {0,3}<!--/u.test(line))) {
       open.code = 0;
+    }
     if (open.fence !== null) {
       if (
         fenceMark[0] === open.fence[0] &&
         fenceMark.length >= open.fence.length &&
         info.trim() === ""
-      )
+      ) {
         open.fence = null;
+      }
     } else if (
       !open.comment &&
       open.code === 0 &&
@@ -155,7 +162,7 @@ const dayOf = (value: unknown): string | null => {
 
 export const parseWritingFile = (markdown: string): Option.Option<WritingFileContent> => {
   const match = FRONTMATTER.exec(markdown.replace(/\r\n?/g, "\n"));
-  if (!match) return Option.none();
+  if (match === null) return Option.none();
   return decodeFrontmatter(parseYaml(match[1] ?? "")).pipe(
     Option.filter((data) => String(data.title).trim() !== ""),
     Option.map((data) => {

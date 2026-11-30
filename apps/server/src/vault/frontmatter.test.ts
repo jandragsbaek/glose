@@ -10,14 +10,15 @@ describe("keepOtherFields", () => {
     const previous =
       "---\nglose: x\ntitle: Old\naliases: [A]\ncreated: 2025-01-02\nupdated: 2025-01-02\n---\n";
     assert.strictEqual(
-      keepOtherFields(previous, "---\nglose: x\n---\n", OWNED, { today, created: true }),
+      keepOtherFields(previous, "---\nglose: x\n---\n", { owned: OWNED, today, created: true }),
       "---\nglose: x\ncreated: 2025-01-02\nupdated: 2026-11-19\naliases: [ A ]\n---\n",
     );
   });
 
   it("does not invent created for a file written before Glose kept dates", () => {
     assert.strictEqual(
-      keepOtherFields("---\nglose: x\n---\n", "---\nglose: x\n---\n", OWNED, {
+      keepOtherFields("---\nglose: x\n---\n", "---\nglose: x\n---\n", {
+        owned: OWNED,
         today,
         created: true,
       }),

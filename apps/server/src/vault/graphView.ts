@@ -15,7 +15,13 @@ import {
 import * as Option from "effect/Option";
 
 import { propertiesOf } from "./frontmatter.ts";
-import { FRONTMATTER, parseYaml, SOURCE_FIELDS, sourceOfFrontmatter } from "./sourceFile.ts";
+import {
+  FRONTMATTER,
+  isObject,
+  parseYaml,
+  SOURCE_FIELDS,
+  sourceOfFrontmatter,
+} from "./sourceFile.ts";
 
 export interface GraphFile {
   readonly name: string;
@@ -35,7 +41,7 @@ const sourceName = (frontmatter: unknown): string | null => {
   const value = frontmatter.source;
   if (typeof value !== "string") return null;
   const wikilink = /^\s*\[\[([^[\]\n]+)\]\]\s*$/.exec(value);
-  const name = wikilink ? parseWikilink(wikilink[1] ?? "").target : "";
+  const name = wikilink === null ? "" : parseWikilink(wikilink[1] ?? "").target;
   return name === "" ? null : name;
 };
 
@@ -47,9 +53,7 @@ const hasAiText = (frontmatter: unknown, body: string): boolean =>
   hasAiCallout(body);
 
 const field = (frontmatter: unknown, key: string): unknown =>
-  typeof frontmatter === "object" && frontmatter !== null && key in frontmatter
-    ? (frontmatter as Record<string, unknown>)[key]
-    : undefined;
+  isObject(frontmatter) && key in frontmatter ? frontmatter[key] : undefined;
 
 const pageOf = (frontmatter: unknown): string | null => {
   const value = field(frontmatter, "page");
@@ -79,8 +83,8 @@ interface ParsedNode {
 
 const parseNode = ({ name, markdown }: GraphFile): ParsedNode => {
   const match = FRONTMATTER.exec(markdown);
-  const frontmatter = match ? parseYaml(match[1] ?? "") : undefined;
-  const body = (match ? (match[2] ?? "") : markdown).replace(/^\r?\n/, "").trimEnd();
+  const frontmatter = match === null ? undefined : parseYaml(match[1] ?? "");
+  const body = (match === null ? markdown : (match[2] ?? "")).replace(/^\r?\n/, "").trimEnd();
   const targets = linkTargets(markdown);
   const dates = {
     updated: dayOf(field(frontmatter, "updated")),
@@ -106,7 +110,7 @@ const parseNode = ({ name, markdown }: GraphFile): ParsedNode => {
       targets,
     };
   }
-  const source = match ? sourceOfFrontmatter(frontmatter, body) : Option.none();
+  const source = match === null ? Option.none() : sourceOfFrontmatter(frontmatter, body);
   const properties = propertiesOf(frontmatter, Option.isSome(source) ? SOURCE_FIELDS : NOTE_FIELDS);
   return Option.match(source, {
     onSome: (source) => ({

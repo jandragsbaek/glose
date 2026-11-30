@@ -64,7 +64,9 @@ const addedTime = (value: unknown): number | null => {
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.getTime();
   if (typeof value !== "string") return null;
   const date = LOCAL_DATE.exec(value.trim());
-  if (date) return new Date(Number(date[1]), Number(date[2]) - 1, Number(date[3])).getTime();
+  if (date !== null) {
+    return new Date(Number(date[1]), Number(date[2]) - 1, Number(date[3])).getTime();
+  }
   const time = Date.parse(value);
   return Number.isNaN(time) ? null : time;
 };
@@ -79,6 +81,9 @@ const localDate = (time: number): string => {
 export type SourceFileContent = Omit<Source, "id" | "modified" | "added" | "hasText"> & {
   readonly added: number | null;
 };
+
+export const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null;
 
 export const parseYaml = (yaml: string): unknown => {
   try {
@@ -135,7 +140,7 @@ export const sourceOfFrontmatter = (
 
 export const parseSourceFile = (markdown: string): Option.Option<SourceFileContent> => {
   const match = FRONTMATTER.exec(markdown);
-  if (!match) return Option.none();
+  if (match === null) return Option.none();
   return sourceOfFrontmatter(
     parseYaml(match[1] ?? ""),
     (match[2] ?? "").replace(/^\r?\n/, "").trimEnd(),

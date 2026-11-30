@@ -57,6 +57,85 @@ const nameOf = (question: string): string => {
   return toFileName(space > MAX_NAME / 2 ? cut.slice(0, space) : cut);
 };
 
+interface Shelf {
+  readonly fs: FileSystem.FileSystem;
+  readonly path: Path.Path;
+  readonly settings: Settings.Settings["Service"];
+  readonly folderOf: Effect.Effect<string, VaultError>;
+}
+
+const fileOf = ({ path }: Shelf, folder: string, id: string) =>
+  path.join(folder, `${id}${MARKDOWN}`);
+
+const read = Effect.fn("ReadingLists.read")(function* (shelf: Shelf, folder: string, id: string) {
+  const file = fileOf(shelf, folder, id);
+  const markdown = yield* shelf.fs.readFileString(file);
+  const info = yield* shelf.fs.stat(file);
+  const modified = Option.getOrElse(info.mtime, () => new Date(0)).getTime();
+  return parseReadingListFile(markdown).pipe(
+    Option.map((content): ReadingList => ({ id, ...content, modified })),
+  );
+});
+
+const names = Effect.fn("ReadingLists.names")(function* ({ fs }: Shelf, folder: string) {
+  if (!(yield* fs.exists(folder))) return [];
+  const entries = yield* fs.readDirectory(folder);
+  return entries.filter((entry) => entry.endsWith(MARKDOWN) && !entry.startsWith("."));
+});
+
+const write = Effect.fn("ReadingLists.write")(function* (
+  shelf: Shelf,
+  {
+    folder,
+    id,
+    content,
+  }: { readonly folder: string; readonly id: string; readonly content: ReadingListContent },
+) {
+  const { fs } = shelf;
+  const file = fileOf(shelf, folder, id);
+  const body = (yield* fs.exists(file))
+    ? bodyOf(yield* fs.readFileString(file))
+    : firstBody(content, (yield* shelf.settings.get).settings.language ?? "en");
+  yield* fs.makeDirectory(folder, { recursive: true });
+  yield* writeKeepingFields(fs, {
+    file,
+    rendered: renderReadingListFile(content, body),
+    owned: READING_LIST_FIELDS,
+    created: true,
+  });
+  const written = yield* read(shelf, folder, id);
+  if (Option.isNone(written)) return yield* Effect.die(`Reading list ${id} did not read back.`);
+  return written.value;
+});
+
+const get = Effect.fn("ReadingLists.get")(function* (shelf: Shelf, id: string) {
+  const folder = yield* shelf.folderOf;
+  const notFound = new ReadingListNotFound({ id });
+  if (!isFileName(id)) return yield* notFound;
+  if (!(yield* shelf.fs.exists(fileOf(shelf, folder, id)).pipe(Effect.mapError(storageError)))) {
+    return yield* notFound;
+  }
+  const list = yield* read(shelf, folder, id).pipe(Effect.mapError(storageError));
+  return yield* Option.match(list, {
+    onNone: () => Effect.fail(notFound),
+    onSome: Effect.succeed,
+  });
+});
+
+const freeName = Effect.fn("ReadingLists.freeName")(function* (
+  shelf: Shelf,
+  folder: string,
+  question: string,
+) {
+  const named = nameOf(question);
+  const base = named === "" ? "Reading list" : named;
+  const taken = yield* names(shelf, folder);
+  for (let n = 1; ; n++) {
+    const id = n === 1 ? base : `${base} ${n}`;
+    if (!taken.some((entry) => sameFileName(entry, `${id}${MARKDOWN}`))) return id;
+  }
+});
+
 export const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -70,77 +149,15 @@ export const make = Effect.gen(function* () {
         : Effect.succeed(path.join(vaultFolder, READING_LISTS_FOLDER)),
     ),
   );
-
-  const fileOf = (folder: string, id: string) => path.join(folder, `${id}${MARKDOWN}`);
-
-  const read = Effect.fn("ReadingLists.read")(function* (folder: string, id: string) {
-    const file = fileOf(folder, id);
-    const markdown = yield* fs.readFileString(file);
-    const info = yield* fs.stat(file);
-    const modified = Option.getOrElse(info.mtime, () => new Date(0)).getTime();
-    return parseReadingListFile(markdown).pipe(
-      Option.map((content): ReadingList => ({ id, ...content, modified })),
-    );
-  });
-
-  const names = Effect.fn("ReadingLists.names")(function* (folder: string) {
-    if (!(yield* fs.exists(folder))) return [];
-    const entries = yield* fs.readDirectory(folder);
-    return entries.filter((entry) => entry.endsWith(MARKDOWN) && !entry.startsWith("."));
-  });
-
-  const write = Effect.fn("ReadingLists.write")(function* (
-    folder: string,
-    id: string,
-    content: ReadingListContent,
-  ) {
-    const file = fileOf(folder, id);
-    const body = (yield* fs.exists(file))
-      ? bodyOf(yield* fs.readFileString(file))
-      : firstBody(content, (yield* settings.get).settings.language ?? "en");
-    yield* fs.makeDirectory(folder, { recursive: true });
-    yield* writeKeepingFields(
-      fs,
-      file,
-      renderReadingListFile(content, body),
-      READING_LIST_FIELDS,
-      true,
-    );
-    const written = yield* read(folder, id);
-    if (Option.isNone(written)) return yield* Effect.die(`Reading list ${id} did not read back.`);
-    return written.value;
-  });
-
-  const get = Effect.fn("ReadingLists.get")(function* (id: string) {
-    const folder = yield* folderOf;
-    const notFound = new ReadingListNotFound({ id });
-    if (!isFileName(id)) return yield* notFound;
-    if (!(yield* fs.exists(fileOf(folder, id)).pipe(Effect.mapError(storageError)))) {
-      return yield* notFound;
-    }
-    const list = yield* read(folder, id).pipe(Effect.mapError(storageError));
-    return yield* Option.match(list, {
-      onNone: () => Effect.fail(notFound),
-      onSome: Effect.succeed,
-    });
-  });
-
-  const freeName = Effect.fn("ReadingLists.freeName")(function* (folder: string, question: string) {
-    const base = nameOf(question) || "Reading list";
-    const taken = yield* names(folder);
-    for (let n = 1; ; n++) {
-      const id = n === 1 ? base : `${base} ${n}`;
-      if (!taken.some((entry) => sameFileName(entry, `${id}${MARKDOWN}`))) return id;
-    }
-  });
+  const shelf: Shelf = { fs, path, settings, folderOf };
 
   return ReadingLists.of({
     list: Effect.gen(function* () {
       const folder = yield* folderOf;
-      const entries = yield* names(folder).pipe(Effect.mapError(storageError));
+      const entries = yield* names(shelf, folder).pipe(Effect.mapError(storageError));
       const lists = yield* Effect.forEach(
         entries,
-        (entry) => read(folder, entry.slice(0, -MARKDOWN.length)).pipe(Effect.option),
+        (entry) => read(shelf, folder, entry.slice(0, -MARKDOWN.length)).pipe(Effect.option),
         { concurrency: 8 },
       );
       return lists
@@ -148,30 +165,32 @@ export const make = Effect.gen(function* () {
         .sort((a, b) => b.modified - a.modified);
     }),
 
-    get,
+    get: (id) => get(shelf, id),
 
     create: Effect.fn("ReadingLists.create")(
       function* ({ question, known, from }) {
         const folder = yield* folderOf;
-        const id = yield* freeName(folder, question).pipe(Effect.mapError(storageError));
-        return yield* write(folder, id, { question, known, readings: [], from: from ?? null }).pipe(
-          Effect.mapError(storageError),
-        );
+        const id = yield* freeName(shelf, folder, question).pipe(Effect.mapError(storageError));
+        const content = { question, known, readings: [], from: from ?? null };
+        return yield* write(shelf, { folder, id, content }).pipe(Effect.mapError(storageError));
       },
       (effect) => writing.withPermit(effect),
     ),
 
     addReading: Effect.fn("ReadingLists.addReading")(
       function* (id, reading) {
-        const list = yield* get(id);
+        const list = yield* get(shelf, id);
         if (list.readings.some((other) => sameFileName(other.source, reading.source))) return list;
         const folder = yield* folderOf;
-        return yield* write(folder, list.id, {
+        const content = {
           question: list.question,
           known: list.known,
           readings: [...list.readings, reading],
           from: list.from,
-        }).pipe(Effect.mapError(storageError));
+        };
+        return yield* write(shelf, { folder, id: list.id, content }).pipe(
+          Effect.mapError(storageError),
+        );
       },
       (effect) => writing.withPermit(effect),
     ),

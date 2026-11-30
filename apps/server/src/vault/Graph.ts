@@ -10,7 +10,9 @@ import {
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import type * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -142,6 +144,42 @@ const viewOf = (cache: Cache): GraphView => {
   return cache.view;
 };
 
+interface Reader {
+  next: Deferred.Deferred<GraphView, GraphError> | null;
+  readonly update: Effect.Effect<GraphView, GraphError>;
+  readonly reading: Semaphore.Semaphore;
+  readonly scope: Scope.Scope;
+}
+
+const claim = (reader: Reader, shared: Deferred.Deferred<GraphView, GraphError>) =>
+  Effect.suspend(() => {
+    if (reader.next === shared) reader.next = null;
+    return reader.update;
+  });
+
+const settle =
+  (reader: Reader, shared: Deferred.Deferred<GraphView, GraphError>) =>
+  (exit: Exit.Exit<GraphView, GraphError>) => {
+    if (reader.next === shared) reader.next = null;
+    Deferred.doneUnsafe(shared, exit);
+  };
+
+const readShared = (reader: Reader) =>
+  Effect.uninterruptibleMask((restore) =>
+    Effect.suspend(() => {
+      if (reader.next !== null) return restore(Deferred.await(reader.next));
+      const shared = Deferred.makeUnsafe<GraphView, GraphError>();
+      reader.next = shared;
+      const run = reader.reading.withPermit(claim(reader, shared));
+      return Effect.forkIn(run, reader.scope).pipe(
+        Effect.flatMap((worker) => {
+          worker.addObserver(settle(reader, shared));
+          return restore(Deferred.await(shared));
+        }),
+      );
+    }),
+  ).pipe(Effect.withSpan("Graph.read"));
+
 export const make = Effect.gen(function* () {
   const settings = yield* Settings.Settings;
   const scope = yield* Effect.scope;
@@ -168,30 +206,7 @@ export const make = Effect.gen(function* () {
     });
   }).pipe(Effect.withSpan("Graph.update"));
 
-  let next: Deferred.Deferred<GraphView, GraphError> | null = null;
-
-  const read = Effect.uninterruptibleMask((restore) =>
-    Effect.suspend(() => {
-      if (next !== null) return restore(Deferred.await(next));
-      const shared = Deferred.makeUnsafe<GraphView, GraphError>();
-      next = shared;
-      const run = reading.withPermit(
-        Effect.suspend(() => {
-          if (next === shared) next = null;
-          return update;
-        }),
-      );
-      return Effect.forkIn(run, scope).pipe(
-        Effect.flatMap((worker) => {
-          worker.addObserver((exit) => {
-            if (next === shared) next = null;
-            Deferred.doneUnsafe(shared, exit);
-          });
-          return restore(Deferred.await(shared));
-        }),
-      );
-    }),
-  ).pipe(Effect.withSpan("Graph.read"));
+  const read = readShared({ next: null, update, reading, scope });
 
   return Graph.of({
     read,

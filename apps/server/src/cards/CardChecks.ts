@@ -149,54 +149,61 @@ const encodeCache = Schema.encodeEffect(CacheJson);
 const noteBlock = (name: string, text: string) =>
   `=== Note: ${name} ===\n${text.length > NOTE_CHARS ? `${text.slice(0, NOTE_CHARS)}\n[…]` : text}`;
 
-export const make = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const { dataDir } = yield* ServerConfig.ServerConfig;
-  const settings = yield* Settings.Settings;
-  const vaultNotes = yield* Notes.Notes;
-  const cards = yield* Cards.Cards;
-  const chatGpt = yield* ChatGpt.ChatGpt;
-  const responses = yield* Responses;
+type Known = Map<string, ReadonlyArray<Check>>;
 
-  const cacheFile = path.join(dataDir, "card-checks.json");
-  let cache: Map<string, ReadonlyArray<Check>> | null = null;
-  const failures = new Map<string, number>();
-  const judging = yield* Semaphore.make(1);
+type NoteTexts = ReadonlyMap<string, { readonly name: string; readonly text: string }>;
 
-  const loadCache = Effect.gen(function* () {
-    if (cache !== null) return cache;
-    const read = yield* fs
-      .readFileString(cacheFile)
-      .pipe(Effect.flatMap(decodeCache), Effect.option);
-    cache = new Map(
-      Option.match(read, { onNone: () => [], onSome: (file) => Object.entries(file.entries) }),
-    );
-    return cache;
-  });
+interface Checker {
+  readonly fs: FileSystem.FileSystem;
+  readonly dataDir: string;
+  readonly cacheFile: string;
+  readonly settings: Settings.Settings["Service"];
+  readonly vaultNotes: Notes.Notes["Service"];
+  readonly chatGpt: ChatGpt.ChatGpt["Service"];
+  readonly responses: Responses["Service"];
+  readonly failures: Map<string, number>;
+  cache: Known | null;
+}
 
-  const saveCache = Effect.gen(function* () {
+const loadCache = Effect.fn("CardChecks.loadCache")(function* (checker: Checker) {
+  if (checker.cache !== null) return checker.cache;
+  const read = yield* checker.fs
+    .readFileString(checker.cacheFile)
+    .pipe(Effect.flatMap(decodeCache), Effect.option);
+  const loaded: Known = new Map(
+    Option.match(read, { onNone: () => [], onSome: (file) => Object.entries(file.entries) }),
+  );
+  checker.cache = loaded;
+  return loaded;
+});
+
+const saveCache = Effect.fn("CardChecks.saveCache")(
+  function* ({ fs, dataDir, cacheFile, cache }: Checker) {
     if (cache === null) return;
     yield* fs.makeDirectory(dataDir, { recursive: true });
     const json = yield* encodeCache({ version: 1, entries: Object.fromEntries(cache) });
     yield* writeFileAtomic(fs, cacheFile, json);
-  }).pipe(Effect.catch((error) => Effect.logWarning("Card Checks not saved", error)));
+  },
+  Effect.catch((error) => Effect.logWarning("Card Checks not saved", error)),
+);
 
-  const language = settings.get.pipe(
+const languageOf = ({ settings }: Checker) =>
+  settings.get.pipe(
     Effect.map(({ settings }) => settings.language ?? "en"),
     Effect.orElseSucceed((): Language => "en"),
   );
 
-  const noteTexts = (items: ReadonlyArray<JudgeItem>) =>
-    vaultNotes.named(items.flatMap((item) => (item.from === null ? [] : [item.from]))).pipe(
-      Effect.map(
-        (nodes) =>
-          new Map(nodes.map((node) => [linkKey(node.id), { name: node.id, text: node.body }])),
-      ),
-      Effect.orElseSucceed(() => new Map<string, { name: string; text: string }>()),
-    );
+const noteTexts = ({ vaultNotes }: Checker, items: ReadonlyArray<JudgeItem>) =>
+  vaultNotes.named(items.flatMap((item) => (item.from === null ? [] : [item.from]))).pipe(
+    Effect.map(
+      (nodes) =>
+        new Map(nodes.map((node) => [linkKey(node.id), { name: node.id, text: node.body }])),
+    ),
+    Effect.orElseSucceed(() => new Map<string, { name: string; text: string }>()),
+  );
 
-  const connected = chatGpt.status.pipe(
+const connectedOf = ({ chatGpt }: Checker) =>
+  chatGpt.status.pipe(
     Stream.runHead,
     Effect.map((status) =>
       Option.match(status, {
@@ -206,160 +213,206 @@ export const make = Effect.gen(function* () {
     ),
   );
 
-  const keyOf = (
-    lang: Language,
-    item: JudgeItem,
-    notes: ReadonlyMap<string, { readonly text: string }>,
-  ) => {
-    const note = item.from === null ? null : (notes.get(linkKey(item.from))?.text ?? null);
-    return NodeCrypto.createHash("sha256")
-      .update(JSON.stringify([JUDGE_VERSION, lang, item.question, item.answer, note]))
-      .digest("hex");
-  };
+const keyOf = (lang: Language, item: JudgeItem, notes: NoteTexts) => {
+  const note = item.from === null ? null : (notes.get(linkKey(item.from))?.text ?? null);
+  return NodeCrypto.createHash("sha256")
+    .update(JSON.stringify([JUDGE_VERSION, lang, item.question, item.answer, note]))
+    .digest("hex");
+};
 
-  const relevant = (item: JudgeItem, checks: ReadonlyArray<Check>) =>
-    item.from === null ? checks.filter((check) => check.id !== "true-to-note") : checks;
+const relevant = (item: JudgeItem, checks: ReadonlyArray<Check>) =>
+  item.from === null ? checks.filter((check) => check.id !== "true-to-note") : checks;
 
-  const recentlyFailed = (key: string, now: number) => {
-    const at = failures.get(key);
-    return at !== undefined && now - at < RETRY_AFTER_MS;
-  };
+const recentlyFailed = ({ failures }: Checker, key: string, now: number) => {
+  const at = failures.get(key);
+  return at !== undefined && now - at < RETRY_AFTER_MS;
+};
 
-  const ask = <A>(
-    token: Redacted.Redacted<string>,
-    model: string,
-    instructions: string,
-    input: string,
-    name: string,
-    schema: Readonly<Record<string, unknown>>,
-    decode: (text: string) => Effect.Effect<A, Schema.SchemaError>,
-  ) => askStructured(responses, { token, model, instructions, input, name, schema, decode });
+interface Pending {
+  readonly key: string;
+  readonly item: JudgeItem;
+}
 
-  const judgeBatch = Effect.fn("CardChecks.judgeBatch")(function* (
-    token: Redacted.Redacted<string>,
-    model: string,
-    lang: Language,
-    batch: ReadonlyArray<{ readonly key: string; readonly item: JudgeItem }>,
-    notes: ReadonlyMap<string, { readonly name: string; readonly text: string }>,
-  ) {
-    const noteOf = (item: JudgeItem) =>
-      item.from === null ? null : (notes.get(linkKey(item.from)) ?? null);
-    const used = new Map(
-      batch.flatMap(({ item }) => {
-        const note = noteOf(item);
-        return note === null ? [] : [[note.name, note.text] as const];
-      }),
-    );
-    const notesText =
-      used.size === 0
-        ? "No Notes."
-        : [...used].map(([name, text]) => noteBlock(name, text)).join("\n\n");
-    const ids = batch.map((_, index) => String(index + 1));
+interface Batch {
+  readonly token: Redacted.Redacted;
+  readonly model: string;
+  readonly lang: Language;
+  readonly batch: ReadonlyArray<Pending>;
+  readonly notes: NoteTexts;
+}
 
-    const blind = yield* ask(
-      token,
-      model,
-      BLIND_INSTRUCTIONS,
-      `${notesText}\n\nQuestions:\n${JSON.stringify(
-        batch.map(({ item }, index) => ({
-          id: ids[index],
-          note: noteOf(item)?.name ?? null,
-          question: item.question,
-        })),
-        null,
-        1,
-      )}`,
-      "blind_answers",
-      BLIND_SCHEMA,
-      decodeBlind,
-    );
-    const blindById = new Map(blind.cards.map((card) => [card.id, card.answers]));
+const noteIn = (notes: NoteTexts, item: JudgeItem) =>
+  item.from === null ? null : (notes.get(linkKey(item.from)) ?? null);
 
-    const judged = yield* ask(
-      token,
-      model,
-      JUDGE_INSTRUCTIONS(lang),
-      `${notesText}\n\nCards:\n${JSON.stringify(
-        batch.map(({ item }, index) => ({
-          id: ids[index],
-          note: noteOf(item)?.name ?? null,
-          question: item.question,
-          expectedAnswer: item.answer,
-          blindAnswers: blindById.get(ids[index] ?? "") ?? [],
-        })),
-        null,
-        1,
-      )}`,
-      "card_checks",
-      JUDGE_SCHEMA,
-      decodeJudgements,
-    );
-    const byId = new Map(judged.cards.map((card) => [card.id, card.checks]));
-    return batch.map((_, index): ReadonlyArray<Check> | null => {
-      const checks = byId.get(ids[index] ?? "");
-      if (checks === undefined) return null;
-      return AI_CHECKS.map((id: AiCheckId) => ({
-        id,
-        verdict: checks[id].verdict,
-        note:
-          checks[id].verdict === "pass" || checks[id].note.trim() === ""
-            ? null
-            : checks[id].note.trim(),
-      }));
-    });
+const notesTextOf = ({ batch, notes }: Batch) => {
+  const used = new Map(
+    batch.flatMap(({ item }) => {
+      const note = noteIn(notes, item);
+      return note === null ? [] : [[note.name, note.text] as const];
+    }),
+  );
+  return used.size === 0
+    ? "No Notes."
+    : [...used].map(([name, text]) => noteBlock(name, text)).join("\n\n");
+};
+
+type Judgement = (typeof Judgements.Type)["cards"][number]["checks"];
+
+const checksOf = (checks: Judgement): ReadonlyArray<Check> =>
+  AI_CHECKS.map((id: AiCheckId) => ({
+    id,
+    verdict: checks[id].verdict,
+    note:
+      checks[id].verdict === "pass" || checks[id].note.trim() === ""
+        ? null
+        : checks[id].note.trim(),
+  }));
+
+const idOf = (index: number) => String(index + 1);
+
+const askBlind = (checker: Checker, request: Batch) =>
+  askStructured(checker.responses, {
+    token: request.token,
+    model: request.model,
+    instructions: BLIND_INSTRUCTIONS,
+    input: `${notesTextOf(request)}\n\nQuestions:\n${JSON.stringify(
+      request.batch.map(({ item }, index) => ({
+        id: idOf(index),
+        note: noteIn(request.notes, item)?.name ?? null,
+        question: item.question,
+      })),
+      null,
+      1,
+    )}`,
+    name: "blind_answers",
+    schema: BLIND_SCHEMA,
+    decode: decodeBlind,
   });
 
-  const judge = Effect.fn("CardChecks.judge")(
-    function* (items: ReadonlyArray<JudgeItem>) {
-      const lang = yield* language;
-      const notes = yield* noteTexts(items);
-      const known = yield* loadCache;
-      const keys = items.map((item) => keyOf(lang, item, notes));
+const askChecks = (
+  checker: Checker,
+  request: Batch,
+  blindById: ReadonlyMap<string, ReadonlyArray<string>>,
+) =>
+  askStructured(checker.responses, {
+    token: request.token,
+    model: request.model,
+    instructions: JUDGE_INSTRUCTIONS(request.lang),
+    input: `${notesTextOf(request)}\n\nCards:\n${JSON.stringify(
+      request.batch.map(({ item }, index) => ({
+        id: idOf(index),
+        note: noteIn(request.notes, item)?.name ?? null,
+        question: item.question,
+        expectedAnswer: item.answer,
+        blindAnswers: blindById.get(idOf(index)) ?? [],
+      })),
+      null,
+      1,
+    )}`,
+    name: "card_checks",
+    schema: JUDGE_SCHEMA,
+    decode: decodeJudgements,
+  });
 
-      const waiting = new Map<string, JudgeItem>();
-      keys.forEach((key, index) => {
-        const item = items[index];
-        if (item !== undefined && !known.has(key)) waiting.set(key, item);
-      });
+const judgeBatch = Effect.fn("CardChecks.judgeBatch")(function* (checker: Checker, request: Batch) {
+  const blind = yield* askBlind(checker, request);
+  const blindById = new Map(blind.cards.map((card) => [card.id, card.answers]));
+  const judged = yield* askChecks(checker, request, blindById);
+  const byId = new Map(judged.cards.map((card) => [card.id, card.checks]));
+  return request.batch.map((_, index): ReadonlyArray<Check> | null => {
+    const checks = byId.get(idOf(index));
+    return checks === undefined ? null : checksOf(checks);
+  });
+});
 
-      let unavailable: "off" | "failed" | null = null;
-      if (waiting.size > 0) {
-        const access = yield* chatGpt.accessToken.pipe(Effect.result);
-        if (access._tag === "Failure") {
-          unavailable = access.failure.reason === "unavailable" ? "failed" : "off";
-          const now = yield* Clock.currentTimeMillis;
-          for (const key of waiting.keys()) failures.set(key, now);
-        } else {
-          const token = access.success;
-          const model = yield* responses.models(token).pipe(
-            Effect.map((models) => models[0]?.slug ?? null),
-            Effect.orElseSucceed(() => null),
+interface Waiting {
+  readonly lang: Language;
+  readonly notes: NoteTexts;
+  readonly known: Known;
+  readonly waiting: ReadonlyMap<string, JudgeItem>;
+}
+
+const waitingOf = (items: ReadonlyArray<JudgeItem>, keys: ReadonlyArray<string>, known: Known) => {
+  const waiting = new Map<string, JudgeItem>();
+  keys.forEach((key, index) => {
+    const item = items[index];
+    if (item !== undefined && !known.has(key)) waiting.set(key, item);
+  });
+  return waiting;
+};
+
+interface BatchResults {
+  readonly batch: ReadonlyArray<Pending>;
+  readonly results: ReadonlyArray<ReadonlyArray<Check> | null> | null;
+  readonly now: number;
+}
+
+const keepResults = (
+  { failures }: Checker,
+  known: Known,
+  { batch, results, now }: BatchResults,
+) => {
+  batch.forEach(({ key }, index) => {
+    const checks = results?.[index] ?? null;
+    if (checks === null) failures.set(key, now);
+    else {
+      known.set(key, checks);
+      failures.delete(key);
+    }
+  });
+};
+
+const judgeWithToken = Effect.fn("CardChecks.judgeWithToken")(function* (
+  checker: Checker,
+  token: Redacted.Redacted,
+  { lang, notes, known, waiting }: Waiting,
+) {
+  const model = yield* checker.responses.models(token).pipe(
+    Effect.map((models) => models[0]?.slug ?? null),
+    Effect.orElseSucceed(() => null),
+  );
+  const pending = [...waiting].map(([key, item]) => ({ key, item }));
+  for (let start = 0; start < pending.length; start += BATCH) {
+    const batch = pending.slice(start, start + BATCH);
+    const results =
+      model === null
+        ? null
+        : yield* judgeBatch(checker, { token, model, lang, batch, notes }).pipe(
+            Effect.catch((error) =>
+              Effect.logWarning("Card Checks failed", error).pipe(Effect.as(null)),
+            ),
           );
-          const pending = [...waiting].map(([key, item]) => ({ key, item }));
-          for (let start = 0; start < pending.length; start += BATCH) {
-            const batch = pending.slice(start, start + BATCH);
-            const results =
-              model === null
-                ? null
-                : yield* judgeBatch(token, model, lang, batch, notes).pipe(
-                    Effect.catch((error) =>
-                      Effect.logWarning("Card Checks failed", error).pipe(Effect.as(null)),
-                    ),
-                  );
-            const now = yield* Clock.currentTimeMillis;
-            batch.forEach(({ key }, index) => {
-              const checks = results?.[index] ?? null;
-              if (checks === null) failures.set(key, now);
-              else {
-                known.set(key, checks);
-                failures.delete(key);
-              }
-            });
-            yield* saveCache;
-          }
-        }
-      }
+    const now = yield* Clock.currentTimeMillis;
+    keepResults(checker, known, { batch, results, now });
+    yield* saveCache(checker);
+  }
+});
 
+const judgeWaiting = Effect.fn("CardChecks.judgeWaiting")(function* (
+  checker: Checker,
+  waiting: Waiting,
+) {
+  const access = yield* checker.chatGpt.accessToken.pipe(Effect.result);
+  if (access._tag === "Success") {
+    yield* judgeWithToken(checker, access.success, waiting);
+    return null;
+  }
+  const unavailable: "off" | "failed" = access.failure.reason === "unavailable" ? "failed" : "off";
+  const now = yield* Clock.currentTimeMillis;
+  for (const key of waiting.waiting.keys()) checker.failures.set(key, now);
+  return unavailable;
+});
+
+const judgeIn = (checker: Checker, judging: Semaphore.Semaphore) =>
+  Effect.fn("CardChecks.judge")(
+    function* (items: ReadonlyArray<JudgeItem>) {
+      const lang = yield* languageOf(checker);
+      const notes = yield* noteTexts(checker, items);
+      const known = yield* loadCache(checker);
+      const keys = items.map((item) => keyOf(lang, item, notes));
+      const waiting = waitingOf(items, keys, known);
+      const unavailable =
+        waiting.size > 0 ? yield* judgeWaiting(checker, { lang, notes, known, waiting }) : null;
       return items.map((item, index): Judged => {
         const checks = known.get(keys[index] ?? "");
         if (checks !== undefined) return relevant(item, checks);
@@ -369,38 +422,69 @@ export const make = Effect.gen(function* () {
     (effect) => judging.withPermit(effect),
   );
 
-  const siblingsOf = (all: ReadonlyArray<Card>) => {
-    const byNote = new Map<string, Array<Card>>();
-    for (const card of all) {
-      const key = card.from === null ? "" : linkKey(card.from);
-      byNote.set(key, [...(byNote.get(key) ?? []), card]);
-    }
-    return (card: Card) =>
-      (byNote.get(card.from === null ? "" : linkKey(card.from)) ?? []).filter(
-        (other) => other.file !== card.file,
-      );
+const siblingsOf = (all: ReadonlyArray<Card>) => {
+  const byNote = new Map<string, Array<Card>>();
+  for (const card of all) {
+    const key = card.from === null ? "" : linkKey(card.from);
+    byNote.set(key, [...(byNote.get(key) ?? []), card]);
+  }
+  return (card: Card) =>
+    (byNote.get(card.from === null ? "" : linkKey(card.from)) ?? []).filter(
+      (other) => other.file !== card.file,
+    );
+};
+
+const judgeState = (canJudge: boolean, failed: boolean): JudgeState => {
+  if (!canJudge) return "off";
+  return failed ? "failed" : "pending";
+};
+
+const scoreIn = (checker: Checker) =>
+  Effect.fn("CardChecks.score")(function* (all: ReadonlyArray<Card>) {
+    if (all.length === 0) return [];
+    const lang = yield* languageOf(checker);
+    const notes = yield* noteTexts(checker, all);
+    const known = yield* loadCache(checker);
+    const now = yield* Clock.currentTimeMillis;
+    const canJudge = yield* connectedOf(checker);
+    const siblings = siblingsOf(all);
+    return all.map((card): ScoredCard => {
+      const rules = ruleChecks(card, siblings(card));
+      const key = keyOf(lang, card, notes);
+      const ai = known.get(key);
+      const score: CardScore =
+        ai === undefined
+          ? scoreOf(rules, judgeState(canJudge, recentlyFailed(checker, key, now)))
+          : scoreOf([...rules, ...relevant(card, ai)], "done");
+      return { ...card, score };
+    });
+  });
+
+export const make = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const { dataDir } = yield* ServerConfig.ServerConfig;
+  const settings = yield* Settings.Settings;
+  const vaultNotes = yield* Notes.Notes;
+  const cards = yield* Cards.Cards;
+  const chatGpt = yield* ChatGpt.ChatGpt;
+  const responses = yield* Responses;
+  const checker: Checker = {
+    fs,
+    dataDir,
+    cacheFile: path.join(dataDir, "card-checks.json"),
+    settings,
+    vaultNotes,
+    chatGpt,
+    responses,
+    failures: new Map(),
+    cache: null,
   };
+  const judging = yield* Semaphore.make(1);
+  const judge = judgeIn(checker, judging);
 
   return CardChecks.of({
-    score: Effect.fn("CardChecks.score")(function* (all) {
-      if (all.length === 0) return [];
-      const lang = yield* language;
-      const notes = yield* noteTexts(all);
-      const known = yield* loadCache;
-      const now = yield* Clock.currentTimeMillis;
-      const canJudge = yield* connected;
-      const siblings = siblingsOf(all);
-      return all.map((card): ScoredCard => {
-        const rules = ruleChecks(card, siblings(card));
-        const key = keyOf(lang, card, notes);
-        const ai = known.get(key);
-        const score: CardScore =
-          ai !== undefined
-            ? scoreOf([...rules, ...relevant(card, ai)], "done")
-            : scoreOf(rules, judgeState(canJudge, recentlyFailed(key, now)));
-        return { ...card, score };
-      });
-    }),
+    score: scoreIn(checker),
 
     judgeFiles: Effect.fn("CardChecks.judgeFiles")(function* (files) {
       const wanted = new Set(files);
@@ -411,8 +495,5 @@ export const make = Effect.gen(function* () {
     judge,
   });
 });
-
-const judgeState = (canJudge: boolean, failed: boolean): JudgeState =>
-  !canJudge ? "off" : failed ? "failed" : "pending";
 
 export const layer = Layer.effect(CardChecks, make);

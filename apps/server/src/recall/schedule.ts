@@ -30,28 +30,27 @@ const FSRS_RATINGS = {
   easy: FsrsRating.Easy,
 } as const satisfies Record<Rating, FsrsRating>;
 
+const isStepUnit = (step: string): step is StepUnit => /^(?:\d+(?:\.\d+)?)[mhd]$/.test(step);
+
 export const makeScheduler = (settings: RecallSettings): Promise<Scheduler> =>
   DefaultScheduler({
     version: MODEL,
     desiredRetention: settings.desiredRetention,
-    learningSteps: settings.learningSteps as ReadonlyArray<StepUnit>,
-    relearningSteps: settings.relearningSteps as ReadonlyArray<StepUnit>,
+    learningSteps: settings.learningSteps.filter(isStepUnit),
+    relearningSteps: settings.relearningSteps.filter(isStepUnit),
     maximumInterval: settings.maximumInterval,
     enableFuzz: true,
     ...(settings.weights === null ? {} : { weights: settings.weights }),
   });
 
-const stateOf = (card: FsrsCard): ReviewState => {
-  switch (card.state) {
-    case State.New:
-      return "new";
-    case State.Learning:
-    case State.Relearning:
-      return "learning";
-    case State.Review:
-      return "review";
-  }
-};
+const REVIEW_STATES = {
+  [State.New]: "new",
+  [State.Learning]: "learning",
+  [State.Relearning]: "learning",
+  [State.Review]: "review",
+} as const satisfies Record<State, ReviewState>;
+
+const stateOf = (card: FsrsCard): ReviewState => REVIEW_STATES[card.state];
 
 export interface Replay {
   readonly cards: Map<string, FsrsCard>;
@@ -108,6 +107,42 @@ const ratingDue = (scheduler: Scheduler, card: FsrsCard, now: number): RatingDue
   };
 };
 
+type Due = { readonly card: Card; readonly fsrs: FsrsCard; readonly due: number };
+
+const toReview = (scheduler: Scheduler, now: number, { card, fsrs }: Omit<Due, "due">) => ({
+  card,
+  state: stateOf(fsrs),
+  due: ratingDue(scheduler, fsrs, now),
+  reviews: fsrs.reps,
+});
+
+const nextReview = ({
+  scheduler,
+  now,
+  firstLearning,
+  firstReview,
+  firstNew,
+}: {
+  readonly scheduler: Scheduler;
+  readonly now: number;
+  readonly firstLearning: Due | undefined;
+  readonly firstReview: Due | undefined;
+  readonly firstNew: Card | undefined;
+}) => {
+  if (firstLearning !== undefined && firstLearning.due <= now) {
+    return toReview(scheduler, now, firstLearning);
+  }
+  if (firstReview !== undefined) return toReview(scheduler, now, firstReview);
+  if (firstNew !== undefined) {
+    const fsrs = newCard(scheduler, firstNew.id ?? firstNew.file, now);
+    return toReview(scheduler, now, { card: firstNew, fsrs });
+  }
+  if (firstLearning !== undefined && firstLearning.due <= now + LEARN_AHEAD_MS) {
+    return toReview(scheduler, now, firstLearning);
+  }
+  return null;
+};
+
 export const buildQueue = (input: {
   readonly scheduler: Scheduler;
   readonly replay: Replay;
@@ -127,7 +162,6 @@ export const buildQueue = (input: {
     if (review.state === "review") reviewsToday += 1;
   }
 
-  type Due = { readonly card: Card; readonly fsrs: FsrsCard; readonly due: number };
   const learning: Array<Due> = [];
   const review: Array<Due> = [];
   const fresh: Array<Card> = [];
@@ -148,25 +182,14 @@ export const buildQueue = (input: {
   const reviewsLeft = review.slice(0, Math.max(0, settings.maximumReviewsPerDay - reviewsToday));
   const newLeft = fresh.slice(0, Math.max(0, settings.newCardsPerDay - newToday));
 
-  const toReview = (card: Card, fsrs: FsrsCard) => ({
-    card,
-    state: stateOf(fsrs),
-    due: ratingDue(scheduler, fsrs, now),
-    reviews: fsrs.reps,
-  });
   const firstLearning = learning[0];
-  const firstReview = reviewsLeft[0];
-  const firstNew = newLeft[0];
-  const next =
-    firstLearning !== undefined && firstLearning.due <= now
-      ? toReview(firstLearning.card, firstLearning.fsrs)
-      : firstReview !== undefined
-        ? toReview(firstReview.card, firstReview.fsrs)
-        : firstNew !== undefined
-          ? toReview(firstNew, newCard(scheduler, firstNew.id ?? firstNew.file, now))
-          : firstLearning !== undefined && firstLearning.due <= now + LEARN_AHEAD_MS
-            ? toReview(firstLearning.card, firstLearning.fsrs)
-            : null;
+  const next = nextReview({
+    scheduler,
+    now,
+    firstLearning,
+    firstReview: reviewsLeft[0],
+    firstNew: newLeft[0],
+  });
 
   return {
     now,
