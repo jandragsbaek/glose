@@ -1,11 +1,5 @@
 import { useAtomSet } from "@effect/atom-react";
-import {
-  type Article,
-  type ArticlePassage,
-  openQuestion,
-  type Session,
-  type Source,
-} from "@glose/contracts";
+import { type Article, type ArticlePassage, type Session, type Source } from "@glose/contracts";
 import * as Exit from "effect/Exit";
 import { Check, TriangleAlert, X } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
@@ -13,8 +7,8 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useT } from "../i18n/I18n.tsx";
 import { removePassageAtom, saveFreeTextAtom, setPassageWordsAtom } from "../state/vault.ts";
 import { addPassagePointAtom, SESSION_KEYS } from "../state/sessions.ts";
-import { NeedsChatGpt } from "./Session.tsx";
 import { Deeper } from "./Deeper.tsx";
+import { PassageActions, type PassageWork } from "./ReaderBars.tsx";
 import type { PassageState } from "./readerState.ts";
 import { CallNumber, Notice, Panel } from "./ui.tsx";
 
@@ -66,8 +60,8 @@ export function useAutosave(
   };
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- a timer, not state: the words are written to the file once typing pauses.
   useEffect(() => {
-    if (text === saved.current) return;
-    const timer = window.setTimeout(() => write(text), 900);
+    if (text === saved.current) return undefined;
+    const timer = window.setTimeout(() => void write(text), 900);
     return () => window.clearTimeout(timer);
   }, [text, write]);
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- the file, not state: words typed just before the field closes are still written.
@@ -166,24 +160,7 @@ export function Notebook({
   );
 }
 
-export function PassageMargin({
-  source,
-  passage,
-  probe,
-  passageState,
-  ownerOf,
-  ready,
-  canGoDeeper,
-  pendingWords,
-  onLost,
-  onSaved,
-  onClose,
-  onDeeper,
-  onChanged,
-  onRemoved,
-  onOpen,
-  article,
-}: {
+interface PassageMarginProps {
   readonly source: Source;
   readonly passage: ArticlePassage;
   readonly probe: Session | null;
@@ -200,14 +177,15 @@ export function PassageMargin({
   readonly onRemoved: () => void;
   readonly onOpen: (id: string) => void;
   readonly article: Article;
-}) {
-  const t = useT();
-  const wordsId = useId();
-  const wordsHintId = useId();
-  const setWords = useAtomSet(setPassageWordsAtom, { mode: "promiseExit" });
-  const remove = useAtomSet(removePassageAtom, { mode: "promiseExit" });
-  const [confirming, setConfirming] = useState(false);
-  const [claiming, setClaiming] = useState(false);
+}
+
+const useSetPassageWords = () => useAtomSet(setPassageWordsAtom, { mode: "promiseExit" });
+const useRemovePassage = () => useAtomSet(removePassageAtom, { mode: "promiseExit" });
+
+function usePassageWords(
+  { source, passage, pendingWords, onLost, onSaved, onChanged }: PassageMarginProps,
+  setWords: ReturnType<typeof useSetPassageWords>,
+) {
   const save = async (words: string) => {
     const exit = await setWords({
       payload: { id: source.id, passage: passage.id, words, text: passage.text, at: passage.at },
@@ -218,29 +196,32 @@ export function PassageMargin({
     }
     return Exit.isSuccess(exit);
   };
-  const { text, change, flush, state } = useAutosave(
+  return useAutosave(
     save,
     { saved: passage.words ?? "", text: pendingWords ?? passage.words ?? "" },
     onLost,
   );
+}
 
-  const asked = passageState?.asked ?? [];
-  const understood = passageState?.understood === true;
-  const point = passageState?.point ?? null;
-  const working = probe?.working === true && passageState?.focused === true;
-  const open = probe === null ? null : openQuestion(probe.entries);
-  const openOwner = open === null ? null : ownerOf(open.number);
-  const openElsewhere = openOwner !== null && openOwner !== passage.id;
+const workOf = ({ passageState, probe }: PassageMarginProps) => ({
+  asked: passageState?.asked ?? [],
+  understood: passageState?.understood === true,
+  point: passageState?.point ?? null,
+  working: probe?.working === true && passageState?.focused === true,
+});
 
-  const doRemove = async () => {
-    const exit = await remove({
-      payload: { id: source.id, passage: passage.id, text: passage.text, at: passage.at },
-    });
-    if (Exit.isSuccess(exit)) {
-      onChanged(exit.value.markdown);
-      onRemoved();
-    }
-  };
+export function PassageMargin(props: PassageMarginProps) {
+  const { source, passage, probe } = props;
+  const t = useT();
+  const wordsId = useId();
+  const wordsHintId = useId();
+  const setWords = useSetPassageWords();
+  const remove = useRemovePassage();
+  const [confirming, setConfirming] = useState(false);
+  const [claiming, setClaiming] = useState(false);
+  const words = usePassageWords(props, setWords);
+  const work = workOf(props);
+  const choice = { claiming, confirming, setClaiming, setConfirming };
 
   return (
     <section
@@ -248,20 +229,7 @@ export function PassageMargin({
       data-initial="accent"
       aria-labelledby={`${wordsId}-h`}
     >
-      <div className="panel__head">
-        <h2 className="panel__title" id={`${wordsId}-h`}>
-          {t.reader.margin.passage(passage.n)}
-        </h2>
-        <button
-          type="button"
-          className="margin__close"
-          aria-label={t.reader.margin.closeLabel}
-          title={t.reader.margin.close}
-          onClick={onClose}
-        >
-          <X aria-hidden="true" />
-        </button>
-      </div>
+      <PassageHead headId={`${wordsId}-h`} n={passage.n} onClose={props.onClose} />
       <div className="panel__body margin__body">
         <blockquote className="margin__quote">
           <p>{passage.text}</p>
@@ -270,102 +238,19 @@ export function PassageMargin({
           </footer>
         </blockquote>
       </div>
+      <PassageWords wordsId={wordsId} hintId={wordsHintId} words={words} />
       <div className="panel__body margin__body">
-        <label className="field__label" htmlFor={wordsId}>
-          {t.reader.margin.yourWords}
-        </label>
-        <p className="field__hint" id={wordsHintId}>
-          {t.reader.margin.yourWordsHint}
-        </p>
-        <textarea
-          id={wordsId}
-          className="textarea margin__textarea"
-          aria-describedby={wordsHintId}
-          placeholder={t.reader.margin.yourWordsPlaceholder}
-          value={text}
-          onChange={(event) => change(event.target.value)}
-          onBlur={flush}
-          spellCheck
-        />
-        <SaveLine state={state} onRetry={flush} />
+        {work.point === null ? null : <PointMade title={work.point.title} />}
+        <PassageChoice margin={props} work={work} choice={choice} remove={remove} />
       </div>
-      <div className="panel__body margin__body">
-        {point !== null ? (
-          <p className="margin__point">
-            <Check className="margin__point-icon" aria-hidden="true" />
-            <span>
-              <strong>{t.reader.margin.pointMade(point.title)}</strong>{" "}
-              <span className="margin__point-where">{t.reader.margin.pointWhere}</span>
-            </span>
-          </p>
-        ) : null}
-        {claiming ? (
-          <ClaimForm source={source} passage={passage} onDone={() => setClaiming(false)} />
-        ) : confirming ? (
-          <div className="margin__confirm" role="group" aria-label={t.reader.margin.removeConfirm}>
-            <p className="margin__confirm-q">{t.reader.margin.removeConfirm}</p>
-            <div className="button-row">
-              <button type="button" className="button" onClick={() => void doRemove()}>
-                {t.reader.margin.removeYes}
-              </button>
-              <button
-                type="button"
-                className="button button--quiet"
-                autoFocus
-                onClick={() => setConfirming(false)}
-              >
-                {t.reader.margin.keep}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <>
-            {asked.length === 0 ? (
-              <p className="field__hint">{t.reader.margin.goDeeperHint}</p>
-            ) : null}
-            {!ready && asked.length === 0 ? (
-              <NeedsChatGpt title={t.probe.needsChatGpt} body={t.session.needsChatGptBody} />
-            ) : null}
-            {openElsewhere && open !== null && openOwner !== null ? (
-              <p className="margin__elsewhere">
-                {t.reader.margin.otherOpen(open.number)}{" "}
-                <button type="button" className="link-button" onClick={() => onOpen(openOwner)}>
-                  {t.reader.margin.openThat}
-                </button>
-              </p>
-            ) : null}
-            <div className="button-row margin__actions">
-              {asked.length === 0 || understood ? (
-                <button
-                  type="button"
-                  className="button button--primary"
-                  disabled={!canGoDeeper}
-                  aria-keyshortcuts="D"
-                  onClick={onDeeper}
-                >
-                  {t.reader.margin.goDeeper}
-                  <kbd className="key" aria-hidden="true">
-                    {t.reader.deeperKey}
-                  </kbd>
-                </button>
-              ) : null}
-              {point === null ? (
-                <button type="button" className="button" onClick={() => setClaiming(true)}>
-                  {t.reader.margin.makePoint}
-                </button>
-              ) : null}
-            </div>
-          </>
-        )}
-      </div>
-      {probe !== null && (asked.length > 0 || working) ? (
+      {probe !== null && (work.asked.length > 0 || work.working) ? (
         <Deeper
           probe={probe}
-          asked={asked}
-          working={working}
-          understood={understood}
-          onOpen={onOpen}
-          article={article}
+          asked={work.asked}
+          working={work.working}
+          understood={work.understood}
+          onOpen={props.onOpen}
+          article={props.article}
         />
       ) : null}
       {claiming || confirming ? null : (
@@ -381,6 +266,134 @@ export function PassageMargin({
       )}
     </section>
   );
+}
+
+function PassageHead({
+  headId,
+  n,
+  onClose,
+}: {
+  readonly headId: string;
+  readonly n: number;
+  readonly onClose: () => void;
+}) {
+  const t = useT();
+  return (
+    <div className="panel__head">
+      <h2 className="panel__title" id={headId}>
+        {t.reader.margin.passage(n)}
+      </h2>
+      <button
+        type="button"
+        className="margin__close"
+        aria-label={t.reader.margin.closeLabel}
+        title={t.reader.margin.close}
+        onClick={onClose}
+      >
+        <X aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+function PassageWords({
+  wordsId,
+  hintId,
+  words,
+}: {
+  readonly wordsId: string;
+  readonly hintId: string;
+  readonly words: ReturnType<typeof useAutosave>;
+}) {
+  const t = useT();
+  return (
+    <div className="panel__body margin__body">
+      <label className="field__label" htmlFor={wordsId}>
+        {t.reader.margin.yourWords}
+      </label>
+      <p className="field__hint" id={hintId}>
+        {t.reader.margin.yourWordsHint}
+      </p>
+      <textarea
+        id={wordsId}
+        className="textarea margin__textarea"
+        aria-describedby={hintId}
+        placeholder={t.reader.margin.yourWordsPlaceholder}
+        value={words.text}
+        onChange={(event) => words.change(event.target.value)}
+        onBlur={words.flush}
+        spellCheck
+      />
+      <SaveLine state={words.state} onRetry={words.flush} />
+    </div>
+  );
+}
+
+function PointMade({ title }: { readonly title: string }) {
+  const t = useT();
+  return (
+    <p className="margin__point">
+      <Check className="margin__point-icon" aria-hidden="true" />
+      <span>
+        <strong>{t.reader.margin.pointMade(title)}</strong>{" "}
+        <span className="margin__point-where">{t.reader.margin.pointWhere}</span>
+      </span>
+    </p>
+  );
+}
+
+function PassageChoice({
+  margin,
+  work,
+  choice,
+  remove,
+}: {
+  readonly margin: PassageMarginProps;
+  readonly work: PassageWork;
+  readonly choice: {
+    readonly claiming: boolean;
+    readonly confirming: boolean;
+    readonly setClaiming: (claiming: boolean) => void;
+    readonly setConfirming: (confirming: boolean) => void;
+  };
+  readonly remove: ReturnType<typeof useRemovePassage>;
+}) {
+  const t = useT();
+  const { source, passage, onChanged, onRemoved } = margin;
+  const { claiming, confirming, setClaiming, setConfirming } = choice;
+  const doRemove = async () => {
+    const exit = await remove({
+      payload: { id: source.id, passage: passage.id, text: passage.text, at: passage.at },
+    });
+    if (Exit.isSuccess(exit)) {
+      onChanged(exit.value.markdown);
+      onRemoved();
+    }
+  };
+  if (claiming) {
+    return <ClaimForm source={source} passage={passage} onDone={() => setClaiming(false)} />;
+  }
+  if (confirming) {
+    return (
+      <div className="margin__confirm" role="group" aria-label={t.reader.margin.removeConfirm}>
+        <p className="margin__confirm-q">{t.reader.margin.removeConfirm}</p>
+        <div className="button-row">
+          <button type="button" className="button" onClick={() => void doRemove()}>
+            {t.reader.margin.removeYes}
+          </button>
+          <button
+            type="button"
+            className="button button--quiet"
+            autoFocus
+            onClick={() => setConfirming(false)}
+          >
+            {t.reader.margin.keep}
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return <PassageActions margin={margin} work={work} onClaim={() => setClaiming(true)} />;
 }
 
 function ClaimForm({
@@ -412,7 +425,7 @@ function ClaimForm({
     if (Exit.isSuccess(exit)) onDone();
   };
   return (
-    <form className="margin__claim" onSubmit={submit}>
+    <form className="margin__claim" onSubmit={(event) => void submit(event)}>
       <label className="field__label" htmlFor={fieldId}>
         {t.reader.margin.claim}
       </label>

@@ -111,12 +111,11 @@ function PropertyRow({
   const growth = node.kind === "note" && key === "growth" && !locked;
   const link = locked ? linkedNode(property.value, index) : undefined;
   const editable = !locked && kind !== "other";
-  const Icon = locked ? (link === undefined ? Lock : Link2) : growth ? Sprout : KIND_ICONS[kind];
 
   return (
     <div className="properties__row" data-locked={locked || undefined}>
       <dt className="properties__key">
-        <Icon className="properties__icon" aria-hidden="true" />
+        <PropertyIcon property={property} link={link} growth={growth} />
         {editable ? (
           <label htmlFor={id} className="properties__name">
             {key}
@@ -126,61 +125,128 @@ function PropertyRow({
         )}
       </dt>
       <dd className="properties__value">
-        {locked ? (
-          <>
-            {link === undefined ? (
-              <span className="properties__text">{asText(property.value)}</span>
-            ) : (
-              <NodeLink id={link.id} className="properties__link" onShow={onShow}>
-                {link.title}
-              </NodeLink>
-            )}
-            <span className="sr-only">{p.kept}</span>
-          </>
-        ) : kind === "other" ? (
-          <span className="properties__text properties__text--other" title={p.elsewhere}>
-            {asText(property.value)}
-            <span className="sr-only">{p.elsewhere}</span>
-          </span>
-        ) : growth ? (
-          <GrowthValue id={id} value={property.value} onSave={(value) => onSave(key, value)} />
-        ) : kind === "list" ? (
-          <ListValue
-            id={id}
-            name={key}
-            items={Array.isArray(property.value) ? property.value : []}
-            suggestions={items}
-            onSave={(value) => onSave(key, value)}
-          />
-        ) : kind === "checkbox" ? (
-          <input
-            id={id}
-            type="checkbox"
-            className="properties__check"
-            checked={property.value === true}
-            onChange={(event) => onSave(key, event.currentTarget.checked)}
-          />
-        ) : (
-          <FieldValue
-            id={id}
-            kind={kind}
-            value={asText(property.value)}
-            onSave={(value) => onSave(key, value)}
-          />
-        )}
+        <ValueCell id={id} property={property} shown={{ link, growth, items, onShow, onSave }} />
         {editable ? (
           <button
             type="button"
             className="properties__remove"
             aria-label={p.remove(key)}
             title={p.remove(key)}
-            onClick={() => onSave(key, null)}
+            onClick={() => void onSave(key, null)}
           >
             <X aria-hidden="true" />
           </button>
         ) : null}
       </dd>
     </div>
+  );
+}
+
+function PropertyIcon({
+  property,
+  link,
+  growth,
+}: {
+  readonly property: NoteProperty;
+  readonly link: GraphNode | undefined;
+  readonly growth: boolean;
+}) {
+  if (property.locked) {
+    return link === undefined ? (
+      <Lock className="properties__icon" aria-hidden="true" />
+    ) : (
+      <Link2 className="properties__icon" aria-hidden="true" />
+    );
+  }
+  if (growth) return <Sprout className="properties__icon" aria-hidden="true" />;
+  const Icon = KIND_ICONS[property.kind];
+  return <Icon className="properties__icon" aria-hidden="true" />;
+}
+
+function KeptValue({
+  value,
+  link,
+  onShow,
+}: {
+  readonly value: PropertyValue;
+  readonly link: GraphNode | undefined;
+  readonly onShow: (id: string) => void;
+}) {
+  const p = useT().graph.props;
+  return (
+    <>
+      {link === undefined ? (
+        <span className="properties__text">{asText(value)}</span>
+      ) : (
+        <NodeLink id={link.id} className="properties__link" onShow={onShow}>
+          {link.title}
+        </NodeLink>
+      )}
+      <span className="sr-only">{p.kept}</span>
+    </>
+  );
+}
+
+function ValueCell({
+  id,
+  property,
+  shown: { link, growth, items, onShow, onSave },
+}: {
+  readonly id: string;
+  readonly property: NoteProperty;
+  readonly shown: {
+    readonly link: GraphNode | undefined;
+    readonly growth: boolean;
+    readonly items: ReadonlyArray<string>;
+    readonly onShow: (id: string) => void;
+    readonly onSave: Save;
+  };
+}) {
+  const p = useT().graph.props;
+  const { key, kind } = property;
+  if (property.locked) return <KeptValue value={property.value} link={link} onShow={onShow} />;
+  if (kind === "other") {
+    return (
+      <span className="properties__text properties__text--other" title={p.elsewhere}>
+        {asText(property.value)}
+        <span className="sr-only">{p.elsewhere}</span>
+      </span>
+    );
+  }
+  if (growth) {
+    return (
+      <GrowthValue id={id} value={property.value} onSave={(value) => void onSave(key, value)} />
+    );
+  }
+  if (kind === "list") {
+    return (
+      <ListValue
+        id={id}
+        name={key}
+        items={Array.isArray(property.value) ? property.value : []}
+        suggestions={items}
+        onSave={(value) => onSave(key, value)}
+      />
+    );
+  }
+  if (kind === "checkbox") {
+    return (
+      <input
+        id={id}
+        type="checkbox"
+        className="properties__check"
+        checked={property.value === true}
+        onChange={(event) => void onSave(key, event.currentTarget.checked)}
+      />
+    );
+  }
+  return (
+    <FieldValue
+      id={id}
+      kind={kind}
+      value={asText(property.value)}
+      onSave={(value) => void onSave(key, value)}
+    />
   );
 }
 
@@ -290,26 +356,15 @@ function GrowthValue({
   );
 }
 
-function ListValue({
-  id,
-  name,
-  items,
-  suggestions,
-  onSave,
-}: {
-  readonly id: string;
-  readonly name: string;
-  readonly items: ReadonlyArray<string>;
-  readonly suggestions: ReadonlyArray<string>;
-  readonly onSave: (value: PropertyValue) => Promise<boolean>;
-}) {
-  const p = useT().graph.props;
+function useListDraft(
+  items: ReadonlyArray<string>,
+  onSave: (value: PropertyValue) => Promise<boolean>,
+) {
   const [draft, setDraft] = useState("");
   const [list, setList] = useState(items);
   const [known, setKnown] = useState<ReadonlyArray<string> | null>(items);
   const [awaited, setAwaited] = useState<ReadonlyArray<string> | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const listId = `${id}-items`;
   if (known !== items) {
     if (awaited === null) {
       setKnown(items);
@@ -353,6 +408,26 @@ function ListValue({
       setDraft("");
     }
   };
+
+  return { draft, setDraft, list, input, add, remove, onKeyDown };
+}
+
+function ListValue({
+  id,
+  name,
+  items,
+  suggestions,
+  onSave,
+}: {
+  readonly id: string;
+  readonly name: string;
+  readonly items: ReadonlyArray<string>;
+  readonly suggestions: ReadonlyArray<string>;
+  readonly onSave: (value: PropertyValue) => Promise<boolean>;
+}) {
+  const p = useT().graph.props;
+  const { draft, setDraft, list, input, add, remove, onKeyDown } = useListDraft(items, onSave);
+  const listId = `${id}-items`;
 
   return (
     <span className="properties__items">

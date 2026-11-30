@@ -1,9 +1,14 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
-import type { GitHubRepository, VaultRemoteUnavailableReason } from "@glose/contracts";
+import {
+  type GitHubRepository,
+  type GitHubStatus,
+  VaultRemoteUnavailableReason,
+} from "@glose/contracts";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Schema from "effect/Schema";
 import { CircleAlert, Waypoints } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 
@@ -18,12 +23,16 @@ import { checkRemoteAtom } from "../state/vault.ts";
 import { ConnectStep, SheetFoot } from "./Backup.tsx";
 import { Flourish, Notice } from "./ui.tsx";
 
+type Listing = AsyncResult.AsyncResult<ReadonlyArray<GitHubRepository>, unknown>;
+
 export interface ChosenRemote {
   readonly url: string;
   readonly repository: GitHubRepository | null;
 }
 
 export type RemoteSheetMode = "github" | "remote";
+
+const isRemoteReason = Schema.is(VaultRemoteUnavailableReason);
 
 export const remoteFailureOf = (
   exit: Exit.Exit<unknown, unknown>,
@@ -35,10 +44,46 @@ export const remoteFailureOf = (
     error.value !== null &&
     "_tag" in error.value &&
     error.value._tag === "VaultRemoteUnavailable" &&
-    "reason" in error.value
-    ? (error.value.reason as VaultRemoteUnavailableReason)
+    "reason" in error.value &&
+    isRemoteReason(error.value.reason)
+    ? error.value.reason
     : null;
 };
+
+const stepOf = (mode: RemoteSheetMode, github: GitHubStatus | null) => {
+  if (mode !== "github") return null;
+  return github?._tag === "Connected" ? 2 : 1;
+};
+
+function SheetStep({
+  mode,
+  github,
+  act,
+}: {
+  readonly mode: RemoteSheetMode;
+  readonly github: GitHubStatus | null;
+  readonly act: {
+    readonly onMode: (mode: RemoteSheetMode) => void;
+    readonly onChoose: (chosen: ChosenRemote) => void;
+    readonly close: () => void;
+  };
+}) {
+  const t = useT();
+  if (mode === "remote") return <RemoteForm onChoose={act.onChoose} onCancel={act.close} />;
+  if (github === null) return <p className="status">{t.common.loading}</p>;
+  if (github._tag === "Connected") {
+    return <RepositoryStep login={github.login} onChoose={act.onChoose} onCancel={act.close} />;
+  }
+  return (
+    <ConnectStep
+      status={github}
+      intro={t.setup.remote.intro}
+      codeIntro={t.setup.remote.codeIntro}
+      onUseRemote={() => act.onMode("remote")}
+      onCancel={act.close}
+    />
+  );
+}
 
 export function RemoteVaultSheet({
   mode,
@@ -61,14 +106,14 @@ export function RemoteVaultSheet({
     onClose();
   };
 
-  const step = mode === "github" ? (github?._tag === "Connected" ? 2 : 1) : null;
+  const step = stepOf(mode, github);
 
   return (
     <dialog
       className="sheet"
       aria-labelledby={titleId}
       ref={(node) => {
-        if (node && !node.open) node.showModal();
+        if (node !== null && !node.open) node.showModal();
       }}
       onCancel={(event) => {
         event.preventDefault();
@@ -86,21 +131,7 @@ export function RemoteVaultSheet({
           <Flourish />
         </div>
         <div className="panel__body sheet__body">
-          {mode === "remote" ? (
-            <RemoteForm onChoose={onChoose} onCancel={close} />
-          ) : github === null ? (
-            <p className="status">{t.common.loading}</p>
-          ) : github._tag === "Connected" ? (
-            <RepositoryStep login={github.login} onChoose={onChoose} onCancel={close} />
-          ) : (
-            <ConnectStep
-              status={github}
-              intro={t.setup.remote.intro}
-              codeIntro={t.setup.remote.codeIntro}
-              onUseRemote={() => onMode("remote")}
-              onCancel={close}
-            />
-          )}
+          <SheetStep mode={mode} github={github} act={{ onMode, onChoose, close }} />
         </div>
       </div>
     </dialog>
@@ -143,24 +174,11 @@ function RepositoryStep({
           {t.backup.otherAccount}
         </button>
       </p>
-      {AsyncResult.isInitial(listing) || (listing.waiting && !AsyncResult.isSuccess(listing)) ? (
-        <p className="live" role="status">
-          {t.common.loading}
-        </p>
-      ) : AsyncResult.isSuccess(listing) ? (
-        repositories.length === 0 ? (
-          <p className="empty">{t.setup.remote.none}</p>
-        ) : (
-          <RepositoryList repositories={repositories} chosen={current} onChange={setChosen} />
-        )
-      ) : (
-        <Notice tone="warning">
-          <p>{t.setup.remote.listFailed}</p>
-          <button type="button" className="button" onClick={retry}>
-            {t.common.retry}
-          </button>
-        </Notice>
-      )}
+      <RepositoryListing
+        listing={listing}
+        retry={retry}
+        list={{ repositories, chosen: current, onChange: setChosen }}
+      />
       <SheetFoot>
         <button type="submit" className="button button--primary" disabled={picked === null}>
           {t.setup.remote.useThis}
@@ -170,6 +188,48 @@ function RepositoryStep({
         </button>
       </SheetFoot>
     </form>
+  );
+}
+
+function RepositoryListing({
+  listing,
+  retry,
+  list,
+}: {
+  readonly listing: Listing;
+  readonly retry: () => void;
+  readonly list: {
+    readonly repositories: ReadonlyArray<GitHubRepository>;
+    readonly chosen: string | null;
+    readonly onChange: (url: string) => void;
+  };
+}) {
+  const t = useT();
+  if (AsyncResult.isInitial(listing) || (listing.waiting && !AsyncResult.isSuccess(listing))) {
+    return (
+      <p className="live" role="status">
+        {t.common.loading}
+      </p>
+    );
+  }
+  if (AsyncResult.isSuccess(listing)) {
+    return list.repositories.length === 0 ? (
+      <p className="empty">{t.setup.remote.none}</p>
+    ) : (
+      <RepositoryList
+        repositories={list.repositories}
+        chosen={list.chosen}
+        onChange={list.onChange}
+      />
+    );
+  }
+  return (
+    <Notice tone="warning">
+      <p>{t.setup.remote.listFailed}</p>
+      <button type="button" className="button" onClick={retry}>
+        {t.common.retry}
+      </button>
+    </Notice>
   );
 }
 
@@ -239,16 +299,7 @@ function RepositoryList({
   );
 }
 
-function RemoteForm({
-  onChoose,
-  onCancel,
-}: {
-  readonly onChoose: (chosen: ChosenRemote) => void;
-  readonly onCancel: () => void;
-}) {
-  const t = useT();
-  const inputId = useId();
-  const errorId = useId();
+function useRemoteCheck(onChoose: (chosen: ChosenRemote) => void) {
   const check = useAtomSet(checkRemoteAtom, { mode: "promiseExit" });
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
@@ -266,8 +317,23 @@ function RemoteForm({
     else setProblem(remoteFailureOf(exit) ?? "failed");
   };
 
+  return { url, setUrl, busy, problem, setProblem, submit };
+}
+
+function RemoteForm({
+  onChoose,
+  onCancel,
+}: {
+  readonly onChoose: (chosen: ChosenRemote) => void;
+  readonly onCancel: () => void;
+}) {
+  const t = useT();
+  const inputId = useId();
+  const errorId = useId();
+  const { url, setUrl, busy, problem, setProblem, submit } = useRemoteCheck(onChoose);
+
   return (
-    <form className="sheet__form" onSubmit={submit}>
+    <form className="sheet__form" onSubmit={(event) => void submit(event)}>
       <p>{t.setup.remote.remoteIntro}</p>
       <div className="field">
         <label className="field__label" htmlFor={inputId}>

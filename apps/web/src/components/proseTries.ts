@@ -271,12 +271,16 @@ export const closeTries = (view: TriesEditor) => {
   view.dispatch({ effects: openTry.of(null), annotations: outsideHistory });
 };
 
+interface Showing {
+  readonly showing: number;
+  readonly given?: ReadonlyArray<string>;
+  readonly givenAi?: ReadonlyArray<string>;
+}
+
 const show = (
   view: TriesEditor,
   group: LiveTry,
-  showing: number,
-  given = group.tries,
-  givenAi = group.ai,
+  { showing, given = group.tries, givenAi = group.ai }: Showing,
 ) => {
   const target = given[showing];
   if (target === undefined) return false;
@@ -284,12 +288,12 @@ const show = (
   const block = textBlocks(body).find(
     (each) => each.start <= group.from && group.to <= each.end,
   ) ?? { start: group.from, end: group.to };
-  const text = flipText(
-    maskMarkup(body.slice(block.start, block.end)),
-    group.from - block.start,
-    group.to - block.start,
-    target,
-  );
+  const text = flipText({
+    para: maskMarkup(body.slice(block.start, block.end)),
+    from: group.from - block.start,
+    to: group.to - block.start,
+    text: target,
+  });
   if (text === null) return false;
   const tries = given.map((each, index) => (index === showing ? text : each));
   const ai = givenAi.map((each) => (each === target ? text : each));
@@ -312,26 +316,33 @@ export const flipTry = (view: TriesEditor, id: string, index: number) => {
   const group = groupById(view.state, id);
   if (group === null || group.tries.length === 0) return false;
   const n = group.tries.length;
-  return show(view, group, ((index % n) + n) % n);
+  return show(view, group, { showing: ((index % n) + n) % n });
 };
 
 export type AddResult = "added" | "invalid" | "refused";
 
-export const addTry = (view: TriesEditor, id: string, raw: string, fromAi = false): AddResult => {
+export interface OfferedTry {
+  readonly raw: string;
+  readonly fromAi?: boolean | undefined;
+}
+
+export const addTry = (
+  view: TriesEditor,
+  id: string,
+  { raw, fromAi = false }: OfferedTry,
+): AddResult => {
   const group = groupById(view.state, id);
   const text = raw.trim();
   if (group === null || !tryTextOk(text)) return "invalid";
   const known = group.tries.indexOf(text);
   const shown =
     known >= 0
-      ? show(view, group, known)
-      : show(
-          view,
-          group,
-          group.tries.length,
-          [...group.tries, text],
-          fromAi ? [...group.ai, text] : group.ai,
-        );
+      ? show(view, group, { showing: known })
+      : show(view, group, {
+          showing: group.tries.length,
+          given: [...group.tries, text],
+          givenAi: fromAi ? [...group.ai, text] : group.ai,
+        });
   return shown ? "added" : "refused";
 };
 
@@ -342,7 +353,11 @@ export const removeTry = (view: TriesEditor, id: string, index: number) => {
   const tries = group.tries.filter((_, at) => at !== index);
   const ai = group.ai.filter((each) => each !== gone);
   if (index === group.showing) {
-    return show(view, group, Math.min(index, tries.length - 1), tries, ai);
+    return show(view, group, {
+      showing: Math.min(index, tries.length - 1),
+      given: tries,
+      givenAi: ai,
+    });
   }
   view.dispatch({
     effects: putTry.of({

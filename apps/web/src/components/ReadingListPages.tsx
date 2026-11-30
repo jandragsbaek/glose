@@ -35,8 +35,7 @@ export function ListFoundPages({
   );
 }
 
-function ListPageSlip({ list, page }: { readonly list: ReadingList; readonly page: FoundPage }) {
-  const t = useT();
+function usePageDecisions(list: ReadingList, page: FoundPage) {
   const keep = useAtomSet(keepReadingPageAtom, { mode: "promiseExit" });
   const drop = useAtomSet(dropReadingPageAtom, { mode: "promiseExit" });
   const [busy, setBusy] = useState(false);
@@ -68,6 +67,13 @@ function ListPageSlip({ list, page }: { readonly list: ReadingList; readonly pag
     setBusy(false);
     setProblem(Exit.isFailure(exit) ? "keepFailed" : null);
   };
+
+  return { busy, problem, onKeep, onDrop };
+}
+
+function ListPageSlip({ list, page }: { readonly list: ReadingList; readonly page: FoundPage }) {
+  const t = useT();
+  const { busy, problem, onKeep, onDrop } = usePageDecisions(list, page);
 
   const authorship = pageAuthorship(page);
   const meta = [

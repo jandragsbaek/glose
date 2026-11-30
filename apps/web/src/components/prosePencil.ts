@@ -221,42 +221,24 @@ const echoLayer = EditorView.decorations.of(
 
 const shownMarks = (view: EditorView) => view.plugin(pencilView)?.shown.marks ?? [];
 
+const covers = (mark: PencilMark, pos: number, side: -1 | 0 | 1) => {
+  if (side < 0) return mark.from < pos && pos <= mark.to;
+  if (side > 0) return mark.from <= pos && pos < mark.to;
+  return mark.from <= pos && pos <= mark.to;
+};
+
 const markAt = (view: EditorView, pos: number, side: -1 | 0 | 1 = 0) =>
-  shownMarks(view).find((mark) =>
-    side < 0
-      ? mark.from < pos && pos <= mark.to
-      : side > 0
-        ? mark.from <= pos && pos < mark.to
-        : mark.from <= pos && pos <= mark.to,
-  ) ?? null;
+  shownMarks(view).find((mark) => covers(mark, pos, side)) ?? null;
 
-const slipDom = (view: EditorView, mark: PencilMark, focus: boolean) => {
-  const config = configOf(view.state);
-  const dom = document.createElement("div");
-  dom.className = "pencil-slip";
-  if (config === null) return { dom };
+interface SlipFoot {
+  readonly view: EditorView;
+  readonly mark: PencilMark;
+  readonly config: PencilConfig;
+  readonly body: string;
+}
+
+const slipFoot = ({ view, mark, config, body }: SlipFoot) => {
   const { text } = config;
-  const body = view.state.doc.toString();
-  const words = body.slice(mark.from, mark.to).replace(/\s+/gu, " ");
-
-  const head = document.createElement("div");
-  head.className = "pencil-slip__head";
-  const name = document.createElement("span");
-  name.className = "pencil-slip__rule";
-  name.textContent = text.rules[mark.rule];
-  const group = document.createElement("span");
-  group.className = "pencil-slip__group";
-  group.textContent = `${text.name} · ${text.judgement}`;
-  head.append(name, group);
-
-  const why = document.createElement("p");
-  why.className = "pencil-slip__why";
-  why.textContent = text.why[mark.rule];
-
-  const quote = document.createElement("p");
-  quote.className = "pencil-slip__words";
-  quote.textContent = `“${words}”`;
-
   const foot = document.createElement("div");
   foot.className = "pencil-slip__foot";
   const tryButton = document.createElement("button");
@@ -293,8 +275,39 @@ const slipDom = (view: EditorView, mark: PencilMark, focus: boolean) => {
   const tryable =
     GROUP_OF[mark.rule] !== "mechanics" &&
     canTry(view.state.update({ selection: { anchor: mark.from, head: mark.to } }).state);
-  if (!tryable) foot.append(keep, settings);
-  else foot.append(tryButton, keep, settings);
+  if (tryable) foot.append(tryButton, keep, settings);
+  else foot.append(keep, settings);
+  return foot;
+};
+
+const slipDom = (view: EditorView, mark: PencilMark, focus: boolean) => {
+  const config = configOf(view.state);
+  const dom = document.createElement("div");
+  dom.className = "pencil-slip";
+  if (config === null) return { dom };
+  const { text } = config;
+  const body = view.state.doc.toString();
+  const words = body.slice(mark.from, mark.to).replace(/\s+/gu, " ");
+
+  const head = document.createElement("div");
+  head.className = "pencil-slip__head";
+  const name = document.createElement("span");
+  name.className = "pencil-slip__rule";
+  name.textContent = text.rules[mark.rule];
+  const group = document.createElement("span");
+  group.className = "pencil-slip__group";
+  group.textContent = `${text.name} · ${text.judgement}`;
+  head.append(name, group);
+
+  const why = document.createElement("p");
+  why.className = "pencil-slip__why";
+  why.textContent = text.why[mark.rule];
+
+  const quote = document.createElement("p");
+  quote.className = "pencil-slip__words";
+  quote.textContent = `“${words}”`;
+
+  const foot = slipFoot({ view, mark, config, body });
 
   dom.append(head, why, quote, foot);
   dom.setAttribute("role", "dialog");
@@ -308,7 +321,7 @@ const slipDom = (view: EditorView, mark: PencilMark, focus: boolean) => {
   return {
     dom,
     mount: () => {
-      if (focus) (foot.querySelector("button") as HTMLButtonElement | null)?.focus();
+      if (focus) foot.querySelector("button")?.focus();
     },
   };
 };

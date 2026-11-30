@@ -32,12 +32,19 @@ export const flaggedField = StateField.define<ReadonlySet<string>>({
   },
 });
 
+interface ReferenceMarkOf {
+  readonly number: number;
+  readonly flagged: boolean;
+  readonly label: string;
+  readonly joined: boolean;
+}
+
 class ReferenceMark extends WidgetType {
   readonly number: number;
   readonly flagged: boolean;
   readonly label: string;
   readonly joined: boolean;
-  constructor(number: number, flagged: boolean, label: string, joined: boolean) {
+  constructor({ number, flagged, label, joined }: ReferenceMarkOf) {
     super();
     this.number = number;
     this.flagged = flagged;
@@ -103,7 +110,12 @@ export const referenceMarks = (label: (n: number, flagged: boolean) => string) =
             const lead = leadOf(body, token.start);
             const joined = tokens[index - 1]?.end === lead;
             return Decoration.replace({
-              widget: new ReferenceMark(index + 1, bad, label(index + 1, bad), joined),
+              widget: new ReferenceMark({
+                number: index + 1,
+                flagged: bad,
+                label: label(index + 1, bad),
+                joined,
+              }),
             }).range(lead, token.end);
           }),
         );

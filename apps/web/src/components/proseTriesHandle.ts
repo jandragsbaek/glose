@@ -33,7 +33,7 @@ export const triesHandle = (view: () => EditorView | null): TriesHandle => ({
   },
   add: (id, text, fromAi) => {
     const editor = view();
-    return editor === null ? "invalid" : addTry(editor, id, text, fromAi);
+    return editor === null ? "invalid" : addTry(editor, id, { raw: text, fromAi });
   },
   remove: (id, index) => {
     const editor = view();

@@ -16,6 +16,7 @@ import {
 import { type EmphasisSpan, emphasisSpans, maskMarkup, textBlocks } from "../domain/emphasis.ts";
 import { hasAnyText, hasStyle, restyle } from "../domain/restyle.ts";
 import { headingOf } from "../domain/writing.ts";
+import type { FormatCommand } from "./FormatBar.tsx";
 
 export type Emphasis = EmphasisSpan["kind"];
 export type BlockStyle = 0 | 2 | 3;
@@ -241,6 +242,13 @@ export const setBlockStyle =
     return true;
   };
 
+const levelOf = (levels: ReadonlySet<number>, lineText: string) => {
+  const [only] = levels;
+  if (levels.size === 1) return only ?? 0;
+  if (levels.size === 0) return headingOf(lineText)?.level ?? 0;
+  return 0;
+};
+
 export const activeStyles = (state: EditorState) => {
   const range = state.selection.main;
   const line = state.doc.lineAt(range.head);
@@ -259,11 +267,22 @@ export const activeStyles = (state: EditorState) => {
     if (at.text.trim() !== "") levels.add(headingOf(at.text)?.level ?? 0);
     pos = at.to + 1;
   }
-  const [only] = levels;
   return {
-    level:
-      levels.size === 1 ? (only ?? 0) : levels.size === 0 ? (headingOf(line.text)?.level ?? 0) : 0,
+    level: levelOf(levels, line.text),
     strong: has("strong"),
     em: has("em"),
   };
 };
+
+export const FORMAT: Record<FormatCommand, (view: EditorView) => boolean> = {
+  strong: toggleEmphasis("strong"),
+  em: toggleEmphasis("em"),
+  h2: setBlockStyle(2),
+  h3: setBlockStyle(3),
+};
+
+export const blockKey = (level: BlockStyle) => ({
+  key: `Ctrl-Shift-${level}`,
+  mac: `Cmd-Alt-${level}`,
+  run: setBlockStyle(level),
+});

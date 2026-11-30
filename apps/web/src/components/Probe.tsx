@@ -95,6 +95,54 @@ const isFinished = (session: Session) =>
 const questionCount = (entries: ReadonlyArray<SessionEntry>) =>
   entries.filter((entry) => entry._tag === "ProbeQuestion").length;
 
+function SourceLink({ source }: { readonly source: Source }) {
+  const t = useT();
+  if (source.hasText) {
+    return (
+      <Link
+        to="/sources/$sourceId"
+        params={{ sourceId: source.id }}
+        search={{ text: 1 }}
+        className="button button--quiet"
+      >
+        {t.reader.readText}
+      </Link>
+    );
+  }
+  if (source.kind === "video") {
+    return (
+      <Link
+        to="/sources/$sourceId"
+        params={{ sourceId: source.id }}
+        search={{ watch: 1 }}
+        className="button button--quiet"
+      >
+        {t.watch.watchVideo}
+      </Link>
+    );
+  }
+  return source.kind === "book" ? <PassagesLink source={source} /> : null;
+}
+
+function useFinishProbe(session: Session | null) {
+  const [finishFailed, setFinishFailed] = useState(false);
+  const finish = useAtomSet(finishProbeAtom, { mode: "promiseExit" });
+  const finishNow = async () => {
+    if (session === null) return;
+    const exit = await finish({ payload: { id: session.id } });
+    setFinishFailed(Exit.isFailure(exit));
+  };
+  return { finishFailed, finishNow };
+}
+
+const countsOf = (session: Session | null) => {
+  const entries = session?.entries ?? [];
+  return {
+    questions: questionCount(entries),
+    tally: { ...probeTally(probeFindings(entries)), planned: planOf(entries) !== null },
+  };
+};
+
 function ProbePage({
   source,
   sub,
@@ -109,42 +157,13 @@ function ProbePage({
 }) {
   const t = useT();
   const [showSource, setShowSource] = useState(false);
-  const [finishFailed, setFinishFailed] = useState(false);
-  const finish = useAtomSet(finishProbeAtom, { mode: "promiseExit" });
-  const entries = session?.entries ?? [];
-  const questions = questionCount(entries);
-  const tally = { ...probeTally(probeFindings(entries)), planned: planOf(entries) !== null };
+  const { finishFailed, finishNow } = useFinishProbe(session);
+  const { questions, tally } = countsOf(session);
   const canFinish = session !== null && questions > 0 && !isFinished(session);
-
-  const finishNow = async () => {
-    if (session === null) return;
-    const exit = await finish({ payload: { id: session.id } });
-    setFinishFailed(Exit.isFailure(exit));
-  };
 
   const actions = (
     <>
-      {source.hasText ? (
-        <Link
-          to="/sources/$sourceId"
-          params={{ sourceId: source.id }}
-          search={{ text: 1 }}
-          className="button button--quiet"
-        >
-          {t.reader.readText}
-        </Link>
-      ) : source.kind === "video" ? (
-        <Link
-          to="/sources/$sourceId"
-          params={{ sourceId: source.id }}
-          search={{ watch: 1 }}
-          className="button button--quiet"
-        >
-          {t.watch.watchVideo}
-        </Link>
-      ) : source.kind === "book" ? (
-        <PassagesLink source={source} />
-      ) : null}
+      <SourceLink source={source} />
       <button
         type="button"
         className="button button--quiet"
@@ -154,7 +173,12 @@ function ProbePage({
         {showSource ? t.probe.hideFreeText : t.probe.showFreeText}
       </button>
       {canFinish ? (
-        <button type="button" className="button" disabled={session.working} onClick={finishNow}>
+        <button
+          type="button"
+          className="button"
+          disabled={session.working}
+          onClick={() => void finishNow()}
+        >
           {t.probe.finish}
         </button>
       ) : null}
@@ -222,7 +246,7 @@ function StartProbe({ source }: { readonly source: Source }) {
               type="button"
               className="button button--primary"
               disabled={busy}
-              onClick={begin}
+              onClick={() => void begin()}
             >
               {t.probe.start}
             </button>
