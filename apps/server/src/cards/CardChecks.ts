@@ -178,11 +178,11 @@ const loadCache = Effect.fn("CardChecks.loadCache")(function* (checker: Checker)
 });
 
 const saveCache = Effect.fn("CardChecks.saveCache")(
-  function* ({ fs, dataDir, cacheFile, cache }: Checker) {
-    if (cache === null) return;
-    yield* fs.makeDirectory(dataDir, { recursive: true });
-    const json = yield* encodeCache({ version: 1, entries: Object.fromEntries(cache) });
-    yield* writeFileAtomic(fs, cacheFile, json);
+  function* (checker: Checker) {
+    if (checker.cache === null) return;
+    yield* checker.fs.makeDirectory(checker.dataDir, { recursive: true });
+    const json = yield* encodeCache({ version: 1, entries: Object.fromEntries(checker.cache) });
+    yield* writeFileAtomic(checker.fs, checker.cacheFile, json);
   },
   Effect.catch((error) => Effect.logWarning("Card Checks not saved", error)),
 );
