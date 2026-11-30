@@ -127,7 +127,7 @@ export const webLinkCount = (body: string): number =>
   findWebLinks(body).filter((link) => /^https?:\/\//iu.test(link.address)).length;
 
 export const opensAsLink = (address: string): boolean =>
-  /^(?:https?:\/\/[^\s]|mailto:)/iu.test(address);
+  /^(?:[Hh][Tt][Tt][Pp][Ss]?:\/\/[^\s]|[Mm][Aa][Ii][Ll][Tt][Oo]:)/u.test(address);
 
 const schemed = (trimmed: string): string | null => {
   if (/^[A-Za-z][A-Za-z0-9+.-]*:/u.test(trimmed)) return trimmed;
@@ -140,7 +140,7 @@ export const webAddress = (typed: string): string | null => {
   const trimmed = typed.trim();
   if (trimmed === "") return null;
   const withScheme = schemed(trimmed);
-  if (withScheme === null || !/^https?:\/\/[^\s/]+/iu.test(withScheme)) return null;
+  if (withScheme === null || !/^[Hh][Tt][Tt][Pp][Ss]?:\/\/[^\s/]+/u.test(withScheme)) return null;
   let depth = 0;
   let paired = true;
   for (const char of withScheme) {

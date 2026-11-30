@@ -215,7 +215,7 @@ describe("themes", () => {
         floor,
         ratio: contrast(tokenOf(tokens, front), tokenOf(tokens, back)),
       }))
-        .filter(({ ratio, floor }) => ratio < floor)
+        .filter(({ ratio, floor }) => !(ratio >= floor))
         .map(
           ({ front, back, floor, ratio }) =>
             `${theme} ${appearance}: ${front} on ${back} is ${ratio.toFixed(2)}, needs ${floor}`,

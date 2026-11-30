@@ -140,7 +140,7 @@ const questionBlocks = (labels: Labels, entry: EntryOf<"ProbeQuestion">) => {
       choice.options
         .map(
           (option, index) =>
-            `${String.fromCodePoint(65 + index)}. ${option}${optionKey(labels, choice, index)}`,
+            `${String.fromCodePoint(65 + Math.trunc(index))}. ${option}${optionKey(labels, choice, index)}`,
         )
         .join("\n"),
     );
@@ -154,7 +154,7 @@ const answerBlocks = (labels: Labels, entry: EntryOf<"ProbeAnswer">) => {
   if (entry.reasoning !== "") blocks.push(`**${labels.reasoning}:** ${entry.reasoning}`);
   if (entry.answer !== "") blocks.push(`**${labels.answer}:** ${entry.answer}`);
   if (entry.choice !== undefined) {
-    const letters = entry.choice.map((index) => String.fromCodePoint(65 + index));
+    const letters = entry.choice.map((index) => String.fromCodePoint(65 + Math.trunc(index)));
     blocks.push(`**${labels.choice}:** ${letters.join(", ")}`);
   }
   if (entry.confidence !== undefined) {

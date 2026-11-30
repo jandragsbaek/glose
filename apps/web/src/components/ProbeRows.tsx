@@ -1,6 +1,7 @@
 import { judgmentsOf, type Session, type SessionEntry } from "@glose/contracts";
 import { Link } from "@tanstack/react-router";
 import { BookOpen } from "lucide-react";
+import { absurd } from "effect/Function";
 
 import { useT } from "../i18n/I18n.tsx";
 import type { AnswerDraft } from "./ProbeAnswer.tsx";
@@ -320,7 +321,7 @@ function EntryRow({
     case "UserMessage":
       return <UserRow entry={entry} context={context} follow={follow} />;
     default:
-      return null;
+      return absurd<null>(entry);
   }
 }
 

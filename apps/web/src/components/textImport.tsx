@@ -112,7 +112,7 @@ async function walkEntry(entry: FileSystemEntry): Promise<ReadonlyArray<File>> {
 export const droppedFiles = async (event: DragEvent): Promise<ReadonlyArray<File>> => {
   const items = [...event.dataTransfer.items];
   const entries = items
-    .map((item) => item.webkitGetAsEntry())
+    .map((item: Partial<Pick<DataTransferItem, "webkitGetAsEntry">>) => item.webkitGetAsEntry?.())
     .filter((entry): entry is FileSystemEntry => entry != null);
   if (entries.length === 0) return [...event.dataTransfer.files];
   return inOrder(entries, walkEntry);

@@ -140,10 +140,12 @@ export const webLinkTarget = (state: EditorState): WebLinkTarget | null => {
   return { from, to, link: null, words };
 };
 
+const WEB_ADDRESS = /^[Hh][Tt][Tt][Pp][Ss]?:\/\/\S+$/u;
+
 export const linkOnPaste = EditorView.domEventHandlers({
   paste: (event, view) => {
     const pasted = event.clipboardData?.getData("text/plain").trim() ?? "";
-    if (!/^https?:\/\/\S+$/iu.test(pasted) || view.state.selection.ranges.length > 1) return false;
+    if (!WEB_ADDRESS.test(pasted) || view.state.selection.ranges.length > 1) return false;
     if (view.state.selection.main.empty) return false;
     const target = webLinkTarget(view.state);
     const address = webAddress(pasted);

@@ -154,7 +154,7 @@ export type SourceFootprint = typeof SourceFootprint.Type;
 export const SetReadingPlace = Schema.Struct({ id: Schema.String, place: Schema.Int });
 
 export const WebLink = Schema.Trim.pipe(
-  Schema.check(Schema.isPattern(/^https?:\/\/[^\s/$.?#][^\s]*$/iu)),
+  Schema.check(Schema.isPattern(/^[Hh][Tt][Tt][Pp][Ss]?:\/\/[^\s/$.?#][^\s]*$/u)),
 );
 
 export const ImportText = Schema.Struct({

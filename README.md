@@ -136,4 +136,7 @@ rewrites `Schema.TaggedError`. `unicorn/no-useless-undefined` conflicts with `co
 `unicorn/prefer-top-level-await` reads `Effect.catch` as a Promise `catch`, and
 `typescript/no-invalid-void-type` rejects `void` type arguments such as `FiberHandle.make<void,
 never>()`. `unicorn/prefer-query-selector` would trade `getElementById` for selectors that need
-`CSS.escape` on `useId()` ids. Oxlint's other `style` and `restriction` rules stay off.
+`CSS.escape` on `useId()` ids. `react-hooks/rules-of-hooks` reads Effect's `Service.use` as a React
+Hook. `unicorn/no-array-callback-reference` rejects point-free Effect calls such as
+`Effect.flatMap(decode)`. `unicorn/no-useless-switch-case` rejects the `case` lines that
+`switch-exhaustiveness-check` needs. Oxlint's other `style` and `restriction` rules stay off.

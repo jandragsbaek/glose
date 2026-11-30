@@ -470,7 +470,7 @@ function ToolUseLine({ use }: { readonly use: ToolUse }) {
 
 function WebPageLine({ detail }: { readonly detail: string | undefined }) {
   const t = useT();
-  if (detail === undefined || !/^https?:\/\//iu.test(detail)) {
+  if (detail === undefined || !/^[Hh][Tt][Tt][Pp][Ss]?:\/\//u.test(detail)) {
     return t.session.tools["read-web-page"];
   }
   return (

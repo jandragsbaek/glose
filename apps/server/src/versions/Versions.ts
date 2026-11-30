@@ -94,7 +94,7 @@ const AUTO: SaveRequest = { summary: null, always: false };
 const REMOTE_NAME = "origin";
 
 export const withoutPassword = (url: string) => {
-  if (!/^https?:\/\//iu.test(url)) return url;
+  if (!/^[Hh][Tt][Tt][Pp][Ss]?:\/\//u.test(url)) return url;
   try {
     const parsed = new URL(url);
     parsed.username = "";

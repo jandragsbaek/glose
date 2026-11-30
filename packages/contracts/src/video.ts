@@ -19,7 +19,7 @@ const urlOf = (address: string): URL | null => {
   const trimmed = address.trim();
   if (trimmed === "") return null;
   try {
-    return new URL(/^[a-z][a-z0-9+.-]*:/iu.test(trimmed) ? trimmed : `https://${trimmed}`);
+    return new URL(/^[A-Za-z][A-Za-z0-9+.-]*:/u.test(trimmed) ? trimmed : `https://${trimmed}`);
   } catch {
     return null;
   }
@@ -78,7 +78,7 @@ const LINK_TIME = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/u;
 const linkSeconds = (address: string): number | null | undefined => {
   let url: URL;
   try {
-    url = new URL(/^[a-z][a-z0-9+.-]*:/iu.test(address) ? address : `https://${address}`);
+    url = new URL(/^[A-Za-z][A-Za-z0-9+.-]*:/u.test(address) ? address : `https://${address}`);
   } catch {
     return undefined;
   }
