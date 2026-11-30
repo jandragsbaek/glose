@@ -87,7 +87,9 @@ const followAnswer = (tracker: Tracker, entry: Answer) => {
 
 const followJudgment = (tracker: Tracker, entry: Judgment) => {
   const track = tracker.byQuestion.get(entry.question);
-  if (track === undefined || entry.question < track.judged) return;
+  if (track === undefined) return;
+  const newest = entry.question >= track.judged;
+  if (!newest) return;
   track.known = answerState(entry, tracker.answers.get(entry.question));
   track.taughtSince = false;
   track.judged = entry.question;

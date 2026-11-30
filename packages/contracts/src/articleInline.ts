@@ -103,6 +103,8 @@ interface Span {
   readonly end: number;
 }
 
+const RULE_START = new Set(["\\", "`", "!", "[", "<", "=", "*", "_"]);
+
 type Found = { readonly inline: Inline } | { readonly skipTo: number } | null;
 
 type InlineRule = (span: Span, at: number) => Found;
@@ -184,7 +186,7 @@ const link: InlineRule = (span, at) => {
   if (span.content.charAt(at) !== "[") return null;
   const target = bracketTarget(span, at, LINK_TARGET);
   if (target === null) return null;
-  const children = parseInlines(span.content, at + 1, target.close);
+  const children = inlinesIn({ content: span.content, end: target.close }, at + 1);
   return { inline: { kind: "link", href: target.href, children, from: at, to: target.to } };
 };
 
@@ -208,7 +210,7 @@ const strongOrHighlight: InlineRule = (span, at) => {
     return { skipTo: at + 2 };
   }
   const kind = pair === "==" ? "highlight" : "strong";
-  const children = parseInlines(content, at + 2, close);
+  const children = inlinesIn({ content, end: close }, at + 2);
   return { inline: { kind, children, from: at, to: close + 2 } };
 };
 
@@ -219,7 +221,7 @@ const emphasis: InlineRule = (span, at) => {
   const close = findClosing(span, char, at + 1);
   if (close === -1 || spaceAt(content, at + 1) || spaceAt(content, close - 1)) return null;
   if (char === "_" && (wordChar(content[at - 1]) || wordChar(content[close + 1]))) return null;
-  const children = parseInlines(content, at + 1, close);
+  const children = inlinesIn({ content, end: close }, at + 1);
   return { inline: { kind: "em", children, from: at, to: close + 1 } };
 };
 
@@ -234,21 +236,17 @@ const INLINE_RULES: ReadonlyArray<InlineRule> = [
   emphasis,
 ];
 
-const scanAt = (span: Span, at: number): Found => {
-  for (const rule of INLINE_RULES) {
-    const found = rule(span, at);
-    if (found !== null) return found;
-  }
-  return null;
-};
-
-export const parseInlines = (content: string, from = 0, end = content.length): Inline[] => {
-  const span: Span = { content, end };
+const inlinesIn = (span: Span, from: number): Inline[] => {
+  const { content, end } = span;
   const out: Inline[] = [];
   let text = from;
   let at = from;
   while (at < end) {
-    const found = scanAt(span, at);
+    let found: Found = null;
+    const rules = RULE_START.has(content.charAt(at)) ? INLINE_RULES : [];
+    for (let rule = 0; found === null && rule < rules.length; rule++) {
+      found = rules[rule]?.(span, at) ?? null;
+    }
     if (found === null) {
       at++;
       continue;
@@ -265,6 +263,9 @@ export const parseInlines = (content: string, from = 0, end = content.length): I
   if (end > text) out.push({ kind: "text", text: content.slice(text, end), from: text, to: end });
   return out;
 };
+
+export const parseInlines = (content: string): Inline[] =>
+  inlinesIn({ content, end: content.length }, 0);
 
 export const plainOf = (inlines: ReadonlyArray<Inline>): string =>
   inlines

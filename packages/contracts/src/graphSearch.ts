@@ -188,9 +188,11 @@ export const searchIndex = (
         ? []
         : [{ node, score, matchedBodyWords: [...(words.get(doc) ?? [])] }];
     })
-    .sort((a, b) =>
-      b.score === a.score ? a.node.id.localeCompare(b.node.id, "en") : b.score - a.score,
-    );
+    .sort((a, b) => {
+      const byScore = b.score - a.score;
+      const tied = byScore === 0 || Number.isNaN(byScore);
+      return tied ? a.node.id.localeCompare(b.node.id, "en") : byScore;
+    });
 };
 
 export const searchNodes = (
