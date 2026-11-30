@@ -195,6 +195,52 @@ it.layer(NodeServices.layer)("Sessions", (it) => {
     }).pipe(Effect.scoped),
   );
 
+  it.effect("writes the Probe record when a kept answer holds a choice with no option", () =>
+    Effect.gen(function* () {
+      const { layer, vaultFolder, sourceId } = yield* setUp;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const folder = path.join(vaultFolder, ".glose", "sessions");
+      const question = (number: number) => ({
+        _tag: "ProbeQuestion",
+        number,
+        topic: "Attention residue",
+        text: `Question ${number}?`,
+        again: null,
+        choice: { select: "many", options: ["Worse work", "Lost time"] },
+      });
+      const choice = (number: number, picked: ReadonlyArray<number>) => ({
+        _tag: "ProbeAnswer",
+        question: number,
+        reasoning: "",
+        answer: "",
+        teachMe: false,
+        choice: picked,
+      });
+      yield* fs.makeDirectory(folder, { recursive: true });
+      yield* fs.writeFileString(
+        path.join(folder, "damaged.json"),
+        JSON.stringify({
+          version: 2,
+          id: "damaged",
+          kind: "probe",
+          subject: sourceId,
+          model: "gpt-test",
+          created: 1,
+          entries: [question(1), choice(1, [-66]), question(2), choice(2, [1.75, 2_000_000])],
+          items: [],
+        }),
+      );
+      yield* Sessions.use((sessions) => sessions.finishProbe("damaged")).pipe(
+        Effect.provide(layer),
+      );
+      const record = yield* fs.readFileString(path.join(vaultFolder, "Probes", `${sourceId}.md`));
+      assert.include(record, "Question 2?");
+      assert.include(record, "**Your choice:** B\n");
+      assert.strictEqual(record.match(/Your choice/gu)?.length, 1);
+    }).pipe(Effect.scoped),
+  );
+
   it.effect("shows the AI's reasoning summary as Thinking before its answer", () =>
     Effect.gen(function* () {
       const { fake, layer, sourceId, bodies } = yield* setUp;
