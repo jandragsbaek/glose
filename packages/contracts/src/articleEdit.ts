@@ -55,19 +55,25 @@ export interface PassageStretch {
   readonly end: number;
 }
 
+const wholeWordsOf = (plain: string, start: number, end: number) => {
+  let from = Math.max(0, Math.min(start, end));
+  let to = Math.min(plain.length, Math.max(start, end));
+  while (from < to && /\s/u.test(plain.charAt(from))) from++;
+  while (to > from && /\s/u.test(plain.charAt(to - 1))) to--;
+  if (from >= to) return null;
+  while (from > 0 && inWord(plain[from - 1]) && inWord(plain[from])) from--;
+  while (to < plain.length && inWord(plain[to - 1]) && inWord(plain[to])) to++;
+  return from < to ? { from, to } : null;
+};
+
 export const markPassage = (markdown: string, stretch: PassageStretch): PassageEdit => {
   const { paragraph: n, start, end } = stretch;
   const article = parseArticle(markdown);
   const unit = article.units[n - 1];
   if (unit === undefined) return { _tag: "Refused", reason: "not-found" };
-  let from = Math.max(0, Math.min(start, end));
-  let to = Math.min(unit.plain.length, Math.max(start, end));
-  while (from < to && /\s/.test(unit.plain.charAt(from))) from++;
-  while (to > from && /\s/.test(unit.plain.charAt(to - 1))) to--;
-  if (from >= to) return { _tag: "Refused", reason: "empty" };
-  while (from > 0 && inWord(unit.plain[from - 1]) && inWord(unit.plain[from])) from--;
-  while (to < unit.plain.length && inWord(unit.plain[to - 1]) && inWord(unit.plain[to])) to++;
-  if (from >= to) return { _tag: "Refused", reason: "empty" };
+  const words = wholeWordsOf(unit.plain, start, end);
+  if (words === null) return { _tag: "Refused", reason: "empty" };
+  const { from, to } = words;
   const pieces = piecesOf(unit);
   const touched = pieces.filter((piece) => piece.end > from && piece.start < to);
   if (touched.some((piece) => piece.inline.kind === "highlight")) {
@@ -113,7 +119,8 @@ const locate = (article: Article, id: string) => {
 
 const footnoteSpan = (markdown: string, label: string) => {
   const pattern = new RegExp(
-    `(^|\\n)\\[\\^${label.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\]:[^\\n]*(\\n(?:( {4}|\\t)[^\\n]*|[ \\t]*(?=\\n( {4}|\\t))))*`,
+    `(^|\\n)\\[\\^${label.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&")}\\]:[^\\n]*(\\n(?:( {4}|\\t)[^\\n]*|[ \\t]*(?=\\n( {4}|\\t))))*`,
+    "u",
   );
   const match = pattern.exec(markdown);
   if (match === null) return null;
@@ -124,7 +131,7 @@ const footnoteSpan = (markdown: string, label: string) => {
 const renderFootnote = (label: string, words: string) =>
   `[^${label}]: ${words
     .trim()
-    .split(/\r?\n/)
+    .split(/\r?\n/u)
     .map((line, at) => (at === 0 || line.trim() === "" ? line.trim() : `    ${line.trim()}`))
     .join("\n")
     .replaceAll("\n\n", "\n    \n")}`;
@@ -137,13 +144,13 @@ export const removePassage = (markdown: string, id: string): PassageEdit => {
   if (note !== null) {
     const span = footnoteSpan(edited, note.label);
     if (span !== null) {
-      edited = (edited.slice(0, span.start) + edited.slice(span.end)).replace(/\n{3,}$/, "\n\n");
+      edited = (edited.slice(0, span.start) + edited.slice(span.end)).replace(/\n{3,}$/u, "\n\n");
     }
     edited = removeAt(edited, rawAt(unit, note.from), note.to - note.from);
   }
   edited = removeAt(edited, rawAt(unit, inline.to - 2), 2);
   edited = removeAt(edited, rawAt(unit, inline.from), 2);
-  return { _tag: "Edited", markdown: edited.replace(/\s*$/, "\n"), passage: null };
+  return { _tag: "Edited", markdown: edited.replace(/\s*$/u, "\n"), passage: null };
 };
 
 export const setPassageWords = (markdown: string, id: string, words: string): PassageEdit => {
@@ -158,7 +165,7 @@ export const setPassageWords = (markdown: string, id: string, words: string): Pa
       let edited = markdown;
       if (span !== null) edited = edited.slice(0, span.start) + edited.slice(span.end);
       edited = removeAt(edited, rawAt(unit, note.from), note.to - note.from);
-      return { _tag: "Edited", markdown: edited.replace(/\s*$/, "\n"), passage: id };
+      return { _tag: "Edited", markdown: edited.replace(/\s*$/u, "\n"), passage: id };
     }
     if (span !== null) {
       return {
@@ -172,7 +179,7 @@ export const setPassageWords = (markdown: string, id: string, words: string): Pa
     }
     return {
       _tag: "Edited",
-      markdown: `${markdown.replace(/\s*$/, "")}\n\n${renderFootnote(note.label, text)}\n`,
+      markdown: `${markdown.replace(/\s*$/u, "")}\n\n${renderFootnote(note.label, text)}\n`,
       passage: id,
     };
   }
@@ -181,7 +188,7 @@ export const setPassageWords = (markdown: string, id: string, words: string): Pa
   const withRef = insertAt(markdown, rawAt(unit, inline.to), `[^${label}]`);
   return {
     _tag: "Edited",
-    markdown: `${withRef.replace(/\s*$/, "")}\n\n${renderFootnote(label, text)}\n`,
+    markdown: `${withRef.replace(/\s*$/u, "")}\n\n${renderFootnote(label, text)}\n`,
     passage: id,
   };
 };
@@ -192,12 +199,12 @@ export const findInArticle = (
 ): { readonly n: number; readonly text: string } | null => {
   const words = quote
     .trim()
-    .replaceAll(/^["'“”‘’«»„…\s]+|["'“”‘’«»„…\s]+$/g, "")
-    .split(/\s+/)
+    .replaceAll(/^["'“”‘’«»„…\s]+|["'“”‘’«»„…\s]+$/gu, "")
+    .split(/\s+/u)
     .filter((word) => word !== "");
   if (words.length === 0) return null;
   const pattern = new RegExp(
-    words.map((word) => word.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+"),
+    words.map((word) => word.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&")).join("\\s+"),
     "iu",
   );
   for (const unit of article.units) {

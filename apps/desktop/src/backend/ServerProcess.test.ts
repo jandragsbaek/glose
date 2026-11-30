@@ -41,7 +41,9 @@ it.live("fails when the server entry does not exist", () =>
       executablePath: process.execPath,
       entryPath: NodePath.join(import.meta.dirname, "missing.ts"),
       env: {},
-      onUnexpectedExit: (code) => exits.push(code),
+      onUnexpectedExit: (code) => {
+        exits.push(code);
+      },
     }).pipe(Effect.scoped, Effect.flip);
 
     assert.strictEqual(error.reason, "exited-before-healthy");

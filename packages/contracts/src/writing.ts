@@ -115,7 +115,7 @@ export class WritingReviewUnavailable extends Schema.TaggedError<WritingReviewUn
 
 export const WRITING_FOLDER = "Writing";
 
-export const REFERENCE = /\[\[([^[\]\n]+?)\]\](?:\{([^{}\n]*)\})?/g;
+export const REFERENCE = /\[\[([^[\]\n]+?)\]\](?:\{([^{}\n]*)\})?/gu;
 
 export interface ReferenceToken {
   readonly start: number;
@@ -124,7 +124,7 @@ export interface ReferenceToken {
   readonly location: string | null;
 }
 
-const LOCATION_PREFIX = /^(?:pp?|s|ss|side|sider|page|pages)\.?\s*/i;
+const LOCATION_PREFIX = /^(?:pp?|s|ss|side|sider|page|pages)\.?\s*/iu;
 
 export const parseLocation = (raw: string | undefined): string | null => {
   const text = (raw ?? "").trim().replace(LOCATION_PREFIX, "").trim();
@@ -149,9 +149,9 @@ export const findReferences = (body: string): ReadonlyArray<ReferenceToken> => {
     const inner = match[1] ?? "";
     const target =
       (inner.split("|", 1)[0] ?? "")
-        .split(/[#^]/, 1)[0]
+        .split(/[#^]/u, 1)[0]
         ?.trim()
-        .replace(/\.md$/i, "")
+        .replace(/\.md$/iu, "")
         .split("/")
         .pop() ?? "";
     if (target === "") continue;
@@ -207,14 +207,14 @@ const QUOTE = /(?:"([^"\n]+)"|“([^”\n]+)”|„([^“”\n]+)[“”]|«([^�
 const normalizeQuote = (text: string) =>
   text
     .normalize("NFC")
-    .replaceAll(/[’‘]/g, "'")
-    .replaceAll(/[“”„«»]/g, '"')
-    .replaceAll(/\s+/g, " ")
+    .replaceAll(/[’‘]/gu, "'")
+    .replaceAll(/[“”„«»]/gu, '"')
+    .replaceAll(/\s+/gu, " ")
     .trim();
 
 export const quoteBefore = (body: string, start: number): string | null => {
   const paragraphStart = body.lastIndexOf("\n\n", start);
-  const before = body.slice(paragraphStart < 0 ? 0 : paragraphStart, start);
+  const before = body.slice(Math.max(0, paragraphStart), start);
   const match = QUOTE.exec(before);
   if (match === null) return null;
   return match[1] ?? match[2] ?? match[3] ?? match[4] ?? null;
@@ -255,11 +255,21 @@ export const unresolvedReferences = (body: string): ReadonlyArray<ResolvedRefere
     problems: [],
   }));
 
+const sourceProblems = (source: CitedSource, page: ResolvedReference["page"]) => {
+  const problems: Array<ReferenceProblem> = [];
+  if (page === null) problems.push("no-location");
+  if (source.firstPublished === null && source.editionYear === null) problems.push("no-year");
+  if (citedByContainer(source.kind ?? "book")) {
+    if ((source.container ?? null) === null) problems.push("no-container");
+  } else if (source.publisher === null) problems.push("no-publisher");
+  return problems;
+};
+
 export const resolveWith = (
   body: string,
   { nodeByKey, sourceByKey }: ReferenceLookup,
-): ReadonlyArray<ResolvedReference> => {
-  return findReferences(body).map((token, index) => {
+): ReadonlyArray<ResolvedReference> =>
+  findReferences(body).map((token, index) => {
     const node = nodeByKey.get(linkKey(token.target));
     const directSource = sourceByKey.get(linkKey(token.target)) ?? null;
     const isNote = node !== undefined && node.kind === "note";
@@ -269,13 +279,7 @@ export const resolveWith = (
     const problems: Array<ReferenceProblem> = [];
     if (node === undefined && directSource === null) problems.push("not-found");
     else if (source === null) problems.push("no-source");
-    if (problems.length === 0 && source !== null) {
-      if (page === null) problems.push("no-location");
-      if (source.firstPublished === null && source.editionYear === null) problems.push("no-year");
-      if (citedByContainer(source.kind ?? "book")) {
-        if ((source.container ?? null) === null) problems.push("no-container");
-      } else if (source.publisher === null) problems.push("no-publisher");
-    }
+    else problems.push(...sourceProblems(source, page));
     if (quote !== null && isNote && !normalizeQuote(node.body).includes(normalizeQuote(quote))) {
       problems.push("quote-mismatch");
     }
@@ -289,7 +293,6 @@ export const resolveWith = (
       problems,
     };
   });
-};
 
 export const citedYear = (source: CitedSource): number | null =>
   source.editionYear ?? source.firstPublished;
@@ -301,14 +304,14 @@ const initials = (given: string | null) =>
   given === null
     ? null
     : given
-        .split(/[\s-]+/)
+        .split(/[\s-]+/u)
         .filter((part) => part !== "")
         .map((part) => `${Array.from(part)[0] ?? ""}.`)
         .join(" ");
 
 const yearText = (source: CitedSource) => String(citedYear(source) ?? "n.d.");
 
-const PARAGRAPH = /^¶\s*(.+)$/;
+const PARAGRAPH = /^¶\s*(.+)$/u;
 
 const locationText = (source: CitedSource, page: string, style: CitationStyle | "note") => {
   if (isVideo(source) && isTimestamp(page)) return page;
@@ -430,13 +433,13 @@ const TRANSLITERATIONS: Record<string, string> = { æ: "ae", ø: "oe", å: "aa",
 export const postSlug = (title: string): string => {
   const slug = title
     .toLocaleLowerCase("und")
-    .replaceAll(/[æøåß]/g, (letter) => TRANSLITERATIONS[letter] ?? letter)
+    .replaceAll(/[æøåß]/gu, (letter) => TRANSLITERATIONS[letter] ?? letter)
     .normalize("NFKD")
     .replaceAll(/\p{M}/gu, "")
-    .replaceAll(/[^a-z0-9]+/g, "-")
-    .replaceAll(/^-+|-+$/g, "")
+    .replaceAll(/[^a-z0-9]+/gu, "-")
+    .replaceAll(/^-+|-+$/gu, "")
     .slice(0, 80)
-    .replace(/-+$/, "");
+    .replace(/-+$/u, "");
   return slug === "" ? "post" : slug;
 };
 
@@ -460,11 +463,11 @@ export const renderBlogPost = (
   let body = project.body;
   for (const reference of [...references].reverse()) {
     const raw = body.slice(0, reference.start);
-    const before = project.referenceForm === "links" ? raw : raw.replace(/[ \t]+$/, "");
+    const before = project.referenceForm === "links" ? raw : raw.replace(/[ \t]+$/u, "");
     const after = body.slice(reference.end);
     const replacement =
       project.referenceForm === "links"
-        ? `${/\s$/.test(before) || before === "" ? "" : " "}([${
+        ? `${/\s$/u.test(before) || before === "" ? "" : " "}([${
             reference.source === null
               ? reference.target
               : shortCitation(reference.source, reference.page, style)

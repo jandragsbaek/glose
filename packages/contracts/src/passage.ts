@@ -48,11 +48,11 @@ export class BookPassageInUse extends Schema.TaggedError<BookPassageInUse>()("Bo
 }) {}
 
 export const isPageNumber = (page: string): boolean =>
-  /^\d/.test(page.trim()) || /^[ivxlcdm]+$/i.test(page.trim());
+  /^\d/u.test(page.trim()) || /^[ivxlcdm]+$/iu.test(page.trim());
 
 export const pageOrder = (page: string | null): number | null => {
   if (page === null) return null;
-  const found = /\d+/.exec(page);
+  const found = /\d+/u.exec(page);
   return found === null ? null : Number(found[0]);
 };
 
@@ -72,12 +72,12 @@ const locationLabel = (page: string | null) => {
 export const passageFileTitle = ({ source, page, words }: PassageTitleParts, more = 0): string => {
   const location = locationLabel(page);
   const opening = words
-    .replaceAll(/[[\]|#^]/g, " ")
-    .split(/\s+/)
+    .replaceAll(/[[\]|#^]/gu, " ")
+    .split(/\s+/u)
     .filter((word) => word !== "")
     .slice(0, FIRST_WORDS + more)
     .join(" ");
   return toFileName([source, location, opening].filter((part) => part !== "").join(" "));
 };
 
-export const oneLine = (text: string): string => text.replaceAll(/\s+/g, " ").trim();
+export const oneLine = (text: string): string => text.replaceAll(/\s+/gu, " ").trim();

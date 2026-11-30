@@ -34,10 +34,10 @@ export class PropertyRefused extends Schema.TaggedError<PropertyRefused>()("Prop
 
 export const NOTE_FIELDS: ReadonlySet<string> = new Set(["glose", "source", "ai", "ai-title"]);
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/u;
 
 export const isPropertyKey = (key: string): boolean =>
-  key.trim() === key && key !== "" && !/[\n\r]/.test(key);
+  key.trim() === key && key !== "" && !/[\n\r]/u.test(key);
 
 export const propertyKind = (value: unknown): PropertyKind => {
   if (value === null || value === undefined) return "text";

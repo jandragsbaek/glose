@@ -43,34 +43,34 @@ export const GraphView = Schema.Struct({
 });
 export type GraphView = typeof GraphView.Type;
 
-export const WIKILINK = /!?\[\[([^[\]\n]+?)\]\]/g;
+export const WIKILINK = /!?\[\[([^[\]\n]+?)\]\]/gu;
 
-export const MARKDOWN_CODE = /(`{3,})[\s\S]*?(?:\1`*|$)|(~{3,})[\s\S]*?(?:\2~*|$)|`[^`\n]*`/g;
+export const MARKDOWN_CODE = /(`{3,})[\s\S]*?(?:\1`*|$)|(~{3,})[\s\S]*?(?:\2~*|$)|`[^`\n]*`/gu;
 
 export const parseWikilink = (
   inner: string,
 ): { readonly target: string; readonly label: string } => {
   const [ref = "", alias] = inner.split("|", 2);
-  const target = ref.split(/[#^]/, 1)[0]?.trim() ?? "";
-  const name = target.replace(/\.md$/i, "").split("/").pop() ?? "";
+  const target = ref.split(/[#^]/u, 1)[0]?.trim() ?? "";
+  const name = target.replace(/\.md$/iu, "").split("/").pop() ?? "";
   const label = alias?.trim() ?? "";
   return { target: name, label: label === "" ? ref.trim() : label };
 };
 
 export const linkKey = (name: string): string => name.normalize("NFC").toLowerCase();
 
-export const AI_CALLOUT = /^[ \t]*>[ \t]*\[!ai(-part)?\][-+]?(?:[ \t]+(.*?))?[ \t]*$/i;
+export const AI_CALLOUT = /^[ \t]*>[ \t]*\[!ai(-part)?\][-+]?(?:[ \t]+(.*?))?[ \t]*$/iu;
 
 export const hasAiCallout = (markdown: string): boolean =>
   markdown
     .replaceAll(MARKDOWN_CODE, "")
-    .split(/\r?\n/)
+    .split(/\r?\n/u)
     .some((line) => AI_CALLOUT.test(line));
 
 export const textParagraphs = (text: string): ReadonlyArray<string> =>
   text
-    .replaceAll(/\r\n?/g, "\n")
-    .split(/\n[ \t]*\n/)
+    .replaceAll(/\r\n?/gu, "\n")
+    .split(/\n[ \t]*\n/u)
     .map((paragraph) => paragraph.trim())
     .filter((paragraph) => paragraph !== "");
 
@@ -78,8 +78,8 @@ export const aiCallout = (text: string, part = false): string =>
   [
     part ? "> [!ai-part]" : "> [!ai]",
     ...text
-      .replaceAll(/\r\n?/g, "\n")
-      .replace(/^(?:[ \t]*\n)+/, "")
+      .replaceAll(/\r\n?/gu, "\n")
+      .replace(/^(?:[ \t]*\n)+/u, "")
       .trimEnd()
       .split("\n")
       .map((line) => (line.trim() === "" ? ">" : `> ${line}`)),
