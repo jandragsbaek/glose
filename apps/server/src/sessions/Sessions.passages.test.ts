@@ -195,8 +195,11 @@ it.layer(NodeServices.layer)("Sessions with a book's Passages", (it) => {
         text: "Here are the book's points.",
       });
       assert.isTrue(session.started);
-      assert.notInclude(JSON.stringify(bodies()[0]!.input), "Start the Extraction now.");
-      assert.include(JSON.stringify(bodies()[1]!.input), "Start the Extraction now.");
+      const [first, second] = bodies();
+      assert.isDefined(first);
+      assert.isDefined(second);
+      assert.notInclude(JSON.stringify(first.input), "Start the Extraction now.");
+      assert.include(JSON.stringify(second.input), "Start the Extraction now.");
     }).pipe(Effect.scoped),
   );
 });

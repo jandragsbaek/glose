@@ -85,11 +85,14 @@ it.layer(NodeServices.layer)("Sessions: research to extend a saved Note", (it) =
         }).pipe(Effect.provide(layer));
 
         const [first] = bodies();
-        const again = JSON.stringify(bodies().at(-1)!.input.slice(-2));
+        const last = bodies().at(-1);
+        assert.isDefined(first);
+        assert.isDefined(last);
+        const again = JSON.stringify(last.input.slice(-2));
         assert.include(again, "Saved the Note with their new words, citing 1 kept page.");
         assert.notInclude(again, EXTENDED);
         assert.notInclude(again, "Author 2024");
-        const sent = JSON.stringify(first!.input);
+        const sent = JSON.stringify(first.input);
         assert.include(sent, "testing effect");
         assert.include(sent, "Does it last?");
         assert.notInclude(sent, "café");

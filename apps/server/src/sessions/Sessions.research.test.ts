@@ -83,24 +83,27 @@ it.layer(NodeServices.layer)("Sessions: research for a new Note", (it) => {
       }).pipe(Effect.provide(layer));
 
       const [first, afterRead, , links] = bodies();
+      assert.isDefined(first);
+      assert.isDefined(afterRead);
+      assert.isDefined(links);
       assert.deepStrictEqual(
-        first!.tools.map((tool) => tool.type),
+        first.tools.map((tool) => tool.type),
         ["namespace", "web_search"],
       );
-      assert.notInclude(JSON.stringify(first!.tools), "read_note");
+      assert.notInclude(JSON.stringify(first.tools), "read_note");
       assert.deepStrictEqual(
-        links!.tools.map((tool) => tool.type),
+        links.tools.map((tool) => tool.type),
         ["namespace"],
       );
-      assert.include(JSON.stringify(links!.tools), "read_note");
-      assert.notInclude(JSON.stringify(links!.input), "Students who tested");
+      assert.include(JSON.stringify(links.tools), "read_note");
+      assert.notInclude(JSON.stringify(links.input), "Students who tested");
       assert.deepInclude(session.entries, {
         _tag: "ToolUse",
         tool: "search-web",
         detail: "testing effect rereading",
       });
-      assert.include(String(first!.input.at(-1)?.["content"]), "check whether this claim holds");
-      const read = afterRead!.input.find((item) => item.type === "function_call_output");
+      assert.include(String(first.input.at(-1)?.["content"]), "check whether this claim holds");
+      const read = afterRead.input.find((item) => item["type"] === "function_call_output");
       assert.include(String(read?.["output"]), "¶ 2: Students who tested themselves");
 
       const found = session.entries.find((entry) => entry._tag === "FoundPages");
@@ -139,11 +142,12 @@ it.layer(NodeServices.layer)("Sessions: research for a new Note", (it) => {
         return yield* (yield* Sources.Sources).list;
       }).pipe(Effect.provide(layer));
       const source = sources.find((other) => other.url === URL_A);
-      assert.strictEqual(source?.kind, "article");
-      assert.strictEqual(source?.articleType, "web");
-      assert.strictEqual(source?.familyName, "Author");
-      assert.strictEqual(source?.firstPublished, 2024);
-      assert.strictEqual(source?.container, "Learning Example");
+      assert.isDefined(source);
+      assert.strictEqual(source.kind, "article");
+      assert.strictEqual(source.articleType, "web");
+      assert.strictEqual(source.familyName, "Author");
+      assert.strictEqual(source.firstPublished, 2024);
+      assert.strictEqual(source.container, "Learning Example");
       assert.isFalse(sources.some((other) => other.url === URL_B));
 
       const file = yield* fs.readFileString(path.join(vaultFolder, `${note}.md`));
@@ -152,7 +156,7 @@ it.layer(NodeServices.layer)("Sessions: research for a new Note", (it) => {
         [
           "---",
           "glose: note",
-          `source: "[[${source!.id}]]"`,
+          `source: "[[${source.id}]]"`,
           "growth: seed",
           `created: ${EPOCH_DAY}`,
           `updated: ${EPOCH_DAY}`,
@@ -162,7 +166,7 @@ it.layer(NodeServices.layer)("Sessions: research for a new Note", (it) => {
           "",
           `Related: [[${NOTE}]]`,
           "",
-          `[^q1]: “Students who tested themselves remembered more a week later than students who reread.” [[${source!.id}]], ¶ 2`,
+          `[^q1]: “Students who tested themselves remembered more a week later than students who reread.” [[${source.id}]], ¶ 2`,
           "",
         ].join("\n"),
       );
@@ -200,15 +204,17 @@ it.layer(NodeServices.layer)("Sessions: research for a new Note", (it) => {
       assert.isTrue(session.entries.some((entry) => entry._tag === "WebSearchOff"));
       assert.isNull(session.problem);
       const [refused, retried] = bodies();
+      assert.isDefined(refused);
+      assert.isDefined(retried);
       assert.include(
-        refused!.tools.map((tool) => tool.type),
+        refused.tools.map((tool) => tool.type),
         "web_search",
       );
       assert.notInclude(
-        retried!.tools.map((tool) => tool.type),
+        retried.tools.map((tool) => tool.type),
         "web_search",
       );
-      assert.include(String(retried!.input.at(-1)?.["content"]), "Web search is not available");
+      assert.include(String(retried.input.at(-1)?.["content"]), "Web search is not available");
     }),
   );
 
@@ -261,7 +267,7 @@ it.layer(NodeServices.layer)("Sessions: research for a new Note", (it) => {
       }).pipe(Effect.provide(layer));
 
       const outputs = bodies().flatMap((body) =>
-        body.input.filter((item) => item.type === "function_call_output"),
+        body.input.filter((item) => item["type"] === "function_call_output"),
       );
       const last = outputs.at(-1);
       assert.include(String(outputs[0]?.["output"]), "Glose reads only addresses");

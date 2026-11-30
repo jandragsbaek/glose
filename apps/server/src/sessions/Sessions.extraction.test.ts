@@ -101,7 +101,9 @@ it.layer(NodeServices.layer)("Sessions", (it) => {
           },
           { _tag: "AiMessage", text: "Start with [1]." },
         ]);
-        const searched = bodies()[1]!.input.find((item) => item.type === "function_call_output");
+        const searchRound = bodies()[1];
+        assert.isDefined(searchRound);
+        const searched = searchRound.input.find((item) => item["type"] === "function_call_output");
         assert.include(String(searched?.["output"]), NOTE);
 
         const fs = yield* FileSystem.FileSystem;
@@ -195,7 +197,9 @@ it.layer(NodeServices.layer)("Sessions", (it) => {
             "",
           ].join("\n"),
         );
-        const next = bodies().at(-1)!.input;
+        const last = bodies().at(-1);
+        assert.isDefined(last);
+        const next = last.input;
         const decisions = String(next.at(-2)?.["content"]);
         assert.include(decisions, 'Kept point 1 "Labour leaves nothing behind"');
         assert.include(decisions, "Wrote point 1");
@@ -328,7 +332,9 @@ it.layer(NodeServices.layer)("Sessions", (it) => {
             [null, null],
           ],
         );
-        const read = bodies()[1]!.input.find((item) => item.type === "function_call_output");
+        const readRound = bodies()[1];
+        assert.isDefined(readRound);
+        const read = readRound.input.find((item) => item["type"] === "function_call_output");
         assert.include(String(read?.["output"]), "[4:10] He says people buy why you do it.");
         assert.notInclude(String(read?.["output"]), "youtube.com");
         assert.strictEqual(video.kind, "video");

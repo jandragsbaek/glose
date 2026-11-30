@@ -45,15 +45,17 @@ it.layer(NodeServices.layer)("Sessions", (it) => {
         assert.isNull(first.problem);
 
         const [toolRound, answerRound] = bodies();
-        assert.strictEqual(toolRound!.model, "gpt-test");
-        assert.isFalse(toolRound!.store);
-        assert.isTrue(toolRound!.stream);
+        assert.isDefined(toolRound);
+        assert.isDefined(answerRound);
+        assert.strictEqual(toolRound.model, "gpt-test");
+        assert.isFalse(toolRound.store);
+        assert.isTrue(toolRound.stream);
         assert.deepStrictEqual(
-          toolRound!.tools.map((tool) => [tool.type, tool.name]),
+          toolRound.tools.map((tool) => [tool.type, tool.name]),
           [["namespace", "glose"]],
         );
-        const call = answerRound!.input.find((item) => item.type === "function_call");
-        const output = answerRound!.input.find((item) => item.type === "function_call_output");
+        const call = answerRound.input.find((item) => item["type"] === "function_call");
+        const output = answerRound.input.find((item) => item["type"] === "function_call_output");
         assert.strictEqual(call?.["call_id"], "call_1");
         assert.isUndefined(call?.["id"]);
         assert.include(String(output?.["output"]), "Labour leaves nothing behind.");
@@ -71,10 +73,11 @@ it.layer(NodeServices.layer)("Sessions", (it) => {
           { _tag: "UserMessage", text: "Is it about durability?" },
           { _tag: "AiMessage", text: "Say it without 'durable'." },
         ]);
-        const followUp = bodies()[2]!;
+        const followUp = bodies()[2];
+        assert.isDefined(followUp);
         assert.deepStrictEqual(
-          followUp.input.slice(0, answerRound!.input.length),
-          answerRound!.input,
+          followUp.input.slice(0, answerRound.input.length),
+          answerRound.input,
         );
         assert.deepStrictEqual(followUp.input.at(-1), {
           type: "message",

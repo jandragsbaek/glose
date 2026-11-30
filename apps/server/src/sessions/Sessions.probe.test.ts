@@ -156,9 +156,11 @@ it.layer(NodeServices.layer)("Sessions", (it) => {
           again: 1,
         });
 
-        const [first] = bodies();
-        assert.include(JSON.stringify(first!.input[0]), "Start the Probe now.");
-        assert.deepStrictEqual(bodies()[2]!.input.at(-1), {
+        const [first, , third] = bodies();
+        assert.isDefined(first);
+        assert.isDefined(third);
+        assert.include(JSON.stringify(first.input[0]), "Start the Probe now.");
+        assert.deepStrictEqual(third.input.at(-1), {
           type: "message",
           role: "user",
           content:
@@ -368,7 +370,7 @@ it.layer(NodeServices.layer)("Sessions", (it) => {
         });
         const outputs = bodies()
           .flatMap((body) => body.input)
-          .filter((item) => item.type === "function_call_output")
+          .filter((item) => item["type"] === "function_call_output")
           .map((item) => String(item["output"]));
         assert.isTrue(
           outputs.some((output) => output.includes("check of the choice says the result is wrong")),
@@ -457,7 +459,7 @@ it.layer(NodeServices.layer)("Sessions", (it) => {
         .flatMap((body) => body.input)
         .find(
           (item) =>
-            item.type === "function_call_output" && String(item["output"]).includes("findings"),
+            item["type"] === "function_call_output" && String(item["output"]).includes("findings"),
         );
       assert.include(String(probeOutput?.["output"]), "Part of my mind stays on the old task.");
       assert.include(String(probeOutput?.["output"]), '"askedToBeTaught":true');
