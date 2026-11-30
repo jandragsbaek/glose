@@ -37,7 +37,10 @@ export const writeThenRefresh = <A, E, R>(
     effect,
     Effect.gen(function* () {
       const reactivity = yield* Reactivity.Reactivity;
-      if (openSourcePages === 0) return reactivity.invalidateUnsafe(keys);
+      if (openSourcePages === 0) {
+        reactivity.invalidateUnsafe(keys);
+        return;
+      }
       refreshOnLeave ??= { reactivity, keys: new Set() };
       const unshown = keys.filter((key) => KEYS_A_SOURCE_PAGE_DOES_NOT_SHOW.has(key));
       for (const key of unshown) refreshOnLeave.keys.add(key);

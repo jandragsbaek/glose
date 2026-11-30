@@ -28,64 +28,54 @@ export const styleMap = (text: string): StyleMap => {
   return { marker, strong, em };
 };
 
-const selectedIn = (text: string, map: StyleMap, from: number, to: number) => {
+interface Chosen {
+  readonly from: number;
+  readonly to: number;
+}
+
+const selectedIn = (text: string, map: StyleMap, chosen: Chosen) => {
   const out: Array<number> = [];
-  for (let i = Math.max(0, from); i < Math.min(text.length, to); i++) {
+  for (let i = Math.max(0, chosen.from); i < Math.min(text.length, chosen.to); i++) {
     if (map.marker[i] === 0 && !isSpace(text[i] ?? "")) out.push(i);
   }
   return out;
 };
 
 export const hasAnyText = (text: string, from: number, to: number): boolean =>
-  selectedIn(text, styleMap(text), from, to).length > 0;
+  selectedIn(text, styleMap(text), { from, to }).length > 0;
 
+// oxlint-disable-next-line eslint/max-params -- components/proseFormatting.ts calls it with these four arguments, and its signature stays while that caller does
 export const hasStyle = (text: string, from: number, to: number, kind: Emphasis): boolean => {
   const map = styleMap(text);
-  const chosen = selectedIn(text, map, from, to);
+  const chosen = selectedIn(text, map, { from, to });
   return chosen.length > 0 && chosen.every((i) => map[kind][i] === 1);
 };
 
-export const restyle = (
-  text: string,
-  from: number,
-  to: number,
-  kind: Emphasis,
-  turnOn?: boolean,
-): { readonly text: string; readonly from: number; readonly to: number } | null => {
-  const map = styleMap(text);
-  const chosen = selectedIn(text, map, from, to);
-  const first = chosen[0];
-  const last = chosen.at(-1);
-  if (first === undefined || last === undefined) return null;
-  const on = turnOn ?? !chosen.every((i) => map[kind][i] === 1);
-  const content = Array.from({ length: text.length }, (_, i) => i).filter(
-    (i) => map.marker[i] === 0,
-  );
-  const flags: Record<Emphasis, Uint8Array> = {
-    strong: map.strong.slice(),
-    em: map.em.slice(),
-  };
-  for (const i of content) if (i >= first && i <= last) flags[kind][i] = on ? 1 : 0;
-  for (const style of KINDS) {
-    const run: Array<number> = [];
-    const trim = () => {
-      for (const i of run) {
-        if (!isSpace(text[i] ?? "")) break;
-        flags[style][i] = 0;
-      }
-      for (const i of [...run].reverse()) {
-        if (!isSpace(text[i] ?? "")) break;
-        flags[style][i] = 0;
-      }
-      run.length = 0;
-    };
-    for (const i of content) {
-      if (flags[style][i] === 1) run.push(i);
-      else trim();
+const trimRuns = (text: string, content: ReadonlyArray<number>, flags: Uint8Array) => {
+  const run: Array<number> = [];
+  const trim = () => {
+    for (const i of run) {
+      if (!isSpace(text[i] ?? "")) break;
+      flags[i] = 0;
     }
-    trim();
+    for (const i of [...run].reverse()) {
+      if (!isSpace(text[i] ?? "")) break;
+      flags[i] = 0;
+    }
+    run.length = 0;
+  };
+  for (const i of content) {
+    if (flags[i] === 1) run.push(i);
+    else trim();
   }
+  trim();
+};
 
+const marked = (
+  text: string,
+  content: ReadonlyArray<number>,
+  flags: Record<Emphasis, Uint8Array>,
+): { readonly out: string; readonly placed: ReadonlyMap<number, number> } => {
   let out = "";
   const stack: Array<Emphasis> = [];
   let pending: Array<Emphasis> = [];
@@ -116,5 +106,32 @@ export const restyle = (
     out += char;
   }
   close([...stack].reverse());
+  return { out, placed };
+};
+
+// oxlint-disable-next-line eslint/max-params -- components/proseFormatting.ts calls it with these five arguments, and its signature stays while that caller does
+export const restyle = (
+  text: string,
+  from: number,
+  to: number,
+  kind: Emphasis,
+  turnOn?: boolean,
+): { readonly text: string; readonly from: number; readonly to: number } | null => {
+  const map = styleMap(text);
+  const chosen = selectedIn(text, map, { from, to });
+  const first = chosen[0];
+  const last = chosen.at(-1);
+  if (first === undefined || last === undefined) return null;
+  const on = turnOn ?? !chosen.every((i) => map[kind][i] === 1);
+  const content = Array.from({ length: text.length }, (_, i) => i).filter(
+    (i) => map.marker[i] === 0,
+  );
+  const flags: Record<Emphasis, Uint8Array> = {
+    strong: map.strong.slice(),
+    em: map.em.slice(),
+  };
+  for (const i of content) if (i >= first && i <= last) flags[kind][i] = on ? 1 : 0;
+  for (const style of KINDS) trimRuns(text, content, flags[style]);
+  const { out, placed } = marked(text, content, flags);
   return { text: out, from: placed.get(first) ?? 0, to: (placed.get(last) ?? 0) + 1 };
 };

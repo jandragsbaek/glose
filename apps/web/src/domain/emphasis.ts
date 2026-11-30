@@ -19,6 +19,32 @@ interface Opener {
   remaining: number;
 }
 
+interface Run {
+  readonly char: string;
+  readonly at: number;
+  readonly size: number;
+}
+
+const closeRun = (run: Run, openers: Array<Opener>, spans: Array<EmphasisSpan>): number => {
+  let remaining = run.size;
+  while (remaining > 0) {
+    const at = openers.findLastIndex((opener) => opener.char === run.char);
+    const opener = openers[at];
+    if (opener === undefined) break;
+    const size: 1 | 2 = remaining >= 2 && opener.remaining >= 2 ? 2 : 1;
+    spans.push({
+      kind: size === 2 ? "strong" : "em",
+      open: opener.pos + opener.remaining - size,
+      close: run.at + (run.size - remaining),
+      size,
+    });
+    opener.remaining -= size;
+    remaining -= size;
+    openers.length = opener.remaining === 0 ? at : at + 1;
+  }
+  return remaining;
+};
+
 export const emphasisSpans = (text: string): ReadonlyArray<EmphasisSpan> => {
   const spans: Array<EmphasisSpan> = [];
   const openers: Array<Opener> = [];
@@ -52,24 +78,7 @@ export const emphasisSpans = (text: string): ReadonlyArray<EmphasisSpan> => {
       !isSpace(before) && (!isPunctuation(before) || isSpace(after) || isPunctuation(after));
     const canOpen = char === "*" ? left : left && (!right || isPunctuation(before));
     const canClose = char === "*" ? right : right && (!left || isPunctuation(after));
-    let remaining = n;
-    if (canClose) {
-      while (remaining > 0) {
-        const at = openers.findLastIndex((opener) => opener.char === char);
-        const opener = openers[at];
-        if (opener === undefined) break;
-        const size: 1 | 2 = remaining >= 2 && opener.remaining >= 2 ? 2 : 1;
-        spans.push({
-          kind: size === 2 ? "strong" : "em",
-          open: opener.pos + opener.remaining - size,
-          close: i + (n - remaining),
-          size,
-        });
-        opener.remaining -= size;
-        remaining -= size;
-        openers.length = opener.remaining === 0 ? at : at + 1;
-      }
-    }
+    const remaining = canClose ? closeRun({ char, at: i, size: n }, openers, spans) : n;
     if (remaining > 0 && canOpen) {
       openers.push({ char, pos: i + (n - remaining), remaining });
     }

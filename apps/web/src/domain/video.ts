@@ -51,7 +51,10 @@ export const cuesOf = (notes: string, videoId: string | null): ReadonlyArray<Cue
       words: wordsAfter(notes, stamp, stamps[index + 1]),
       at: stamp.start,
     }))
-    .sort((a, b) => a.seconds - b.seconds || a.at - b.at);
+    .sort((a, b) => {
+      const bySeconds = a.seconds - b.seconds;
+      return bySeconds === 0 || Number.isNaN(bySeconds) ? a.at - b.at : bySeconds;
+    });
 };
 
 export const cueAt = (cues: ReadonlyArray<Cue>, seconds: number): Cue | null =>

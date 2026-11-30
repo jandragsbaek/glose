@@ -1,5 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
-import { BOOK_TEXT_DETAILS, type GraphNode, type GraphView, type Source } from "@glose/contracts";
+import {
+  BOOK_TEXT_DETAILS,
+  type GraphNode,
+  type GraphView,
+  type PersonName,
+  type Source,
+} from "@glose/contracts";
 
 import {
   careerLine,
@@ -11,11 +17,15 @@ import {
   worksOf,
 } from "./person.ts";
 
+interface Written {
+  readonly familyName: string;
+  readonly givenName: string | null;
+  readonly firstPublished: number | null;
+}
+
 const source = (
   id: string,
-  familyName: string,
-  givenName: string | null,
-  firstPublished: number | null,
+  { familyName, givenName, firstPublished }: Written,
   more: Partial<Source> = {},
 ): Source => ({
   id,
@@ -57,33 +67,55 @@ const node = (id: string, kind: GraphNode["kind"], more: Partial<GraphNode> = {}
   ...more,
 });
 
-const person = (id: string, family: string, given: string | null, body = "") =>
-  node(id, "person", { person: { family, given }, body });
+const person = (id: string, name: PersonName, body = "") =>
+  node(id, "person", { person: name, body });
 
 const note = (id: string, sourceId: string) => node(id, "note", { sourceId });
 
-const DEEP_WORK = source("Deep Work", "Newport", "Cal", 2016);
-const MINIMALISM = source("Digital Minimalism", "newport", null, 2019);
-const QUIT = source("Quit social media", "Newport", "Cal", 2016, { kind: "video" });
-const FLOW = source("Flow", "Csikszentmihalyi", "Mihaly", 1990);
-const OTHER_NEWPORT = source("Elsewhere", "Newport", "Ann", 2001);
+const DEEP_WORK = source("Deep Work", {
+  familyName: "Newport",
+  givenName: "Cal",
+  firstPublished: 2016,
+});
+const MINIMALISM = source("Digital Minimalism", {
+  familyName: "newport",
+  givenName: null,
+  firstPublished: 2019,
+});
+const QUIT = source(
+  "Quit social media",
+  { familyName: "Newport", givenName: "Cal", firstPublished: 2016 },
+  { kind: "video" },
+);
+const FLOW = source("Flow", {
+  familyName: "Csikszentmihalyi",
+  givenName: "Mihaly",
+  firstPublished: 1990,
+});
+const OTHER_NEWPORT = source("Elsewhere", {
+  familyName: "Newport",
+  givenName: "Ann",
+  firstPublished: 2001,
+});
 const SOURCES = [MINIMALISM, FLOW, DEEP_WORK, QUIT, OTHER_NEWPORT];
 
 const NEWPORT = person(
   "Cal Newport",
-  "Newport",
-  "Cal",
+  { family: "Newport", given: "Cal" },
   "Blunt rules.\n\n- His case leans on [[Mihaly Csikszentmihalyi]]'s research on flow. He says so.",
 );
-const CSIKSZENTMIHALYI = person("Mihaly Csikszentmihalyi", "Csikszentmihalyi", "Mihaly");
-const LEROY = person("Sophie Leroy", "Leroy", "Sophie");
+const CSIKSZENTMIHALYI = person("Mihaly Csikszentmihalyi", {
+  family: "Csikszentmihalyi",
+  given: "Mihaly",
+});
+const LEROY = person("Sophie Leroy", { family: "Leroy", given: "Sophie" });
 
 const VIEW: GraphView = {
   nodes: [
     NEWPORT,
     CSIKSZENTMIHALYI,
     LEROY,
-    person("Hannah Arendt", "Arendt", "Hannah"),
+    person("Hannah Arendt", { family: "Arendt", given: "Hannah" }),
     note("Deep work is rare", "Deep Work"),
     note("Attention residue", "Deep Work"),
     note("Social media is a slot machine", "Quit social media"),
@@ -108,7 +140,7 @@ describe("isTheirs", () => {
     assert.isFalse(isTheirs(name, OTHER_NEWPORT));
     assert.isTrue(isTheirs({ family: "NEWPORT", given: null }, OTHER_NEWPORT));
     assert.strictEqual(personOfSource(FLOW, [NEWPORT, CSIKSZENTMIHALYI]), CSIKSZENTMIHALYI);
-    const surname = person("Newport", "Newport", null);
+    const surname = person("Newport", { family: "Newport", given: null });
     assert.strictEqual(personOfSource(DEEP_WORK, [surname, NEWPORT]), NEWPORT);
     assert.isNull(personOfSource(OTHER_NEWPORT, [NEWPORT, CSIKSZENTMIHALYI]));
   });
@@ -160,12 +192,16 @@ describe("linkedPeople", () => {
     );
   });
   it("counts the Links of People who share a Source, and of a Person's own Notes", () => {
-    const anns = source("Elsewhere", "Newport", "Ann", 2001);
+    const anns = source("Elsewhere", {
+      familyName: "Newport",
+      givenName: "Ann",
+      firstPublished: 2001,
+    });
     const view: GraphView = {
       nodes: [
         NEWPORT,
-        person("Newports", " newport ", null),
-        person("Ann Newport", "Newport", "Ann"),
+        person("Newports", { family: " newport ", given: null }),
+        person("Ann Newport", { family: "Newport", given: "Ann" }),
         CSIKSZENTMIHALYI,
         note("Deep work is rare", "Deep Work"),
         note("Ann's note", "Elsewhere"),
@@ -224,7 +260,11 @@ describe("sentenceLinking", () => {
 
 describe("careerLine", () => {
   it("spans at least ten years, stacks works of one year, and keeps the undated apart", () => {
-    const undated = source("Notebook", "Newport", "Cal", null);
+    const undated = source("Notebook", {
+      familyName: "Newport",
+      givenName: "Cal",
+      firstPublished: null,
+    });
     const line = careerLine(worksOf(NEWPORT, [...SOURCES, undated], VIEW));
 
     assert.strictEqual(line.from, 2012);

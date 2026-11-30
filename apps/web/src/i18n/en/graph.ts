@@ -12,6 +12,7 @@ export const graphMessages = {
     title: "Graph",
     empty:
       "The Graph holds your Notes and the Links between them. Extraction makes Notes from a Source, or start one yourself with New Note.",
+    // oxlint-disable-next-line eslint/max-params -- routes/graph.tsx calls it with four counts, and the catalog keeps that signature while it does
     counts: (notes: number, sources: number, links: number, people = 0) =>
       [
         count(notes, "Note", "Notes"),

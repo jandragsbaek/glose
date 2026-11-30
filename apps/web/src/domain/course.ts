@@ -54,19 +54,22 @@ export const coursesOf = (
     groups.set(key, [...(groups.get(key) ?? []), source]);
   }
   return [...groups.entries()]
-    .map(([key, lessons]): Course => {
+    .flatMap(([key, lessons]): ReadonlyArray<Course> => {
       const sorted = [...lessons].sort(byPart);
-      const first = sorted[0]!;
-      return {
-        key,
-        name: first.container ?? "",
-        familyName: first.familyName,
-        givenName: first.givenName,
-        firstPublished: first.firstPublished,
-        url: sorted.find((lesson) => lesson.url !== null)?.url ?? null,
-        lessons: sorted,
-        lessonsAWeek: lessonsAWeek.get(key) ?? null,
-      };
+      const first = sorted[0];
+      if (first === undefined) return [];
+      return [
+        {
+          key,
+          name: first.container ?? "",
+          familyName: first.familyName,
+          givenName: first.givenName,
+          firstPublished: first.firstPublished,
+          url: sorted.find((lesson) => lesson.url !== null)?.url ?? null,
+          lessons: sorted,
+          lessonsAWeek: lessonsAWeek.get(key) ?? null,
+        },
+      ];
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 };
@@ -77,19 +80,34 @@ export const courseNamed = (
   files: ReadonlyArray<CourseFile> = [],
 ): Course | undefined => coursesOf(sources, files).find((course) => course.key === courseKey(name));
 
+interface Spot {
+  readonly week: number;
+  readonly day: number;
+}
+
+const nextSpot = (last: Spot | null, perWeek: number): Spot => {
+  if (last === null) return { week: 1, day: 1 };
+  if (last.day < perWeek) return { week: last.week, day: last.day + 1 };
+  return { week: last.week + 1, day: 1 };
+};
+
 export const shelfOf = (
   lessons: ReadonlyArray<Source>,
   lessonsAWeek: number | null = null,
 ): Shelf => {
   const placed = new Map<string, Source>();
   const unplaced: Source[] = [];
+  const spots: Array<Spot> = [];
   for (const lesson of [...lessons].sort(byPart)) {
     const at = weekDay(lesson.part);
     const part = at === null ? null : `${at.week}.${at.day}`;
-    if (part === null || placed.has(part)) unplaced.push(lesson);
-    else placed.set(part, lesson);
+    if (at === null || part === null || placed.has(part)) {
+      unplaced.push(lesson);
+      continue;
+    }
+    placed.set(part, lesson);
+    spots.push(at);
   }
-  const spots = [...placed.keys()].map((part) => weekDay(part)!);
   const perWeek = Math.max(lessonsAWeek ?? DAYS_A_WEEK, ...spots.map((spot) => spot.day));
   const last = spots.reduce<{ week: number; day: number } | null>(
     (latest, spot) =>
@@ -100,12 +118,7 @@ export const shelfOf = (
         : latest,
     null,
   );
-  const next =
-    last === null
-      ? { week: 1, day: 1 }
-      : last.day < perWeek
-        ? { week: last.week, day: last.day + 1 }
-        : { week: last.week + 1, day: 1 };
+  const next = nextSpot(last, perWeek);
   const weekCount = Math.max(next.week, ...spots.map((spot) => spot.week));
   const weeks = Array.from({ length: weekCount }, (_, index): Week => {
     const week = index + 1;

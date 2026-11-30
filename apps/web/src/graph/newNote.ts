@@ -74,9 +74,11 @@ export const footnotesFor = (
       const next = label.get(Number(digits));
       return next === undefined ? marker : `[^q${next}]`;
     }),
-    quotes: order.map((number) => {
-      const { page, paragraph, text: words } = byNumber.get(number)!;
-      return { page, paragraph, text: words };
+    quotes: order.flatMap((number) => {
+      const quote = byNumber.get(number);
+      if (quote === undefined) return [];
+      const { page, paragraph, text: words } = quote;
+      return [{ page, paragraph, text: words }];
     }),
     missing,
   };

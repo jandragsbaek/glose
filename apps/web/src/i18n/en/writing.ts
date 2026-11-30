@@ -119,6 +119,7 @@ export const writingMessages = {
     referenceMarkLabel: (n: number, flagged: boolean) =>
       flagged ? `Reference ${n}, needs a fix` : `Reference ${n}`,
     editReference: (n: number) => `Change or remove Reference ${n}`,
+    // oxlint-disable-next-line eslint/max-params -- components/WritingDesk.tsx calls it with the four shortcuts, and the catalog keeps that signature while it does
     formatHint: (bold: string, italic: string, heading: string, link: string) =>
       `Format: ${bold} bold · ${italic} italic · ${heading} heading · ${link} link`,
     formatLabel: "Format the text",

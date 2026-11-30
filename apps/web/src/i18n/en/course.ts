@@ -19,6 +19,7 @@ export const courseMessages = {
     weekCount: (added: number, all: number) => `${numbers.format(added)} of ${numbers.format(all)}`,
     day: (day: number) => `Day ${numbers.format(day)}`,
     dayName,
+    // oxlint-disable-next-line eslint/max-params -- components/CourseShelf.tsx calls it with these four arguments, and the catalog keeps that signature while it does
     spineLabel: (part: string, title: string, video: boolean, read: boolean) =>
       `${dayName(part)}: ${title}${video ? ", with its video" : ""}${read ? ", read" : ""}`,
     emptyLabel: (part: string, next: boolean) =>

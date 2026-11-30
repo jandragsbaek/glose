@@ -5,7 +5,7 @@ import { defineConfig } from "vite-plus";
 
 import { PAINT_SCRIPT } from "./src/theme/paint.ts";
 
-const server = `http://127.0.0.1:${process.env.GLOSE_PORT ?? "4310"}`;
+const server = `http://127.0.0.1:${process.env["GLOSE_PORT"] ?? "4310"}`;
 
 export default defineConfig({
   plugins: [
@@ -19,7 +19,7 @@ export default defineConfig({
     },
   ],
   server: {
-    port: Number(process.env.PORT ?? 5183),
+    port: Number(process.env["PORT"] ?? 5183),
     strictPort: true,
     proxy: { [RPC_PATH]: server, [COURSE_VIDEO_PATH]: server },
   },

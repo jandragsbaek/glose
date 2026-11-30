@@ -112,6 +112,7 @@ export const writingMessages: Pick<Messages, "writing"> = {
     referenceMarkLabel: (n: number, flagged: boolean) =>
       flagged ? `Henvisning ${n}, skal rettes` : `Henvisning ${n}`,
     editReference: (n: number) => `Ret eller fjern henvisning ${n}`,
+    // oxlint-disable-next-line eslint/max-params -- components/WritingDesk.tsx calls it with the four shortcuts, and the catalog keeps that signature while it does
     formatHint: (bold: string, italic: string, heading: string, link: string) =>
       `Formatér: ${bold} fed · ${italic} kursiv · ${heading} overskrift · ${link} link`,
     formatLabel: "Formatér teksten",
@@ -205,8 +206,8 @@ export const writingMessages: Pick<Messages, "writing"> = {
     graphToggle: "Graf",
     graphToggleTitle: "Læs grafen ved siden af din tekst",
     graphPanel: "Grafen ved siden af din tekst",
-    graphCanvasLabel: (notes: number, links: number, ai = 0) =>
-      `Grafen: ${count(notes, "punkt", "punkter")} forbundet af ${count(links, "link", "links")}.${ai === 0 ? "" : ` ${count(ai, "note", "noter")} har AI-tekst.`} Dit spor og de noter, teksten henviser til, er markeret. Brug søgningen over den for at åbne en note ved navn; den åbner i Dit spor nedenfor.`,
+    graphCanvasLabel: (notes: number, links: number, ai?: number) =>
+      `Grafen: ${count(notes, "punkt", "punkter")} forbundet af ${count(links, "link", "links")}.${ai === undefined || ai === 0 ? "" : ` ${count(ai, "note", "noter")} har AI-tekst.`} Dit spor og de noter, teksten henviser til, er markeret. Brug søgningen over den for at åbne en note ved navn; den åbner i Dit spor nedenfor.`,
     trailTitle: "Dit spor",
     trailCount: (n: number) => count(n, "stop", "stop"),
     clearTrail: "Ryd sporet",

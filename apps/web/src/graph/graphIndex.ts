@@ -79,9 +79,10 @@ export const growthEvidence = (node: GraphNode, index: GraphIndex): GrowthEviden
 export const toTend = (view: GraphView): ReadonlyArray<GraphNode> =>
   view.nodes
     .filter((node) => node.kind === "note" && !holdsAiText(node))
-    .sort(
-      (a, b) =>
-        (a.tended ?? "").localeCompare(b.tended ?? "") ||
-        (a.created ?? "").localeCompare(b.created ?? "") ||
-        a.title.localeCompare(b.title),
-    );
+    .sort((a, b) => {
+      const byTended = (a.tended ?? "").localeCompare(b.tended ?? "");
+      if (byTended !== 0) return byTended;
+      const byCreated = (a.created ?? "").localeCompare(b.created ?? "");
+      if (byCreated !== 0) return byCreated;
+      return a.title.localeCompare(b.title);
+    });

@@ -3,11 +3,15 @@ import { BOOK_TEXT_DETAILS, type GraphNode, type GraphView, type Source } from "
 
 import { filterRecords, groupRecords, sourceRecords } from "./register.ts";
 
+interface Shelved {
+  readonly familyName: string;
+  readonly firstPublished: number | null;
+  readonly added: Date;
+}
+
 const source = (
   id: string,
-  familyName: string,
-  firstPublished: number | null,
-  added: Date,
+  { familyName, firstPublished, added }: Shelved,
   more: Partial<Source> = {},
 ): Source => ({
   id,
@@ -50,15 +54,31 @@ const note = (id: string, sourceId: string | null, page: string | null = null): 
 
 const sourceNode = (id: string): GraphNode => ({ ...note(id, null), kind: "source" });
 
-const NEWPORT = source("Deep Work", "Newport", 2016, new Date(2026, 9, 15), {
-  givenName: "Cal",
+const NEWPORT = source(
+  "Deep Work",
+  { familyName: "Newport", firstPublished: 2016, added: new Date(2026, 9, 15) },
+  {
+    givenName: "Cal",
+  },
+);
+const FLOW = source("Flow", {
+  familyName: "Csikszentmihalyi",
+  firstPublished: 1990,
+  added: new Date(2026, 8, 6),
 });
-const FLOW = source("Flow", "Csikszentmihalyi", 1990, new Date(2026, 8, 6));
-const ZINSSER = source("On Writing Well", "Zinsser", 1976, new Date(2026, 10, 9), {
-  readingStep: "extraction",
-  publisher: null,
+const ZINSSER = source(
+  "On Writing Well",
+  { familyName: "Zinsser", firstPublished: 1976, added: new Date(2026, 10, 9) },
+  {
+    readingStep: "extraction",
+    publisher: null,
+  },
+);
+const ORSTED = source("Aanden i Naturen", {
+  familyName: "Ørsted",
+  firstPublished: 1850,
+  added: new Date(2026, 10, 2),
 });
-const ORSTED = source("Aanden i Naturen", "Ørsted", 1850, new Date(2026, 10, 2));
 
 const GRAPH: GraphView = {
   nodes: [

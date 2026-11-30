@@ -17,15 +17,15 @@ export const callNumber = (source: CallNumbered): string => {
 
 export type MissingDetail = "firstPublished" | "publisher" | "container" | "channel";
 
+const missingPlace = (source: Source): ReadonlyArray<MissingDetail> => {
+  if (source.kind === "book") return source.publisher === null ? ["publisher"] : [];
+  if (source.container !== null) return [];
+  return [source.kind === "video" ? "channel" : "container"];
+};
+
 export const missingDetails = (source: Source): ReadonlyArray<MissingDetail> => [
   ...(source.firstPublished === null ? (["firstPublished"] as const) : []),
-  ...(source.kind === "book"
-    ? source.publisher === null
-      ? (["publisher"] as const)
-      : []
-    : source.container === null
-      ? ([source.kind === "video" ? "channel" : "container"] as const)
-      : []),
+  ...missingPlace(source),
 ];
 
 export const wordCount = (text: string): number =>

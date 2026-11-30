@@ -30,12 +30,15 @@ describe("parseNoteText", () => {
     const [item, heading, code] = parseNoteText(
       "- [^q1]: a list item\n\n## [^q1]: A heading\n\nSee ``[^q1]`` here.",
     );
-    const texts = (block: typeof item) =>
-      block?.kind === "list"
-        ? block.items[0]!.inlines
-        : block?.kind === "heading" || block?.kind === "paragraph"
-          ? block.inlines
-          : [];
+    const texts = (block: typeof item) => {
+      if (block?.kind === "list") {
+        const [first] = block.items;
+        assert.isDefined(first);
+        return first.inlines;
+      }
+      if (block?.kind === "heading" || block?.kind === "paragraph") return block.inlines;
+      return [];
+    };
     assert.include(JSON.stringify(texts(item)), ": a list item");
     assert.include(JSON.stringify(texts(heading)), ": A heading");
     assert.deepStrictEqual(
