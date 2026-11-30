@@ -17,6 +17,7 @@ export const endDayAtom = GloseClient.mutation(RPC_METHODS.versionsEndDay);
 export const backUpToGitHubAtom = GloseClient.mutation(RPC_METHODS.versionsBackUpToGitHub);
 export const setRemoteAtom = GloseClient.mutation(RPC_METHODS.versionsSetRemote);
 export const removeRemoteAtom = GloseClient.mutation(RPC_METHODS.versionsRemoveRemote);
+export const syncNowAtom = GloseClient.mutation(RPC_METHODS.versionsSyncNow);
 
 export type BackupSheetMode = "github" | "remote";
 export const backupSheetAtom = Atom.make<BackupSheetMode | null>(null).pipe(Atom.keepAlive);

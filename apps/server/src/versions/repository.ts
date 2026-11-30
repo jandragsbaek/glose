@@ -1,4 +1,4 @@
-import type { VersionsProblem, VersionsStatus } from "@glose/contracts";
+import type { SyncFailure, VersionsProblem, VersionsStatus } from "@glose/contracts";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
@@ -22,6 +22,7 @@ export interface State {
   changedAt: number;
   syncedAt: number | null;
   problem: VersionsProblem | null;
+  syncFailure: SyncFailure | null;
   activity: Activity;
 }
 
@@ -64,9 +65,12 @@ export const branchOf = (repo: Repo, folder: string) =>
 export const remoteOf = Effect.fn("Versions.remoteOf")(function* (
   repo: Repo,
   folder: string,
-  branch: string,
+  branch: string | null,
 ) {
-  const own = yield* output(repo, folder, ["config", "--get", `branch.${branch}.remote`]);
+  const own =
+    branch === null
+      ? null
+      : yield* output(repo, folder, ["config", "--get", `branch.${branch}.remote`]);
   if (own !== null && own !== "") return own;
   const remotes = (yield* output(repo, folder, ["remote"]))?.split("\n").filter(Boolean) ?? [];
   if (remotes.includes("origin")) return "origin";

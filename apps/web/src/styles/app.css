@@ -522,6 +522,82 @@ button.rail__link {
   margin-bottom: 14px;
 }
 
+/* A failed sync: why, what to do, Sync now, and git's own words folded under Technical details. */
+.versions-problem:focus {
+  outline: none;
+}
+
+.sync-failure {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sync-failure__tried {
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.sync-failure .button-row {
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.sync-failure__more {
+  position: relative;
+}
+
+.sync-failure__summary {
+  width: fit-content;
+  min-height: 24px;
+  color: var(--mute);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 24px;
+  cursor: pointer;
+}
+
+.sync-failure__summary:hover {
+  color: var(--ink);
+}
+
+/* Copy details sits on the summary's line, so it copies without opening the fold. */
+.sync-failure__copy {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sync-failure__copied {
+  color: var(--verdigris);
+}
+
+.sync-failure__copy-failed {
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.sync-failure__said {
+  max-height: calc(8 * 1.6em + 16px);
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 12.5px/1.6 var(--font-code);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .status-panel__remote {
   overflow-wrap: anywhere;
 }

@@ -19,6 +19,7 @@ import {
   versionsStatusAtom,
 } from "../state/versions.ts";
 import { RemoteForm, RepositoryForm, SheetFoot } from "./BackupForms.tsx";
+import { usesGitHubSignIn, VersionsProblem } from "./VersionsProblem.tsx";
 import { Flourish, Notice, Panel } from "./ui.tsx";
 
 export { SheetFoot } from "./BackupForms.tsx";
@@ -48,8 +49,6 @@ function Place({ url }: { readonly url: string }) {
     </a>
   );
 }
-
-const usesGitHubSignIn = (url: string) => /^https:\/\/github\.com\//iu.test(url);
 
 function useVersions() {
   return AsyncResult.getOrElse(useAtomValue(versionsStatusAtom), () => null);
@@ -203,13 +202,7 @@ function BackedUp({ status, remoteUrl }: { readonly status: On; readonly remoteU
 
   return (
     <>
-      {status.problem === null ? null : (
-        <div className="backup__problem">
-          <Notice tone="warning" title={t.versions.problemsShort[status.problem]}>
-            <p>{t.versions.problems[status.problem]}</p>
-          </Notice>
-        </div>
-      )}
+      <VersionsProblem status={status} className="backup__problem" />
       <dl className="facts">
         <dt>{t.backup.backedUpTo}</dt>
         <dd>
@@ -312,6 +305,22 @@ function SheetHead({
   );
 }
 
+function useReconnected(
+  mode: BackupSheetMode,
+  versions: VersionsStatus | null,
+  github: GitHubStatus | null,
+) {
+  const [hadGitHubRemote] = useState(
+    () =>
+      versions?._tag === "On" &&
+      versions.remoteUrl !== null &&
+      usesGitHubSignIn(versions.remoteUrl),
+  );
+  const [signedOut, setSignedOut] = useState(false);
+  if (!signedOut && github !== null && github._tag !== "Connected") setSignedOut(true);
+  return mode === "github" && hadGitHubRemote && signedOut && github?._tag === "Connected";
+}
+
 function Sheet({
   mode,
   onClose,
@@ -326,13 +335,7 @@ function Sheet({
   const versions = useVersions();
   const cancel = useAtomSet(cancelGitHubAtom);
   const [chosenDone, setDone] = useState(false);
-  const [hadGitHubRemote] = useState(
-    () =>
-      versions?._tag === "On" &&
-      versions.remoteUrl !== null &&
-      usesGitHubSignIn(versions.remoteUrl),
-  );
-  const reconnected = mode === "github" && hadGitHubRemote && github?._tag === "Connected";
+  const reconnected = useReconnected(mode, versions, github);
   const done = chosenDone || reconnected;
 
   const dialog = useRef<HTMLDialogElement | null>(null);

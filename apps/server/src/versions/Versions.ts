@@ -3,6 +3,7 @@ import {
   type EndDay,
   RemoteRefused,
   type SetRemote,
+  type SyncNowResult,
   type VersionsStatus,
 } from "@glose/contracts";
 import * as Clock from "effect/Clock";
@@ -13,7 +14,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Semaphore from "effect/Semaphore";
-import type * as Stream from "effect/Stream";
+import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as ServerConfig from "../config.ts";
@@ -34,6 +35,7 @@ import {
   succeeds,
   unpushedOf,
 } from "./repository.ts";
+import { at, failureOf, isRejectedPush, STUCK, unfinished } from "./syncSteps.ts";
 
 export class Versions extends Context.Service<
   Versions,
@@ -45,6 +47,7 @@ export class Versions extends Context.Service<
     readonly backUpToGitHub: (input: BackUpToGitHub) => Effect.Effect<void, RemoteRefused>;
     readonly setRemote: (input: SetRemote) => Effect.Effect<void, RemoteRefused>;
     readonly removeRemote: Effect.Effect<void>;
+    readonly syncNow: Effect.Effect<SyncNowResult>;
   }
 >()("glose/versions/Versions") {}
 
@@ -119,7 +122,7 @@ const autoMessage = (files: ReadonlyArray<string>) => {
 const publish = Effect.fn("Versions.publish")(function* (repo: Repo, folder: string) {
   const { state } = repo;
   const branch = yield* branchOf(repo, folder);
-  const remote = branch === null ? null : yield* remoteOf(repo, folder, branch);
+  const remote = yield* remoteOf(repo, folder, branch);
   const remoteBranch = branch === null ? null : yield* remoteBranchOf(repo, folder, branch);
   const time = yield* output(repo, folder, ["log", "-1", "--format=%ct"]);
   const url =
@@ -136,6 +139,7 @@ const publish = Effect.fn("Versions.publish")(function* (repo: Repo, folder: str
     unpushed: yield* unpushedOf(repo, folder, { remote, remoteBranch }),
     syncedAt: state.syncedAt,
     problem: state.problem,
+    syncFailure: state.problem === "sync-failed" ? state.syncFailure : null,
   });
 });
 
@@ -223,18 +227,20 @@ const exchange = Effect.fnUntraced(function* (
   repo: Repo,
   { folder, remote, remoteBranch, network }: SyncTarget,
 ) {
-  yield* repo.git.run(folder, ["fetch", "--quiet", remote], network);
+  yield* at("fetch")(repo.git.run(folder, ["fetch", "--quiet", remote], network));
   const ref = `refs/remotes/${remote}/${remoteBranch}`;
   const remoteHasBranch = yield* succeeds(repo, folder, ["rev-parse", "--verify", "-q", ref]);
   if (remoteHasBranch && (yield* count(repo, folder, `HEAD..${ref}`)) > 0) {
-    const held = yield* catchUp(repo, folder, ref);
+    const held = yield* at("check")(catchUp(repo, folder, ref));
     if (held !== null) return held;
   }
   if ((yield* unpushedOf(repo, folder, { remote, remoteBranch })) > 0) {
-    yield* repo.git.run(
-      folder,
-      ["push", "--quiet", "--set-upstream", remote, `HEAD:refs/heads/${remoteBranch}`],
-      network,
+    yield* at("push")(
+      repo.git.run(
+        folder,
+        ["push", "--quiet", "--set-upstream", remote, `HEAD:refs/heads/${remoteBranch}`],
+        network,
+      ),
     );
   }
   return null;
@@ -243,14 +249,29 @@ const exchange = Effect.fnUntraced(function* (
 const sync = Effect.fn("Versions.sync")(function* (repo: Repo, folder: string) {
   const { state } = repo;
   const branch = yield* branchOf(repo, folder);
-  const remote = branch === null ? null : yield* remoteOf(repo, folder, branch);
-  if (branch === null || remote === null) return undefined;
-  const remoteBranch = yield* remoteBranchOf(repo, folder, branch);
+  const remote = yield* remoteOf(repo, folder, branch);
+  if (remote === null) return undefined;
+  const stuck = yield* unfinished(repo, folder);
+  if (branch === null && stuck === null) return undefined;
   yield* setActivity(repo, folder, "syncing");
   const network = yield* networkOptions(repo);
-  const outcome = yield* exchange(repo, { folder, remote, remoteBranch, network }).pipe(
+  const attempt =
+    stuck !== null || branch === null
+      ? Effect.fail(stuck ?? STUCK)
+      : Effect.flatMap(remoteBranchOf(repo, folder, branch), (remoteBranch) =>
+          exchange(repo, { folder, remote, remoteBranch, network }),
+        );
+  const outcome = yield* attempt.pipe(
+    Effect.catchIf(isRejectedPush, () => attempt),
     Effect.tapError((error) => Effect.logWarning("Glose could not sync its Versions", error)),
-    Effect.orElseSucceed(() => "sync-failed" as const),
+    Effect.catch((failed) =>
+      failureOf({ repo, folder, remote }, failed).pipe(
+        Effect.map((failure) => {
+          state.syncFailure = failure;
+          return "sync-failed" as const;
+        }),
+      ),
+    ),
   );
   if (outcome === null) state.syncedAt = yield* Clock.currentTimeMillis;
   if (outcome !== "later" && (state.problem !== "save-failed" || outcome !== null)) {
@@ -263,11 +284,18 @@ const sync = Effect.fn("Versions.sync")(function* (repo: Repo, folder: string) {
   return outcome;
 });
 
+const SYNC_NOW: Record<"later" | "conflict" | "sync-failed", SyncNowResult> = {
+  later: "later",
+  conflict: "conflict",
+  "sync-failed": "failed",
+};
+
 const open = Effect.fn("Versions.open")(function* (repo: Repo, folder: string) {
   const { state, status, fs, path } = repo;
   state.fingerprint = "";
   state.syncedAt = null;
   state.problem = null;
+  state.syncFailure = null;
   state.activity = "idle";
   if (!(yield* succeeds(repo, repo.homeDir, ["--version"]))) {
     yield* SubscriptionRef.set(status, { _tag: "Off", reason: "no-git" });
@@ -384,6 +412,7 @@ const makeRepo = Effect.gen(function* () {
       changedAt: 0,
       syncedAt: null,
       problem: null,
+      syncFailure: null,
       activity: "idle",
     },
   };
@@ -429,6 +458,14 @@ export const make = Effect.gen(function* () {
       state.syncedAt = null;
       yield* publish(repo, folder);
     }, locked)(),
+    syncNow: Effect.fn("Versions.syncNow")(function* () {
+      if (state.opened === null || !state.opened.usable) return "off" as const;
+      const folder = state.opened.folder;
+      if (state.fingerprint !== "") yield* save(repo, folder, AUTO);
+      const outcome = yield* sync(repo, folder);
+      if (outcome === undefined) return "no-remote" as const;
+      return outcome === null ? ("synced" as const) : SYNC_NOW[outcome];
+    }, locked)(),
     close: closeVault(repo).pipe(locked, Effect.withSpan("Versions.close")),
   });
 });
@@ -438,7 +475,16 @@ export const layer = Layer.effect(Versions, make);
 export const layerRunner = Layer.effectDiscard(
   Effect.gen(function* () {
     const versions = yield* Versions;
+    const github = yield* GitHub;
     yield* versions.tick.pipe(Effect.repeat(Schedule.spaced(TICK)), Effect.forkScoped);
+    yield* github.status.pipe(
+      Stream.map((status) => status._tag),
+      Stream.changes,
+      Stream.drop(1),
+      Stream.filter((tag) => tag === "Connected"),
+      Stream.runForEach(() => versions.syncNow),
+      Effect.forkScoped,
+    );
     yield* Effect.addFinalizer(() =>
       versions.close.pipe(Effect.timeout("4 seconds"), Effect.ignore),
     );

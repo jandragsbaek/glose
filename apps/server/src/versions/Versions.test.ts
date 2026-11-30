@@ -1,4 +1,4 @@
-import { RemoteRefused, type VersionsStatus } from "@glose/contracts";
+import { type GitHubStatus, RemoteRefused, type VersionsStatus } from "@glose/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -7,6 +7,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../config.ts";
@@ -32,8 +33,12 @@ const withVault = <A, E>(
       FileSystem.FileSystem | Path.Path
     >;
     readonly status: (versions: Versions.Versions["Service"]) => Effect.Effect<VersionsStatus>;
+    readonly github: GitHub["Service"];
   }) => Effect.Effect<A, E, FileSystem.FileSystem | Path.Path>,
-  options: { readonly vaultFolder?: (homeDir: string) => string } = {},
+  options: {
+    readonly vaultFolder?: (homeDir: string) => string;
+    readonly githubStatus?: Stream.Stream<GitHubStatus>;
+  } = {},
 ) =>
   Effect.gen(function* () {
     const dirs = yield* makeDirs;
@@ -48,7 +53,7 @@ const withVault = <A, E>(
       runner.run(cwd, args).pipe(Effect.map((text) => text.trim()));
 
     const github = GitHub.of({
-      status: Stream.empty,
+      status: options.githubStatus ?? Stream.empty,
       connect: Effect.void,
       cancel: Effect.void,
       disconnect: Effect.void,
@@ -78,6 +83,7 @@ const withVault = <A, E>(
       read: (relative) => fs.readFileString(path.join(folder, relative)),
       start,
       status: (versions) => Stream.runHead(versions.status).pipe(Effect.map(Option.getOrThrow)),
+      github,
     });
   }).pipe(Effect.scoped);
 
@@ -238,6 +244,97 @@ it.layer(NodeServices.layer)("Versions", (it) => {
         assert.strictEqual(yield* read("A Note.md"), "My line.\n");
         assert.strictEqual(yield* git(folder, "status", "--porcelain"), "");
         assert.strictEqual(yield* git(folder, "log", "-1", "--format=%s"), "Mine");
+      }),
+    ),
+  );
+
+  it.effect("says why a sync failed, and syncs at once when asked after the fix", () =>
+    withVault(({ folder, remote, git, start, status }) =>
+      Effect.gen(function* () {
+        yield* git(folder, "init", "--quiet", "--initial-branch=main");
+        yield* git(folder, "remote", "add", "origin", remote);
+        const versions = yield* start;
+        yield* versions.tick;
+
+        const failed = on(yield* status(versions));
+        assert.strictEqual(failed.problem, "sync-failed");
+        assert.strictEqual(failed.syncFailure?.cause, "not-found");
+        assert.strictEqual(failed.syncFailure?.step, "fetch");
+        assert.include(failed.syncFailure?.gitMessage, "does not appear to be a git repository");
+        assert.notInclude(failed.syncFailure?.gitMessage, folder, "the home folder reads as ~");
+        assert.include(failed.syncFailure?.report, "Cause: not-found");
+
+        yield* git(folder, "init", "--quiet", "--bare", "--initial-branch=main", remote);
+        assert.strictEqual(yield* versions.syncNow, "synced");
+        const synced = on(yield* status(versions));
+        assert.isNull(synced.problem);
+        assert.isNull(synced.syncFailure);
+        assert.strictEqual(yield* git(remote, "rev-list", "--count", "main"), "1");
+      }),
+    ),
+  );
+
+  it.effect("syncs again by itself once GitHub is connected again", () =>
+    Effect.gen(function* () {
+      const signIn = yield* SubscriptionRef.make<GitHubStatus>({
+        _tag: "Disconnected",
+        problem: "expired",
+      });
+      yield* withVault(
+        ({ folder, remote, git, start, status, github }) =>
+          Effect.gen(function* () {
+            yield* git(folder, "init", "--quiet", "--initial-branch=main");
+            yield* git(folder, "remote", "add", "origin", remote);
+            const versions = yield* start;
+            yield* versions.tick;
+            assert.strictEqual(on(yield* status(versions)).problem, "sync-failed");
+            yield* git(folder, "init", "--quiet", "--bare", "--initial-branch=main", remote);
+
+            yield* Layer.build(
+              Versions.layerRunner.pipe(
+                Layer.provide(Layer.succeed(Versions.Versions, versions)),
+                Layer.provide(Layer.succeed(GitHub, github)),
+              ),
+            );
+            yield* Effect.yieldNow;
+            yield* SubscriptionRef.set(signIn, { _tag: "Connected", login: "jan" });
+
+            yield* versions.status.pipe(
+              Stream.filter((now) => now._tag === "On" && now.problem === null),
+              Stream.runHead,
+            );
+            assert.strictEqual(yield* git(remote, "rev-list", "--count", "main"), "1");
+          }).pipe(Effect.scoped),
+        { githubStatus: SubscriptionRef.changes(signIn) },
+      );
+    }),
+  );
+
+  it.effect("leaves a rebase the user started alone, and says it waits for them", () =>
+    withVault(({ folder, remote, git, write, start, status }) =>
+      Effect.gen(function* () {
+        yield* git(folder, "init", "--quiet", "--bare", "--initial-branch=main", remote);
+        yield* git(folder, "init", "--quiet", "--initial-branch=main");
+        yield* git(folder, "remote", "add", "origin", remote);
+        yield* write("A Note.md", "The first line.\n");
+        yield* (yield* start).tick;
+
+        const other = `${remote}-clone`;
+        yield* git(folder, "clone", "--quiet", remote, other);
+        const fs = yield* FileSystem.FileSystem;
+        yield* fs.writeFileString(`${other}/A Note.md`, "Their line.\n");
+        yield* git(other, ...OTHER, "commit", "--quiet", "-am", "Other");
+        yield* git(other, "push", "--quiet");
+        yield* write("A Note.md", "My line.\n");
+        yield* git(folder, ...OTHER, "commit", "--quiet", "-am", "Mine");
+        yield* git(folder, "fetch", "--quiet", "origin");
+        yield* git(folder, ...OTHER, "rebase", "--quiet", "origin/main").pipe(Effect.ignore);
+
+        const versions = yield* start;
+        yield* versions.tick;
+        assert.strictEqual(on(yield* status(versions)).syncFailure?.cause, "stuck");
+        assert.strictEqual(yield* versions.syncNow, "failed");
+        assert.include(yield* git(folder, "status"), "rebase in progress");
       }),
     ),
   );

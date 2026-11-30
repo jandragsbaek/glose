@@ -8,6 +8,7 @@ export class GitFailed extends Data.TaggedError("GitFailed")<{
   readonly args: ReadonlyArray<string>;
   readonly code: number | null;
   readonly stderr: string;
+  readonly timedOut: boolean;
 }> {}
 
 export class GitMissing extends Data.TaggedError("GitMissing") {}
@@ -42,13 +43,17 @@ const REPOSITORY_VARIABLES = new Set([
   "GIT_PREFIX",
 ]);
 
+const TRACING_THAT_PRINTS_THE_SIGN_IN = /^GIT_(?:TRACE|CURL_VERBOSE)/u;
+
 export const environment = (
   base: NodeJS.ProcessEnv,
   extra: Readonly<Record<string, string>> = {},
   config: Readonly<Record<string, string>> = {},
 ): NodeJS.ProcessEnv => {
   const env: NodeJS.ProcessEnv = Object.fromEntries(
-    Object.entries({ ...base, ...extra }).filter(([name]) => !REPOSITORY_VARIABLES.has(name)),
+    Object.entries({ ...base, ...extra }).filter(
+      ([name]) => !REPOSITORY_VARIABLES.has(name) && !TRACING_THAT_PRINTS_THE_SIGN_IN.test(name),
+    ),
   );
   const count = Number(env["GIT_CONFIG_COUNT"] ?? 0);
   let index = Number.isNaN(count) ? 0 : count;
@@ -59,6 +64,7 @@ export const environment = (
   }
   if (index > 0) env["GIT_CONFIG_COUNT"] = String(index);
   env["GIT_TERMINAL_PROMPT"] = "0";
+  env["LANGUAGE"] = "en";
   env["GIT_OPTIONAL_LOCKS"] = "0";
   return env;
 };
@@ -89,9 +95,18 @@ export const make = (extraEnv: Readonly<Record<string, string>> = {}) =>
               return;
             }
             const code = typeof error.code === "number" ? error.code : null;
+            const timedOut = error.killed === true && code === null;
             resume(
               Effect.fail(
-                new GitFailed({ args, code, stderr: stderr === "" ? error.message : stderr }),
+                new GitFailed({
+                  args,
+                  code,
+                  stderr:
+                    stderr === ""
+                      ? `git stopped without a message (exit ${code ?? "none"})`
+                      : stderr,
+                  timedOut,
+                }),
               ),
             );
           },

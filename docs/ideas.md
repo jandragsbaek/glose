@@ -647,6 +647,28 @@ Decided, Backup (November 2026):
   `apps/server/src/github/GitHubApi.ts`; `GLOSE_GITHUB_CLIENT_ID` replaces it.
 - Opening a backup on a second computer: see "Decided, a Vault from GitHub at first start".
 
+Decided, why a sync failed (November 2026), chosen by a three-model council (Claude Opus, GPT Sol,
+Muse Wonder Full) at Jan's request; two of three picked "The notice explains" over a sheet and a
+diagnosis in the Sync fact:
+
+- A failed sync keeps git's own words, without any sign-in, token or home folder path, and sorts
+  them into a cause: offline, timed out, sign-in, no permission, repository not found, push
+  refused, file too large, git busy, a rebase or merge not finished, or other. Git runs with
+  English messages (`LANGUAGE=en`), so a Danish computer is read the same way; git's tracing
+  variables are dropped, as they print the sign-in.
+- The Versions panel and Settings, Backup show the same warning notice: the cause as its title,
+  that the Versions are safe on this computer, what to do, and when Glose tried and at which step.
+  Then the fix: "Connect GitHub again" (it forgets the old sign-in first, as GitHub may have
+  revoked it) for a sign-in, permission or missing repository on GitHub, and "Sync now", which
+  saves waiting changes and syncs at once. A new GitHub sign-in syncs by itself.
+- "Technical details" folds git's words away. "Copy details" beside it copies a plain English
+  report (cause, step, remote, times, git and system versions, git's words) for a helper or an AI
+  agent; it is not translated.
+- A rebase or merge someone started in the Vault is never aborted by Glose; sync stops and says
+  so. A push refused because another computer pushed meanwhile is tried once more at once.
+- Not yet: keeping the failure across a restart (the first sync after opening shows it again),
+  a size check before a file too large for GitHub is saved, and Sync now for a conflict.
+
 Decided, first open as steps (November 2026), chosen with impeccable ("Steps on a leaf") after a
 three-model council (Claude Opus, GPT Sol, Muse Wonder Full):
 

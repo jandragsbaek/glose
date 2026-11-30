@@ -1,6 +1,9 @@
 import type {
   GitHubProblem,
   RemoteRefusedReason,
+  SyncFailureCause,
+  SyncNowResult,
+  SyncStep,
   UpdatesProblem,
   VersionsOffReason,
   VersionsProblem,
@@ -84,6 +87,71 @@ export const settingsMessages = {
       "sync-failed": "Glose could not sync with the remote. Glose tries again after the next save.",
       "save-failed": "Git could not save a version. Glose tries again at the next change.",
     } satisfies Record<VersionsProblem, string>,
+    failure: {
+      safe: "Your versions are safe on this computer.",
+      titles: {
+        offline: () => "Glose could not reach the remote",
+        "timed-out": () => "The remote did not answer in time",
+        "sign-in": (github): string =>
+          github ? "GitHub did not accept the sign-in" : "The remote did not accept the sign-in",
+        denied: () => "No permission to push",
+        "not-found": () => "The repository was not found",
+        rejected: () => "The remote refused the push",
+        "too-large": () => "A file is too large for the remote",
+        busy: () => "Another program is using git",
+        stuck: () => "A rebase or merge is not finished",
+        other: () => "Git could not sync",
+      } satisfies Record<SyncFailureCause, (github: boolean) => string>,
+      fixes: {
+        offline: () =>
+          "This computer may be offline, or the remote may be down. Check the connection, then sync.",
+        "timed-out": () =>
+          "Git waited 2 minutes. The connection may be slow, or git may be waiting for a password or an SSH key passphrase that Glose cannot type.",
+        "sign-in": (github): string =>
+          github
+            ? "The sign-in on this computer may have expired, or it was removed on GitHub. Connect GitHub again."
+            : "Git on this computer could not sign in. Run git push in a terminal in the Vault folder to see what git needs, such as an SSH key.",
+        denied: (github): string =>
+          github
+            ? "The GitHub account Glose uses may not be allowed to write to this repository. Connect GitHub with the account that owns it."
+            : "The sign-in git uses may not be allowed to write to this repository.",
+        "not-found": (github): string =>
+          github
+            ? "The repository may have a new name or be deleted, or the account Glose uses cannot see it. Check it on GitHub, or connect GitHub again."
+            : "The repository may have a new name or be deleted, or this sign-in cannot see it. Check the address under Settings, Backup.",
+        rejected: () =>
+          "A rule on the remote, such as a protected branch, may block the push. Sync again. If it fails again, check the rules on the remote.",
+        "too-large": (_github, file): string =>
+          `${file ?? "A file"} is larger than the remote accepts (GitHub takes up to 100 MB). Glose cannot push the versions that hold it. Move the file out of the Vault, and remove it from those versions with git.`,
+        busy: () =>
+          "Close the other program, then sync. If no program uses git, delete the file .git/index.lock in the Vault folder.",
+        stuck: () =>
+          "Someone started a rebase or a merge in the Vault with git. Glose does not touch it. Finish it or stop it with git (for example git rebase --abort), then sync.",
+        other: () => "Copy the details, and give them to someone who knows git.",
+      } satisfies Record<SyncFailureCause, (github: boolean, file: string | null) => string>,
+      tried: (at: Date, today: boolean, step: SyncStep) =>
+        `Tried ${today ? clockTime.format(at) : shortDate.format(at)}, ${
+          { check: "while checking the Vault", fetch: "while fetching", push: "while pushing" }[
+            step
+          ]
+        }. Glose tries again after the next save.`,
+      connect: "Connect GitHub again",
+      syncNow: "Sync now",
+      syncing: "Syncing…",
+      details: "Technical details",
+      gitSaid: "What git said",
+      copy: "Copy details",
+      copied: "Copied",
+      copyFailed: "Glose could not copy. Select the text below, and copy it.",
+      results: {
+        synced: "Synced.",
+        later: "Glose saves your changes first, then syncs.",
+        conflict: "Not synced: the same lines changed on this computer and on the remote.",
+        failed: "Still not synced.",
+        "no-remote": "There is no remote to sync with.",
+        off: "Glose keeps no versions now.",
+      } satisfies Record<SyncNowResult, string>,
+    },
     endDay: "End the day",
     endDayHint: "Write one line about today. Glose saves it as a version and syncs it.",
     summary: "Today",
