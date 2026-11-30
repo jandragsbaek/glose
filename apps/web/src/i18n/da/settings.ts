@@ -1,4 +1,4 @@
-import type { UpdatesProblem } from "@glose/contracts";
+import type { SyncStep, UpdatesProblem } from "@glose/contracts";
 import { nightlyOf } from "../../domain/appVersion.ts";
 import { numbers, count, clockTime, shortDate } from "./format.ts";
 import type { Messages } from "../en.ts";
@@ -79,6 +79,68 @@ export const settingsMessages: Pick<
       "sync-failed": "Glose kunne ikke synkronisere med remote. Glose prøver igen efter næste gem.",
       "save-failed": "Git kunne ikke gemme en version. Glose prøver igen ved næste ændring.",
     },
+    failure: {
+      safe: "Dine versioner er i sikkerhed på denne computer.",
+      titles: {
+        offline: () => "Glose kunne ikke nå remote",
+        "timed-out": () => "Remote svarede ikke i tide",
+        "sign-in": (github) => (github ? "GitHub godtog ikke login" : "Remote godtog ikke login"),
+        denied: () => "Ingen tilladelse til at pushe",
+        "not-found": () => "Repositoriet blev ikke fundet",
+        rejected: () => "Remote afviste pushet",
+        "too-large": () => "En fil er for stor til remote",
+        busy: () => "Et andet program bruger git",
+        stuck: () => "En rebase eller merge er ikke færdig",
+        other: () => "Git kunne ikke synkronisere",
+      },
+      fixes: {
+        offline: () =>
+          "Computeren er måske offline, eller remote er nede. Tjek forbindelsen, og synkroniser så.",
+        "timed-out": () =>
+          "Git ventede 2 minutter. Forbindelsen er måske langsom, eller git venter på en adgangskode eller en adgangsfrase til en SSH-nøgle, som Glose ikke kan skrive.",
+        "sign-in": (github) =>
+          github
+            ? "Login på denne computer er måske udløbet, eller det blev fjernet på GitHub. Forbind GitHub igen."
+            : "Git på denne computer kunne ikke logge ind. Kør git push i en terminal i arkivets mappe for at se, hvad git mangler, for eksempel en SSH-nøgle.",
+        denied: (github) =>
+          github
+            ? "GitHub-kontoen, som Glose bruger, må måske ikke skrive til dette repository. Forbind GitHub med den konto, der ejer det."
+            : "Det login, git bruger, må måske ikke skrive til dette repository.",
+        "not-found": (github) =>
+          github
+            ? "Repositoriet har måske fået nyt navn eller er slettet, eller kontoen, som Glose bruger, kan ikke se det. Tjek det på GitHub, eller forbind GitHub igen."
+            : "Repositoriet har måske fået nyt navn eller er slettet, eller dette login kan ikke se det. Tjek adressen under Indstillinger, Backup.",
+        rejected: () =>
+          "En regel på remote, for eksempel en beskyttet branch, blokerer måske pushet. Synkroniser igen. Hvis det fejler igen, så tjek reglerne på remote.",
+        "too-large": (_github, file) =>
+          `${file ?? "En fil"} er større, end remote tager imod (GitHub tager op til 100 MB). Glose kan ikke pushe de versioner, der indeholder den. Flyt filen ud af arkivet, og fjern den fra de versioner med git.`,
+        busy: () =>
+          "Luk det andet program, og synkroniser så. Hvis intet program bruger git, så slet filen .git/index.lock i arkivets mappe.",
+        stuck: () =>
+          "Nogen startede en rebase eller en merge i arkivet med git. Glose rører den ikke. Gør den færdig eller stop den med git (for eksempel git rebase --abort), og synkroniser så.",
+        other: () => "Kopiér detaljerne, og giv dem til en, der kender git.",
+      },
+      tried: (at: Date, today: boolean, step: SyncStep) =>
+        `Prøvede ${today ? clockTime.format(at) : shortDate.format(at)}, ${
+          { check: "under kontrol af arkivet", fetch: "under hentning", push: "under push" }[step]
+        }. Glose prøver igen efter næste gem.`,
+      connect: "Forbind GitHub igen",
+      syncNow: "Synkroniser nu",
+      syncing: "Synkroniserer…",
+      details: "Tekniske detaljer",
+      gitSaid: "Hvad git sagde",
+      copy: "Kopiér detaljer",
+      copied: "Kopieret",
+      copyFailed: "Glose kunne ikke kopiere. Markér teksten nedenfor, og kopiér den.",
+      results: {
+        synced: "Synkroniseret.",
+        later: "Glose gemmer først dine ændringer og synkroniserer så.",
+        conflict: "Ikke synkroniseret: de samme linjer er ændret på denne computer og på remote.",
+        failed: "Stadig ikke synkroniseret.",
+        "no-remote": "Der er intet remote at synkronisere med.",
+        off: "Glose gemmer ingen versioner nu.",
+      },
+    },
     endDay: "Afslut dagen",
     endDayHint: "Skriv én linje om i dag. Glose gemmer den som en version og synkroniserer den.",
     summary: "I dag",
@@ -129,6 +191,8 @@ export const settingsMessages: Pick<
     backingUp: "Tager backup…",
     done: "Backup taget. Alle versioner er på GitHub nu, og Glose holder dem opdateret efter hvert gem.",
     close: "Færdig",
+    reconnected:
+      "Forbundet til GitHub igen. Glose synkroniserer dine versioner nu; panelet Versioner viser, hvordan det går.",
     remoteIntro:
       "Glose pusher til et git-remote, du allerede har, med dit eget git-login: en SSH-nøgle eller en credential helper.",
     remoteUrl: "Adresse på remote",

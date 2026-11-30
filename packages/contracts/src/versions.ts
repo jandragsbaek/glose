@@ -11,6 +11,43 @@ export type VersionsOffReason = typeof VersionsOffReason.Type;
 export const VersionsProblem = Schema.Literals(["conflict", "sync-failed", "save-failed"]);
 export type VersionsProblem = typeof VersionsProblem.Type;
 
+export const SyncFailureCause = Schema.Literals([
+  "offline",
+  "timed-out",
+  "sign-in",
+  "denied",
+  "not-found",
+  "rejected",
+  "too-large",
+  "busy",
+  "stuck",
+  "other",
+]);
+export type SyncFailureCause = typeof SyncFailureCause.Type;
+
+export const SyncStep = Schema.Literals(["check", "fetch", "push"]);
+export type SyncStep = typeof SyncStep.Type;
+
+export const SyncFailure = Schema.Struct({
+  cause: SyncFailureCause,
+  step: SyncStep,
+  at: Schema.Number,
+  file: Schema.NullOr(Schema.String),
+  gitMessage: Schema.String,
+  report: Schema.String,
+});
+export type SyncFailure = typeof SyncFailure.Type;
+
+export const SyncNowResult = Schema.Literals([
+  "synced",
+  "later",
+  "conflict",
+  "failed",
+  "no-remote",
+  "off",
+]);
+export type SyncNowResult = typeof SyncNowResult.Type;
+
 export const VersionsStatus = Schema.Union([
   Schema.TaggedStruct("Off", { reason: VersionsOffReason }),
   Schema.TaggedStruct("On", {
@@ -22,6 +59,7 @@ export const VersionsStatus = Schema.Union([
     unpushed: Schema.Number,
     syncedAt: Schema.NullOr(Schema.Number),
     problem: Schema.NullOr(VersionsProblem),
+    syncFailure: Schema.NullOr(SyncFailure),
   }),
 ]);
 export type VersionsStatus = typeof VersionsStatus.Type;

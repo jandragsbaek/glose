@@ -99,7 +99,14 @@ import {
   StartSourceOver,
 } from "./source.ts";
 import { LookupVideo, VideoFound, VideoNotFound } from "./video.ts";
-import { BackUpToGitHub, EndDay, RemoteRefused, SetRemote, VersionsStatus } from "./versions.ts";
+import {
+  BackUpToGitHub,
+  EndDay,
+  RemoteRefused,
+  SetRemote,
+  SyncNowResult,
+  VersionsStatus,
+} from "./versions.ts";
 import {
   PublicationExists,
   PublicationNotReady,
@@ -211,6 +218,7 @@ export const RPC_METHODS = {
   versionsBackUpToGitHub: "versions.backUpToGitHub",
   versionsSetRemote: "versions.setRemote",
   versionsRemoveRemote: "versions.removeRemote",
+  versionsSyncNow: "versions.syncNow",
   settingsSetSiteFolder: "settings.setSiteFolder",
   writingList: "writing.list",
   writingGet: "writing.get",
@@ -621,6 +629,7 @@ export const GloseRpcGroup = RpcGroup.make(
   Rpc.make(RPC_METHODS.versionsBackUpToGitHub, { payload: BackUpToGitHub, error: RemoteRefused }),
   Rpc.make(RPC_METHODS.versionsSetRemote, { payload: SetRemote, error: RemoteRefused }),
   Rpc.make(RPC_METHODS.versionsRemoveRemote),
+  Rpc.make(RPC_METHODS.versionsSyncNow, { success: SyncNowResult }),
   Rpc.make(RPC_METHODS.settingsSetSiteFolder, {
     payload: SetSiteFolder,
     success: SettingsView,

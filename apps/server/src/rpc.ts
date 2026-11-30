@@ -184,6 +184,7 @@ const writingHandlers = ({ versions, writing }: RpcServices) =>
     [RPC_METHODS.versionsBackUpToGitHub]: (input) => versions.backUpToGitHub(input),
     [RPC_METHODS.versionsSetRemote]: (input) => versions.setRemote(input),
     [RPC_METHODS.versionsRemoveRemote]: () => versions.removeRemote,
+    [RPC_METHODS.versionsSyncNow]: () => versions.syncNow,
     [RPC_METHODS.writingList]: () => writing.list,
     [RPC_METHODS.writingGet]: ({ id }) => writing.get(id),
     [RPC_METHODS.writingCreate]: (fields) => writing.create(fields),

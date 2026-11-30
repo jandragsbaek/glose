@@ -5,6 +5,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Check, Copy, ExternalLink, TriangleAlert } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
+import type { Messages } from "../i18n/en.ts";
 import { useT } from "../i18n/I18n.tsx";
 import {
   cancelGitHubAtom,
@@ -19,6 +20,7 @@ import {
   versionsStatusAtom,
 } from "../state/versions.ts";
 import { RemoteForm, RepositoryForm, SheetFoot } from "./BackupForms.tsx";
+import { usesGitHubSignIn, VersionsProblem } from "./VersionsProblem.tsx";
 import { Flourish, Notice, Panel } from "./ui.tsx";
 
 export { SheetFoot } from "./BackupForms.tsx";
@@ -48,8 +50,6 @@ function Place({ url }: { readonly url: string }) {
     </a>
   );
 }
-
-const usesGitHubSignIn = (url: string) => /^https:\/\/github\.com\//iu.test(url);
 
 function useVersions() {
   return AsyncResult.getOrElse(useAtomValue(versionsStatusAtom), () => null);
@@ -203,13 +203,7 @@ function BackedUp({ status, remoteUrl }: { readonly status: On; readonly remoteU
 
   return (
     <>
-      {status.problem === null ? null : (
-        <div className="backup__problem">
-          <Notice tone="warning" title={t.versions.problemsShort[status.problem]}>
-            <p>{t.versions.problems[status.problem]}</p>
-          </Notice>
-        </div>
-      )}
+      <VersionsProblem status={status} className="backup__problem" />
       <dl className="facts">
         <dt>{t.backup.backedUpTo}</dt>
         <dd>
@@ -260,6 +254,7 @@ const stepOf = (mode: BackupSheetMode, done: boolean, github: GitHubStatus | nul
 function SheetBody({
   mode,
   done,
+  reconnected,
   github,
   onLeave,
   onDone,
@@ -268,6 +263,7 @@ function SheetBody({
 }: {
   readonly mode: BackupSheetMode;
   readonly done: boolean;
+  readonly reconnected: boolean;
   readonly github: GitHubStatus | null;
   readonly onLeave: () => void;
   readonly onDone: () => void;
@@ -275,7 +271,7 @@ function SheetBody({
   readonly onCancel: () => void;
 }) {
   const t = useT();
-  if (done) return <Done mode={mode} onClose={onLeave} />;
+  if (done) return <Done mode={mode} reconnected={reconnected} onClose={onLeave} />;
   if (mode === "remote") return <RemoteForm onDone={onDone} onCancel={onCancel} />;
   if (github === null) return <p className="status">{t.common.loading}</p>;
   if (github._tag === "Connected") {
@@ -312,6 +308,22 @@ function SheetHead({
   );
 }
 
+function useReconnected(
+  mode: BackupSheetMode,
+  versions: VersionsStatus | null,
+  github: GitHubStatus | null,
+) {
+  const [hadGitHubRemote] = useState(
+    () =>
+      versions?._tag === "On" &&
+      versions.remoteUrl !== null &&
+      usesGitHubSignIn(versions.remoteUrl),
+  );
+  const [signedOut, setSignedOut] = useState(false);
+  if (!signedOut && github !== null && github._tag !== "Connected") setSignedOut(true);
+  return mode === "github" && hadGitHubRemote && signedOut && github?._tag === "Connected";
+}
+
 function Sheet({
   mode,
   onClose,
@@ -326,13 +338,7 @@ function Sheet({
   const versions = useVersions();
   const cancel = useAtomSet(cancelGitHubAtom);
   const [chosenDone, setDone] = useState(false);
-  const [hadGitHubRemote] = useState(
-    () =>
-      versions?._tag === "On" &&
-      versions.remoteUrl !== null &&
-      usesGitHubSignIn(versions.remoteUrl),
-  );
-  const reconnected = mode === "github" && hadGitHubRemote && github?._tag === "Connected";
+  const reconnected = useReconnected(mode, versions, github);
   const done = chosenDone || reconnected;
 
   const dialog = useRef<HTMLDialogElement | null>(null);
@@ -369,6 +375,7 @@ function Sheet({
           <SheetBody
             mode={mode}
             done={done}
+            reconnected={reconnected}
             github={github}
             onLeave={leave}
             onDone={() => setDone(true)}
@@ -508,7 +515,20 @@ function CodeRow({ code }: { readonly code: string }) {
   );
 }
 
-function Done({ mode, onClose }: { readonly mode: BackupSheetMode; readonly onClose: () => void }) {
+function doneMessage(t: Messages, mode: BackupSheetMode, reconnected: boolean) {
+  if (reconnected) return t.backup.reconnected;
+  return mode === "github" ? t.backup.done : t.backup.remoteDone;
+}
+
+function Done({
+  mode,
+  reconnected,
+  onClose,
+}: {
+  readonly mode: BackupSheetMode;
+  readonly reconnected: boolean;
+  readonly onClose: () => void;
+}) {
   const t = useT();
   const status = useVersions();
   const url = status?._tag === "On" ? status.remoteUrl : null;
@@ -516,7 +536,7 @@ function Done({ mode, onClose }: { readonly mode: BackupSheetMode; readonly onCl
     <>
       <p className="backup__done" role="status">
         <Check className="backup__done-icon" aria-hidden="true" />
-        <span>{mode === "github" ? t.backup.done : t.backup.remoteDone}</span>
+        <span>{doneMessage(t, mode, reconnected)}</span>
       </p>
       {url === null ? null : (
         <p className="backup__done-place">

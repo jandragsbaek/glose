@@ -22,7 +22,8 @@ import { useT } from "../i18n/I18n.tsx";
 import { desktopUpdates, updatesStatusAtom } from "../state/updates.ts";
 import { endDayAtom, versionsStatusAtom } from "../state/versions.ts";
 import { remotePlace, useOpenBackup } from "./Backup.tsx";
-import { Notice, Panel } from "./ui.tsx";
+import { Panel } from "./ui.tsx";
+import { VersionsProblem } from "./VersionsProblem.tsx";
 
 type On = Extract<VersionsStatus, { _tag: "On" }>;
 
@@ -302,13 +303,7 @@ function VersionsDetails({ status, today }: { readonly status: On; readonly toda
   return (
     <>
       <div className="panel__body">
-        {status.problem === null ? null : (
-          <div className="status-panel__problem">
-            <Notice tone="warning" title={t.versions.problemsShort[status.problem]}>
-              <p>{t.versions.problems[status.problem]}</p>
-            </Notice>
-          </div>
-        )}
+        <VersionsProblem status={status} className="status-panel__problem" />
         <dl className="facts">
           <dt>{t.versions.changes}</dt>
           <dd>{status.unsaved ? t.versions.pending : t.versions.allSaved}</dd>

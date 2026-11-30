@@ -1030,7 +1030,15 @@ flourish; a problem as an in-panel warning notice; the Facts (a remote as `githu
 a missing one as "Only on this computer." ("Kun på denne computer.") in Mute, followed by a
 "Back up to GitHub" link button that opens the Backup sheet); then, under a Hairline, the End the day
 form: a field label, the input, a Meta hint, and the primary End the day button with a Mute
-status beside it (a Verdigris check after the day is saved). It fades in and rises 4px in
+status beside it (a Verdigris check after the day is saved). A failed sync is the same in-panel warning notice, in the Versions panel and in the Backup
+Panel: the cause as the Rubric title ("GitHub did not accept the sign-in"), one Body paragraph
+(the Versions are safe here, then what to do), a Mute 13px line with the time and the step, then
+a row of small buttons, the fix as primary ("Connect GitHub again") and Sync now as secondary, or
+Sync now as the primary when there is no fix to click; "Syncing…" while git works. Under it,
+"Technical details", a Mute 600 13px native disclosure, folds git's words in a Ground box with a
+Hairline (Fira Code 12.5px/1.6, wrapping, eight lines high before it scrolls), and "Copy details"
+(a 13px link button with a 16px copy icon) sits at the right end of the same line, turning to a
+Verdigris check and "Copied" for 2s. It fades in and rises 4px in
 160ms on the shared ease-out; Esc and a click outside close it.
 
 ### Settings Window
