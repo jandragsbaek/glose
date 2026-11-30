@@ -14,7 +14,7 @@ import * as Exit from "effect/Exit";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { ChevronRight, X } from "lucide-react";
 import {
-  type FormEvent,
+  type SubmitEvent,
   Fragment,
   type KeyboardEvent,
   type ReactNode,
@@ -470,7 +470,7 @@ function ToolUseLine({ use }: { readonly use: ToolUse }) {
 
 function WebPageLine({ detail }: { readonly detail: string | undefined }) {
   const t = useT();
-  if (detail === undefined || !/^https?:\/\//i.test(detail)) {
+  if (detail === undefined || !/^https?:\/\//iu.test(detail)) {
     return t.session.tools["read-web-page"];
   }
   return (
@@ -484,18 +484,18 @@ function WebPageLine({ detail }: { readonly detail: string | undefined }) {
 }
 
 const withBold = (text: string): ReadonlyArray<ReactNode> =>
-  text.split(/\*\*(.+?)\*\*/g).map((part, index) =>
+  text.split(/\*\*(.+?)\*\*/gu).map((part, index) =>
     // oxlint-disable-next-line react/no-array-index-key -- a kept summary never changes, so a part's place is its identity.
     index % 2 === 1 ? <strong key={index}>{part}</strong> : part,
   );
 
 const paragraphs = (text: string) =>
   text
-    .split(/\n[ \t]*\n/)
+    .split(/\n[ \t]*\n/u)
     .map((paragraph) => paragraph.trim())
     .filter((paragraph) => paragraph !== "");
 
-const REFERENCE = new RegExp(`${WIKILINK.source}|\\[(\\d{1,3})\\]`, "g");
+const REFERENCE = new RegExp(`${WIKILINK.source}|\\[(\\d{1,3})\\]`, "gu");
 
 export function MessageText({
   text,
@@ -586,7 +586,7 @@ export function SessionProblem({ session }: { readonly session: Session }) {
 }
 
 export const IS_MAC =
-  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/u.test(navigator.userAgent);
 
 export function Composer({
   session,
@@ -607,7 +607,7 @@ export function Composer({
   const send = useAtomSet(sendMessageAtom, { mode: "promiseExit" });
   const canSend = !session.working && text.trim() !== "";
 
-  const submit = async (event?: FormEvent) => {
+  const submit = async (event?: SubmitEvent) => {
     event?.preventDefault();
     if (!canSend) return;
     const exit = await send({

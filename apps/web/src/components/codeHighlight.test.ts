@@ -27,10 +27,9 @@ describe("highlightCode", () => {
     ]) {
       assert.deepInclude(found, pair);
     }
-    assert.isTrue(found.some(([text, role]) => text === "@cache" && role === "decorator"));
-    assert.isTrue(
-      found.some(([text, role]) => text?.includes("Doc.") === true && role === "string"),
-    );
+    assert.deepInclude(found, ["@cache", "decorator"]);
+    const strings = found.filter(([, role]) => role === "string").map(([text]) => text);
+    assert.isTrue(strings.some((text) => text?.includes("Doc.") === true));
   });
 
   it("keeps the code exactly, line by line", async () => {

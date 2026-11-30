@@ -4,12 +4,27 @@ import { EditorSelection } from "@codemirror/state";
 
 import { toggleEmphasis } from "./proseFormatting.ts";
 import { addTry, closeTries, flipTry, openTriesAt, removeTry, toSaved } from "./proseTries.ts";
-import { AT, desk, TEXT } from "./proseTries.testkit.ts";
+import { AT, desk, openedTries, TEXT } from "./proseTries.testkit.ts";
+
+const typeOverBetter = (live: ReturnType<typeof desk>, words: string) => {
+  const [first = "", ...rest] = Array.from(words);
+  const typed = [
+    { from: AT, to: AT + "better".length, insert: first },
+    ...rest.map((letter, index) => ({ from: AT + index + 1, to: AT + index + 1, insert: letter })),
+  ];
+  for (const changes of typed) {
+    live.editor.dispatch({
+      changes,
+      selection: EditorSelection.cursor(changes.from + 1),
+      userEvent: "input.type",
+    });
+  }
+};
 
 describe("Tries and the rest of the desk", () => {
   const withTries = (from = AT + 1, to = from) => {
     const live = desk(TEXT, AT + 1);
-    const id = openTriesAt(live.editor) ?? "";
+    const id = openedTries(live.editor);
     addTry(live.editor, id, { raw: "sharper" });
     flipTry(live.editor, id, 0);
     closeTries(live.editor);
@@ -29,7 +44,7 @@ describe("Tries and the rest of the desk", () => {
     assert.strictEqual(live.groups()[0]?.showing, 1);
 
     const fresh = desk(TEXT, AT + 1);
-    const id = openTriesAt(fresh.editor) ?? "";
+    const id = openedTries(fresh.editor);
     addTry(fresh.editor, id, { raw: "livelier", fromAi: true });
     closeTries(fresh.editor);
     fresh.run(undo);
@@ -50,14 +65,7 @@ describe("Tries and the rest of the desk", () => {
 
   it("keeps every letter typed over the words in the Try that shows", () => {
     const live = withTries(AT, AT + "better".length);
-    for (const [index, letter] of Array.from("keener").entries()) {
-      const at = index === 0 ? AT : AT + index;
-      live.editor.dispatch({
-        changes: { from: at, to: index === 0 ? AT + "better".length : at, insert: letter },
-        selection: EditorSelection.cursor(AT + index + 1),
-        userEvent: "input.type",
-      });
-    }
+    typeOverBetter(live, "keener");
     assert.deepStrictEqual(live.groups()[0]?.tries, ["keener", "sharper"]);
     live.editor.dispatch({ selection: EditorSelection.cursor(0) });
     live.type(AT + "keener".length, " x");
@@ -66,14 +74,7 @@ describe("Tries and the rest of the desk", () => {
 
   it("keeps a few words with spaces typed over the words", () => {
     const live = withTries(AT, AT + "better".length);
-    for (const [index, letter] of Array.from("much keener").entries()) {
-      const at = index === 0 ? AT : AT + index;
-      live.editor.dispatch({
-        changes: { from: at, to: index === 0 ? AT + "better".length : at, insert: letter },
-        selection: EditorSelection.cursor(AT + index + 1),
-        userEvent: "input.type",
-      });
-    }
+    typeOverBetter(live, "much keener");
     live.editor.dispatch({ selection: EditorSelection.cursor(0) });
     assert.deepStrictEqual(live.groups()[0]?.tries, ["much keener", "sharper"]);
     assert.strictEqual(live.groups()[0]?.to, AT + "much keener".length);
@@ -87,7 +88,7 @@ describe("Tries and the rest of the desk", () => {
 
   it("keeps the AI mark through undo of typing, and one undo per flip", () => {
     const live = desk(TEXT, AT + 1);
-    const id = openTriesAt(live.editor) ?? "";
+    const id = openedTries(live.editor);
     addTry(live.editor, id, { raw: "livelier", fromAi: true });
     live.type(AT + 2, "x");
     assert.deepStrictEqual(live.groups()[0]?.ai, []);
@@ -101,10 +102,13 @@ describe("Tries and the rest of the desk", () => {
   it("keeps each of two equal words on its own word when bold comes off", () => {
     const doc = "**Long lead** go go home.";
     const live = desk(doc, 0);
-    for (const at of [doc.indexOf("go"), doc.lastIndexOf("go")]) {
+    for (const [at, raw] of [
+      [doc.indexOf("go"), "first"],
+      [doc.lastIndexOf("go"), "second"],
+    ] as const) {
       live.editor.dispatch({ selection: EditorSelection.cursor(at + 1) });
-      const id = openTriesAt(live.editor) ?? "";
-      addTry(live.editor, id, { raw: at === doc.indexOf("go") ? "first" : "second" });
+      const id = openedTries(live.editor);
+      addTry(live.editor, id, { raw });
       flipTry(live.editor, id, 0);
       closeTries(live.editor);
     }
@@ -123,7 +127,7 @@ describe("Tries and the rest of the desk", () => {
   it("keeps a group of a few words when one of them is made bold", () => {
     const doc = "It had the better verb today.";
     const live = desk(doc, doc.indexOf("better"), doc.indexOf("verb") + 4);
-    const id = openTriesAt(live.editor) ?? "";
+    const id = openedTries(live.editor);
     addTry(live.editor, id, { raw: "a sharper noun" });
     flipTry(live.editor, id, 0);
     closeTries(live.editor);
@@ -135,7 +139,7 @@ describe("Tries and the rest of the desk", () => {
   it("keeps a few-word group and its AI mark through bold and back", () => {
     const doc = "It had the better verb today.";
     const live = desk(doc, doc.indexOf("better"), doc.indexOf("verb") + 4);
-    const id = openTriesAt(live.editor) ?? "";
+    const id = openedTries(live.editor);
     addTry(live.editor, id, { raw: "a sharper noun", fromAi: true });
     removeTry(live.editor, id, 0);
     addTry(live.editor, id, { raw: "better verb" });
@@ -161,7 +165,7 @@ describe("Tries and the rest of the desk", () => {
       ["blue", "grey"],
     ] as const) {
       live.editor.dispatch({ selection: EditorSelection.cursor(doc.indexOf(word) + 1) });
-      const id = openTriesAt(live.editor) ?? "";
+      const id = openedTries(live.editor);
       addTry(live.editor, id, { raw: other });
       flipTry(live.editor, id, 0);
       closeTries(live.editor);
@@ -208,10 +212,13 @@ describe("Tries and the rest of the desk", () => {
   it("keeps each group on its own words when bold comes off an earlier word", () => {
     const doc = "**Lead** a b a b home.";
     const live = desk(doc, 0);
-    for (const at of [doc.indexOf("a b"), doc.lastIndexOf("a b")]) {
+    for (const [at, raw] of [
+      [doc.indexOf("a b"), "one"],
+      [doc.lastIndexOf("a b"), "two"],
+    ] as const) {
       live.editor.dispatch({ selection: EditorSelection.range(at, at + 3) });
-      const id = openTriesAt(live.editor) ?? "";
-      addTry(live.editor, id, { raw: at === doc.indexOf("a b") ? "one" : "two" });
+      const id = openedTries(live.editor);
+      addTry(live.editor, id, { raw });
       flipTry(live.editor, id, 0);
       closeTries(live.editor);
     }
@@ -229,7 +236,9 @@ describe("Tries and the rest of the desk", () => {
         ["a b", "two"],
       ],
     );
-    assert.isTrue(flipTry(live.editor, live.groups()[0]?.id ?? "", 1));
+    const [first] = live.groups();
+    assert.isDefined(first);
+    assert.isTrue(flipTry(live.editor, first.id, 1));
     assert.strictEqual(live.text(), "Lead one a b home.");
   });
 
@@ -242,7 +251,7 @@ describe("Tries and the rest of the desk", () => {
     for (const [doc, words, other] of cases) {
       const at = doc.indexOf(words);
       const live = desk(doc, at, at + words.length);
-      const id = openTriesAt(live.editor) ?? "";
+      const id = openedTries(live.editor);
       addTry(live.editor, id, { raw: other });
       assert.strictEqual(live.text(), doc.replace(words, other));
       flipTry(live.editor, id, 0);
@@ -259,7 +268,7 @@ describe("Tries and the rest of the desk", () => {
     for (const [doc, words, other] of cases) {
       const at = doc.indexOf(words);
       const live = desk(doc, at, at + words.length);
-      const id = openTriesAt(live.editor) ?? "";
+      const id = openedTries(live.editor);
       assert.strictEqual(addTry(live.editor, id, { raw: other }), "added");
       const away = live.text();
       for (let round = 0; round < 2; round += 1) {
@@ -285,7 +294,7 @@ describe("Tries and the rest of the desk", () => {
     ] as const) {
       const at = doc.indexOf(words);
       const live = desk(doc, at, at + words.length);
-      const id = openTriesAt(live.editor) ?? "";
+      const id = openedTries(live.editor);
       assert.strictEqual(addTry(live.editor, id, { raw: other }), "refused");
       assert.strictEqual(live.text(), doc);
     }
@@ -294,7 +303,7 @@ describe("Tries and the rest of the desk", () => {
   it("leaves underscores inside words and triple marks alone", () => {
     const doc = "Set the user_id field before you save it.";
     const live = desk(doc, doc.indexOf("user_id") + 2);
-    const id = openTriesAt(live.editor) ?? "";
+    const id = openedTries(live.editor);
     addTry(live.editor, id, { raw: "account" });
     assert.strictEqual(live.text(), doc.replace("user_id", "account"));
     flipTry(live.editor, id, 0);
@@ -306,7 +315,7 @@ describe("Tries and the rest of the desk", () => {
   it("lets the open group go when its paragraph shrinks to its words", () => {
     const doc = "A better verb.\n\nMore.";
     const live = desk(doc, 3);
-    const id = openTriesAt(live.editor) ?? "";
+    const id = openedTries(live.editor);
     addTry(live.editor, id, { raw: "sharper" });
     flipTry(live.editor, id, 0);
     live.editor.dispatch({
@@ -324,7 +333,7 @@ describe("Tries and the rest of the desk", () => {
   it("gives the group back as it was when typing over more than its words is undone", () => {
     const doc = "It had the better verb today now.";
     const live = desk(doc, doc.indexOf("better") + 1);
-    const id = openTriesAt(live.editor) ?? "";
+    const id = openedTries(live.editor);
     addTry(live.editor, id, { raw: "sharper" });
     flipTry(live.editor, id, 0);
     closeTries(live.editor);
@@ -343,7 +352,7 @@ describe("Tries and the rest of the desk", () => {
   it("lets a group go when its paragraph shrinks to its words, and undo brings it back", () => {
     const doc = "A better verb.\n\nA better verb.";
     const live = desk(doc, 3);
-    const id = openTriesAt(live.editor) ?? "";
+    const id = openedTries(live.editor);
     addTry(live.editor, id, { raw: "sharper" });
     flipTry(live.editor, id, 0);
     closeTries(live.editor);
@@ -365,7 +374,7 @@ describe("Tries and the rest of the desk", () => {
       ["Den er AI-genereret nu.", "AI-genereret"],
     ] as const) {
       const live = desk(doc, doc.indexOf(word) + 1);
-      const id = openTriesAt(live.editor) ?? "";
+      const id = openedTries(live.editor);
       assert.deepStrictEqual(live.groups()[0]?.tries, [word]);
       addTry(live.editor, id, { raw: "other" });
       assert.strictEqual(live.text(), doc.replace(word, "other"));
@@ -381,7 +390,7 @@ describe("Tries and the rest of the desk", () => {
   it("lets a few-word Try take bold that covers only its own first word, and still flip", () => {
     const doc = "It had the better verb today.";
     const live = desk(doc, doc.indexOf("better"), doc.indexOf("verb") + 4);
-    const id = openTriesAt(live.editor) ?? "";
+    const id = openedTries(live.editor);
     addTry(live.editor, id, { raw: "sharper noun" });
     flipTry(live.editor, id, 0);
     closeTries(live.editor);
@@ -397,7 +406,7 @@ describe("Tries and the rest of the desk", () => {
   it("takes the whole bold when a new Try starts inside it", () => {
     const doc = "It had the **better** verb today.";
     const live = desk(doc, doc.indexOf("better"), doc.indexOf("verb") + 4);
-    const id = openTriesAt(live.editor) ?? "";
+    const id = openedTries(live.editor);
     assert.deepStrictEqual(live.groups()[0]?.tries, ["**better** verb"]);
     assert.strictEqual(addTry(live.editor, id, { raw: "sharper noun" }), "added");
     assert.strictEqual(live.text(), "It had the sharper noun today.");
@@ -416,7 +425,7 @@ describe("Tries and the rest of the desk", () => {
 
   it("keeps a lone AI word marked when the writer's own Try is removed", () => {
     const live = desk(TEXT, AT + 1);
-    const id = openTriesAt(live.editor) ?? "";
+    const id = openedTries(live.editor);
     addTry(live.editor, id, { raw: "livelier", fromAi: true });
     removeTry(live.editor, id, 0);
     closeTries(live.editor);

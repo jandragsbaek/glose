@@ -28,7 +28,7 @@ const byMatch = (a: Match, b: Match) => {
 };
 
 const slipOptions = (query: string, self: string, entries: ReadonlyArray<SlipEntry>) => {
-  const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const words = query.toLocaleLowerCase().split(/\s+/u).filter(Boolean);
   const selfKey = linkKey(self);
   const matches = entries
     .flatMap((entry) => {

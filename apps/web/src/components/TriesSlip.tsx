@@ -366,7 +366,9 @@ function AiTries({
                 type="button"
                 className="tries-slip__try"
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => onAdd(word, true)}
+                onClick={() => {
+                  onAdd(word, true);
+                }}
               >
                 <span className="tries-slip__text">{word}</span>
                 <span className="tries-slip__tag">{words.tryIt}</span>

@@ -1,3 +1,4 @@
+import { assert } from "@effect/vitest";
 import { history } from "@codemirror/commands";
 import {
   EditorSelection,
@@ -7,7 +8,7 @@ import {
   type TransactionSpec,
 } from "@codemirror/state";
 
-import { triesExtension, triesField, type TriesEditor } from "./proseTries.ts";
+import { openTriesAt, triesExtension, triesField, type TriesEditor } from "./proseTries.ts";
 
 export const desk = (doc: string, from: number, to = from) => {
   let state = EditorState.create({
@@ -33,3 +34,9 @@ export const desk = (doc: string, from: number, to = from) => {
 
 export const TEXT = "It had the better verb. It was gone.";
 export const AT = TEXT.indexOf("better");
+
+export const openedTries = (editor: TriesEditor): string => {
+  const id = openTriesAt(editor);
+  assert.isNotNull(id);
+  return id;
+};

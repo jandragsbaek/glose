@@ -18,7 +18,7 @@ export const passageKey = (passage: Pick<ArticlePassage, "n" | "at" | "text">) =
   `${passage.n}:${passage.at}:${passage.text}`;
 
 const sameWords = (a: string, b: string) =>
-  a.replaceAll(/\s+/g, " ").trim() === b.replaceAll(/\s+/g, " ").trim();
+  a.replaceAll(/\s+/gu, " ").trim() === b.replaceAll(/\s+/gu, " ").trim();
 
 export const passageStates = (
   passages: ReadonlyArray<ArticlePassage>,

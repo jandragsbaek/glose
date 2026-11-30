@@ -248,9 +248,8 @@ function NoteCards({ noteId, aiText }: { readonly noteId: string; readonly aiTex
   );
 }
 
-export const wikilinks =
-  (index: GraphIndex, onShow: (id: string) => void) =>
-  (part: WikilinkPart): ReactNode => {
+export const wikilinks = (index: GraphIndex, onShow: (id: string) => void) => {
+  const wikilink = (part: WikilinkPart): ReactNode => {
     const target = index.byKey.get(linkKey(part.target));
     return target === undefined ? (
       <MissingLink key={part.at} name={part.target} label={part.label} />
@@ -260,6 +259,8 @@ export const wikilinks =
       </NodeLink>
     );
   };
+  return wikilink;
+};
 
 export function linkingOf(node: GraphNode, view: GraphView, index: GraphIndex): Linking {
   const from = view.links

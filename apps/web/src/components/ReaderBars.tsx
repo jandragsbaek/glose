@@ -42,6 +42,28 @@ export interface SelectionRead {
 
 const NOTHING: SelectionRead = { selected: null, problem: null };
 
+const startElementOf = (range: Range) =>
+  range.startContainer instanceof Element
+    ? range.startContainer
+    : range.startContainer.parentElement;
+
+const rangeInUnit = (text: HTMLElement, range: Range) => {
+  const within = document.createRange();
+  within.setStart(range.startContainer, range.startOffset);
+  const clipped = !text.contains(range.endContainer);
+  if (clipped) within.setEnd(text, text.childNodes.length);
+  else within.setEnd(range.endContainer, range.endOffset);
+  return { within, clipped };
+};
+
+const opensBelow = (text: HTMLElement, box: DOMRect, column: HTMLElement | null) => {
+  const scroller = column?.getBoundingClientRect().top ?? 0;
+  const unitTop = text.getBoundingClientRect().top;
+  const afterHeading =
+    text.closest(".unit")?.previousElementSibling?.classList.contains("article__heading") === true;
+  return box.top - scroller < 64 || (afterHeading && box.top - unitTop < 12);
+};
+
 export const readSelectionIn = (
   leaf: HTMLElement | null,
   column: HTMLElement | null,
@@ -51,10 +73,7 @@ export const readSelectionIn = (
     return NOTHING;
   }
   const range = selection.getRangeAt(0);
-  const startNode =
-    range.startContainer instanceof Element
-      ? range.startContainer
-      : range.startContainer.parentElement;
+  const startNode = startElementOf(range);
   const text = startNode?.closest<HTMLElement>("[data-unit-text]");
   if (text == null || !leaf.contains(text)) {
     const outside =
@@ -66,19 +85,11 @@ export const readSelectionIn = (
   before.setStart(text, 0);
   before.setEnd(range.startContainer, range.startOffset);
   const start = before.toString().length;
-  const within = document.createRange();
-  within.setStart(range.startContainer, range.startOffset);
-  const clipped = !text.contains(range.endContainer);
-  if (clipped) within.setEnd(text, text.childNodes.length);
-  else within.setEnd(range.endContainer, range.endOffset);
+  const { within, clipped } = rangeInUnit(text, range);
   if (within.toString().trim() === "") return NOTHING;
   const box = within.getBoundingClientRect();
   const frame = leaf.getBoundingClientRect();
-  const scroller = column?.getBoundingClientRect().top ?? 0;
-  const unitTop = text.getBoundingClientRect().top;
-  const afterHeading =
-    text.closest(".unit")?.previousElementSibling?.classList.contains("article__heading") === true;
-  const below = box.top - scroller < 64 || (afterHeading && box.top - unitTop < 12);
+  const below = opensBelow(text, box, column);
   return {
     selected: {
       n,
@@ -240,7 +251,7 @@ export function useSelectionReading(
 
 const editable = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
-  (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+  (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/u.test(target.tagName));
 
 export interface ReaderKeys {
   readonly current: ArticlePassage | null;
@@ -436,7 +447,7 @@ export function PassageActions({
       {!ready && asked.length === 0 ? (
         <NeedsChatGpt title={t.probe.needsChatGpt} body={t.session.needsChatGptBody} />
       ) : null}
-      {openElsewhere && open !== null && openOwner !== null ? (
+      {openElsewhere && open !== null ? (
         <p className="margin__elsewhere">
           {t.reader.margin.otherOpen(open.number)}{" "}
           <button type="button" className="link-button" onClick={() => onOpen(openOwner)}>

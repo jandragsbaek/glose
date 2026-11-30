@@ -1,6 +1,6 @@
 import { type GraphNode, isPropertyKey, type PropertyValue } from "@glose/contracts";
 import { ChevronDown, CircleAlert, Plus } from "lucide-react";
-import { type FormEvent, type ReactNode, type RefObject, useId, useRef, useState } from "react";
+import { type SubmitEvent, type ReactNode, type RefObject, useId, useRef, useState } from "react";
 
 import {
   ADDABLE,
@@ -160,7 +160,7 @@ function NewPropertyForm({
   readonly id: string;
   readonly draft: ReturnType<typeof useNewProperty>;
   readonly names: ReadonlyArray<string>;
-  readonly onSubmit: (event: FormEvent) => Promise<void>;
+  readonly onSubmit: (event: SubmitEvent) => Promise<void>;
 }) {
   const t = useT();
   const p = t.graph.props;
@@ -234,7 +234,7 @@ export function AddProperty({
     (key) => !taken.has(key),
   );
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     const key = draft.name.trim();
     if (key === "") {

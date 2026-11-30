@@ -11,8 +11,8 @@ import {
 
 import { useT } from "../i18n/I18n.tsx";
 
-export const YEAR = /^-?\d{1,4}$/;
-export const PART = /^\d{1,2}\.\d{1,2}$/;
+export const YEAR = /^-?\d{1,4}$/u;
+export const PART = /^\d{1,2}\.\d{1,2}$/u;
 
 export const blank = (value: string) => (value.trim() === "" ? null : value.trim());
 
@@ -74,10 +74,14 @@ const isDirectoryEntry = (entry: FileSystemEntry): entry is FileSystemDirectoryE
   entry.isDirectory;
 
 const fileOf = (entry: FileSystemFileEntry) =>
-  new Promise<File>((resolve, reject) => entry.file(resolve, reject));
+  new Promise<File>((resolve, reject) => {
+    entry.file(resolve, reject);
+  });
 
 const batchOf = (reader: FileSystemDirectoryReader) =>
-  new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+  new Promise<FileSystemEntry[]>((resolve, reject) => {
+    reader.readEntries(resolve, reject);
+  });
 
 const inOrder = <A, B>(
   items: ReadonlyArray<A>,
@@ -108,7 +112,7 @@ async function walkEntry(entry: FileSystemEntry): Promise<ReadonlyArray<File>> {
 export const droppedFiles = async (event: DragEvent): Promise<ReadonlyArray<File>> => {
   const items = [...event.dataTransfer.items];
   const entries = items
-    .map((item) => item.webkitGetAsEntry?.())
+    .map((item) => item.webkitGetAsEntry())
     .filter((entry): entry is FileSystemEntry => entry != null);
   if (entries.length === 0) return [...event.dataTransfer.files];
   return inOrder(entries, walkEntry);

@@ -6,6 +6,7 @@ import {
   ruleChecks,
   type ScoredCard,
 } from "@glose/contracts";
+import * as Schema from "effect/Schema";
 import { ChevronRight } from "lucide-react";
 import { useEffect, useRef } from "react";
 
@@ -135,6 +136,10 @@ export function AiChecksOff({ scores }: { readonly scores: ReadonlyArray<CardSco
 
 const JUDGE_AT_ONCE = 50;
 
+const decodeWaiting = Schema.decodeSync(
+  Schema.fromJsonString(Schema.Array(Schema.Tuple([Schema.String, Schema.String, Schema.String]))),
+);
+
 export function useJudgeShown(cards: ReadonlyArray<ScoredCard>) {
   const judge = useAtomSet(judgeCardsAtom, { mode: "promiseExit" });
   const running = useRef(new Set<string>());
@@ -146,7 +151,7 @@ export function useJudgeShown(cards: ReadonlyArray<ScoredCard>) {
   );
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- starts work on the server (the AI Checks) for what is on screen; no React state depends on it.
   useEffect(() => {
-    const wordings: Array<[string, string, string]> = JSON.parse(waiting);
+    const wordings = decodeWaiting(waiting);
     const fresh = wordings
       .map((wording) => ({ file: wording[0], key: JSON.stringify(wording) }))
       .filter(({ key }) => !running.current.has(key));

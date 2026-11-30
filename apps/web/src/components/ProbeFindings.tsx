@@ -12,7 +12,7 @@ import { useId, useState } from "react";
 
 import { useT } from "../i18n/I18n.tsx";
 import { advanceReadingAtom, sourceKeys } from "../state/vault.ts";
-import { VerdictIcon } from "./ProbeRows.tsx";
+import { VerdictIcon } from "./ProbeJudgment.tsx";
 import { followRow } from "./ProbeWhole.tsx";
 import { Flourish, Notice } from "./ui.tsx";
 
