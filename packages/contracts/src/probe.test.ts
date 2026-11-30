@@ -187,6 +187,14 @@ describe("choiceResult", () => {
   });
 });
 
+const choiceOf = (entry: SessionEntry | undefined) => {
+  assert(entry?._tag === "ProbeQuestion", `expected a question, got ${JSON.stringify(entry)}`);
+  return entry.choice;
+};
+
+const thinkingTexts = (entries: ReadonlyArray<SessionEntry>) =>
+  entries.flatMap((entry) => (entry._tag === "Thinking" ? [entry.text] : []));
+
 describe("publicEntries", () => {
   const choiceQuestion: SessionEntry = {
     _tag: "ProbeQuestion",
@@ -198,13 +206,12 @@ describe("publicEntries", () => {
   };
 
   it("keeps a choice question's key out until it is answered", () => {
-    const open = publicEntries([choiceQuestion])[0];
-    assert.deepStrictEqual(open?._tag === "ProbeQuestion" ? open.choice : null, {
+    assert.deepStrictEqual(choiceOf(publicEntries([choiceQuestion])[0]), {
       select: "one",
       options: ["A", "B"],
     });
     const answered = publicEntries([choiceQuestion, { ...answer(1), choice: [1] }])[0];
-    assert.deepInclude(answered?._tag === "ProbeQuestion" ? answered.choice : {}, { right: [0] });
+    assert.deepInclude(choiceOf(answered), { right: [0] });
   });
 
   it("keeps the AI's reasoning summaries since the last answer out, even before its question lands", () => {
@@ -224,8 +231,7 @@ describe("publicEntries", () => {
       { ...choiceQuestion, number: 2 },
     ]);
     assert.deepInclude(deeperAfterFinish[4], { text: "" });
-    const later = deeperAfterFinish[5];
-    assert.deepStrictEqual(later?._tag === "ProbeQuestion" ? later.choice : null, {
+    assert.deepStrictEqual(choiceOf(deeperAfterFinish[5]), {
       select: "one",
       options: ["A", "B"],
     });
@@ -241,10 +247,7 @@ describe("publicEntries", () => {
       { ...choiceQuestion, number: 2 },
       thinking("A hint without the answer."),
     ];
-    assert.deepStrictEqual(
-      publicEntries(entries).flatMap((entry) => (entry._tag === "Thinking" ? [entry.text] : [])),
-      ["Plan the topics.", "", ""],
-    );
+    assert.deepStrictEqual(thinkingTexts(publicEntries(entries)), ["Plan the topics.", "", ""]);
   });
 });
 
