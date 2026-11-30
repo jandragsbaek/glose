@@ -30,7 +30,7 @@ export interface CourseFileContent {
 }
 
 export const parseCourseFile = (markdown: string): Option.Option<CourseFileContent> => {
-  const match = FRONTMATTER.exec(markdown.replace(/\r\n?/g, "\n"));
+  const match = FRONTMATTER.exec(markdown.replaceAll(/\r\n?/gu, "\n"));
   if (match === null) return Option.none();
   return decodeFrontmatter(parseYaml(match[1] ?? "")).pipe(
     Option.flatMap((data) => {
@@ -43,7 +43,7 @@ export const parseCourseFile = (markdown: string): Option.Option<CourseFileConte
 };
 
 export const bodyOf = (markdown: string): string =>
-  FRONTMATTER.exec(markdown.replace(/\r\n?/g, "\n"))?.[2] ?? "";
+  FRONTMATTER.exec(markdown.replaceAll(/\r\n?/gu, "\n"))?.[2] ?? "";
 
 export const renderCourseFile = (course: CourseFile, body: string): string =>
   `---\n${Yaml.stringify({

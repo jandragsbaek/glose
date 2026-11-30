@@ -258,7 +258,7 @@ const asText = (value: PropertyValue): string =>
 
 const linkedNode = (value: PropertyValue, index: GraphIndex): GraphNode | undefined => {
   if (typeof value !== "string") return undefined;
-  const match = /^\s*\[\[([^[\]\n]+)\]\]\s*$/.exec(value);
+  const match = /^\s*\[\[([^[\]\n]+)\]\]\s*$/u.exec(value);
   if (match === null) return undefined;
   return index.byKey.get(linkKey(parseWikilink(match[1] ?? "").target));
 };
@@ -290,10 +290,17 @@ function FieldValue({
     if (draft === value) return;
     if (kind === "number") {
       const number = Number(draft);
-      if (draft.trim() === "" || !Number.isFinite(number)) return setDraft(value);
-      return onSave(number);
+      if (draft.trim() === "" || !Number.isFinite(number)) {
+        setDraft(value);
+        return;
+      }
+      onSave(number);
+      return;
     }
-    if (kind === "date" && draft === "") return setDraft(value);
+    if (kind === "date" && draft === "") {
+      setDraft(value);
+      return;
+    }
     onSave(draft);
   };
 

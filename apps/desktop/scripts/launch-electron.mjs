@@ -2,10 +2,9 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
-import * as NodeURL from "node:url";
 
 const require = NodeModule.createRequire(import.meta.url);
-const desktopDir = NodePath.resolve(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)), "..");
+const desktopDir = NodePath.resolve(import.meta.dirname, "..");
 const electronDir = NodePath.dirname(require.resolve("electron/package.json"));
 
 if (!NodeFS.existsSync(NodePath.join(electronDir, "path.txt"))) {
@@ -23,7 +22,12 @@ if (isDev) {
   env.GLOSE_DEV_SERVER_URL ??= `http://localhost:${process.env.PORT ?? "5183"}`;
 }
 
-const child = NodeChildProcess.spawn(require("electron"), [".", ...electronArgs], {
+const binaryPath = (resolved) => {
+  if (typeof resolved !== "string") throw new Error("electron did not resolve to its binary");
+  return resolved;
+};
+
+const child = NodeChildProcess.spawn(binaryPath(require("electron")), [".", ...electronArgs], {
   cwd: desktopDir,
   env,
   stdio: "inherit",

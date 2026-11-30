@@ -36,10 +36,10 @@ describe("webLinkTarget", () => {
 describe("linkedText", () => {
   it("writes the words with the new address, and keeps an autolink's own form", () => {
     const link = at(DOC, DOC.indexOf("post"));
-    if (link === null) throw new Error("no link");
+    assert.isNotNull(link);
     assert.strictEqual(linkedText(link, "https://y.dk", link.words), "[the post](https://y.dk)");
     const auto = at("<https://x.com>", 3);
-    if (auto === null) throw new Error("no autolink");
+    assert.isNotNull(auto);
     assert.strictEqual(linkedText(auto, "https://y.dk", auto.words), "<https://y.dk>");
   });
 });

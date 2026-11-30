@@ -13,11 +13,11 @@ export interface VideoDraft {
 
 export const NO_VIDEO: VideoDraft = { link: "", file: null, keepFile: false };
 
-const WEB_LINK = /^https?:\/\/[^\s/$.?#][^\s]*$/i;
+const WEB_LINK = /^[Hh][Tt][Tt][Pp][Ss]?:\/\/[^\s/$.?#][^\s]*$/u;
 
 export const videoLinkOf = (text: string): string | null => {
   const trimmed = text.trim();
-  const link = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  const link = /^[A-Za-z][A-Za-z0-9+.-]*:/u.test(trimmed) ? trimmed : `https://${trimmed}`;
   return WEB_LINK.test(link) && link.includes(".") ? link : null;
 };
 

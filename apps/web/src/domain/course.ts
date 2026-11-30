@@ -32,7 +32,7 @@ export interface Shelf {
 export const weekDay = (
   part: string | null,
 ): { readonly week: number; readonly day: number } | null => {
-  const match = /^(\d{1,2})\.(\d{1,2})$/.exec(part ?? "");
+  const match = /^(\d{1,2})\.(\d{1,2})$/u.exec(part ?? "");
   if (match === null) return null;
   const week = Number(match[1]);
   const day = Number(match[2]);

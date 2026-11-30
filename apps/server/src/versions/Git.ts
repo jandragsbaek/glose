@@ -10,7 +10,7 @@ export class GitFailed extends Data.TaggedError("GitFailed")<{
   readonly stderr: string;
 }> {}
 
-export class GitMissing extends Data.TaggedError("GitMissing")<{}> {}
+export class GitMissing extends Data.TaggedError("GitMissing") {}
 
 export interface RunOptions {
   readonly timeoutMs?: number;
@@ -31,7 +31,7 @@ export class Git extends Context.Service<
 const LOCAL_TIMEOUT_MS = 30_000;
 const MAX_OUTPUT = 32 * 1024 * 1024;
 
-const REPOSITORY_VARIABLES = [
+const REPOSITORY_VARIABLES = new Set([
   "GIT_DIR",
   "GIT_WORK_TREE",
   "GIT_INDEX_FILE",
@@ -40,15 +40,16 @@ const REPOSITORY_VARIABLES = [
   "GIT_COMMON_DIR",
   "GIT_NAMESPACE",
   "GIT_PREFIX",
-];
+]);
 
 export const environment = (
   base: NodeJS.ProcessEnv,
   extra: Readonly<Record<string, string>> = {},
   config: Readonly<Record<string, string>> = {},
 ): NodeJS.ProcessEnv => {
-  const env: NodeJS.ProcessEnv = { ...base, ...extra };
-  for (const name of REPOSITORY_VARIABLES) delete env[name];
+  const env: NodeJS.ProcessEnv = Object.fromEntries(
+    Object.entries({ ...base, ...extra }).filter(([name]) => !REPOSITORY_VARIABLES.has(name)),
+  );
   const count = Number(env["GIT_CONFIG_COUNT"] ?? 0);
   let index = Number.isNaN(count) ? 0 : count;
   for (const [key, value] of Object.entries(config)) {
@@ -79,9 +80,13 @@ export const make = (extraEnv: Readonly<Record<string, string>> = {}) =>
             encoding: "utf8",
           },
           (error, stdout, stderr) => {
-            if (error === null) return resume(Effect.succeed(stdout));
+            if (error === null) {
+              resume(Effect.succeed(stdout));
+              return;
+            }
             if (error.code === "ENOENT") {
-              return resume(Effect.fail(new GitMissing()));
+              resume(Effect.fail(new GitMissing()));
+              return;
             }
             const code = typeof error.code === "number" ? error.code : null;
             resume(

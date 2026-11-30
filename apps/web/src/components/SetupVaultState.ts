@@ -3,7 +3,7 @@ import type { Language, VaultFolderAction, VaultRemoteUnavailableReason } from "
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import { type FormEvent, useRef, useState } from "react";
+import { type SubmitEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
 import { folderIn, lastName, parentOf } from "../domain/folderPlace.ts";
@@ -117,12 +117,16 @@ export function useOpenVault({
   const { action, folder, setError } = choice;
   const { remote, setRemoteError } = remoteChoice;
   const cloning = action === "clone";
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    if (cloning && remote === null) return setRemoteError("missing");
+    if (cloning && remote === null) {
+      setRemoteError("missing");
+      return;
+    }
     if (folder.trim() === "") {
       flushSync(() => setError("needed"));
-      return focusFolder();
+      focusFolder();
+      return;
     }
     setBusy(true);
     onBusy(true);
@@ -135,12 +139,14 @@ export function useOpenVault({
     onBusy(false);
     if (Exit.isSuccess(exit)) {
       setBusy(false);
-      return onVault(exit.value);
+      onVault(exit.value);
+      return;
     }
     const remoteFailure = remoteFailureOf(exit);
     if (remoteFailure !== null) {
       setBusy(false);
-      return setRemoteError(remoteFailure);
+      setRemoteError(remoteFailure);
+      return;
     }
     const failure = Cause.findErrorOption(exit.cause);
     flushSync(() => {

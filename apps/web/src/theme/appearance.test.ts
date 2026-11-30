@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, assert, describe, expect, it, vi } from "vite-plus/test";
 
 const KEY = "glose:appearance";
 
@@ -59,7 +59,10 @@ const browser = (
   };
 };
 
-const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+const settle = () =>
+  new Promise<void>((resolve) => {
+    queueMicrotask(resolve);
+  });
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -77,7 +80,9 @@ describe("chooseAppearance", () => {
     await settle();
     page.finishTransitions();
 
-    expect(JSON.parse(page.stored.get(KEY) ?? "null")).toEqual({ theme: "sepia", mode: "dark" });
+    const stored = page.stored.get(KEY);
+    assert(stored !== undefined, "the choice was not stored");
+    expect(JSON.parse(stored)).toEqual({ theme: "sepia", mode: "dark" });
     expect(page.root.dataset).toEqual({ theme: "sepia", appearance: "dark" });
   });
 

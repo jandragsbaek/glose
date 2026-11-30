@@ -11,7 +11,7 @@ import type { Course, FromFiles, Origin } from "./CourseFields.tsx";
 import type { Lesson } from "./LessonTable.tsx";
 
 export const pathOf = (file: File) => {
-  const relative = (file as File & { readonly webkitRelativePath?: string }).webkitRelativePath;
+  const relative = (file as Partial<Pick<File, "webkitRelativePath">>).webkitRelativePath;
   return relative === undefined || relative === "" ? file.name : relative;
 };
 

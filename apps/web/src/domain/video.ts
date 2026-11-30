@@ -9,9 +9,9 @@ export interface Cue {
   readonly at: number;
 }
 
-const MARKDOWN_MARKS = /[*_`#>]+/g;
-const WIKILINK = /!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g;
-const LINK = /\[([^\]]*)\]\([^)]*\)/g;
+const MARKDOWN_MARKS = /[*_`#>]+/gu;
+const WIKILINK = /!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/gu;
+const LINK = /\[([^\]]*)\]\([^)]*\)/gu;
 
 export const withoutStamps = (notes: string, videoId: string | null): string => {
   let out = "";
@@ -27,18 +27,18 @@ export const notesWordCount = (notes: string, videoId: string | null): number =>
   wordCount(withoutStamps(notes, videoId));
 
 const wordsAfter = (notes: string, stamp: Stamp, next: Stamp | undefined) => {
-  const start = stamp.end + (/^\s*/.exec(notes.slice(stamp.end))?.[0].length ?? 0);
-  const blank = /\n[ \t]*\n/.exec(notes.slice(start));
+  const start = stamp.end + (/^\s*/u.exec(notes.slice(stamp.end))?.[0].length ?? 0);
+  const blank = /\n[ \t]*\n/u.exec(notes.slice(start));
   const end = Math.min(
     blank === null ? notes.length : start + blank.index,
     next === undefined ? notes.length : next.start,
   );
   return notes
     .slice(Math.min(start, end), end)
-    .replace(WIKILINK, (_, name: string, shown?: string) => shown ?? name)
-    .replace(LINK, "$1")
-    .replace(MARKDOWN_MARKS, "")
-    .replace(/\s+/g, " ")
+    .replaceAll(WIKILINK, (_, name: string, shown?: string) => shown ?? name)
+    .replaceAll(LINK, "$1")
+    .replaceAll(MARKDOWN_MARKS, "")
+    .replaceAll(/\s+/gu, " ")
     .trim();
 };
 

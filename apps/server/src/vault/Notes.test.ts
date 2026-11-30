@@ -122,8 +122,9 @@ it.layer(NodeServices.layer)("Notes.save", (it) => {
             );
             const graph = yield* readGraph(folder);
             const note = graph.nodes.find((node) => node.id === MINE);
-            assert.isFalse(note?.aiText);
-            assert.isFalse(note?.aiTitle);
+            assert.isDefined(note);
+            assert.isFalse(note.aiText);
+            assert.isFalse(note.aiTitle);
             assert.deepStrictEqual(graph.links, [{ from: "Rules beat willpower", to: MINE }]);
           }),
       ),
@@ -175,9 +176,10 @@ it.layer(NodeServices.layer)("Notes.save", (it) => {
 
         assert.strictEqual(saved, AI_TITLE);
         const note = (yield* readGraph(folder)).nodes[0];
-        assert.isTrue(note?.aiText);
-        assert.isTrue(note?.aiTitle);
-        assert.isNull(note?.page);
+        assert.isDefined(note);
+        assert.isTrue(note.aiText);
+        assert.isTrue(note.aiTitle);
+        assert.isNull(note.page);
       }),
     ),
   );

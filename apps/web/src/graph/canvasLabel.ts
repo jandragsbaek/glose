@@ -1,5 +1,6 @@
-import { type Box, overlaps, wrapWords } from "./canvasGeometry.ts";
+import { type Box, labelCenter, overlaps, wrapWords } from "./canvasGeometry.ts";
 import type { Pen } from "./canvasPalette.ts";
+import { STOP_HEIGHT } from "./canvasTrail.ts";
 import type { LayoutNode } from "./layout.ts";
 
 export const NOTE_FONT = '500 12px "Public Sans", system-ui, sans-serif';
@@ -100,4 +101,35 @@ export const placeLabels = (
     placed.push(item.box);
     item.draw();
   }
+};
+
+export interface LabelAnchor {
+  readonly sx: number;
+  readonly sy: number;
+  readonly radius: number;
+  readonly mayFlip: boolean;
+}
+
+export interface LabelRoom {
+  readonly keepClear: ReadonlyArray<Box>;
+  readonly taken: ReadonlyArray<Box>;
+  readonly width: number;
+  readonly height: number;
+}
+
+export const labelTop = (
+  anchor: LabelAnchor,
+  size: { readonly width: number; readonly height: number },
+  room: LabelRoom,
+): number => {
+  const { sx, sy, radius } = anchor;
+  const { width, height } = size;
+  const fits = (at: number) => {
+    const cx = labelCenter({ sx, width, top: at, bottom: at + height }, room.keepClear, room.width);
+    const box = { left: cx - width / 2, right: cx + width / 2, top: at, bottom: at + height };
+    return at + height <= room.height - 2 && !room.taken.some((other) => overlaps(other, box));
+  };
+  const below = sy + radius + 4;
+  const above = Math.max(2, sy - radius - 16 - STOP_HEIGHT - height);
+  return anchor.mayFlip && !fits(below) && fits(above) ? above : below;
 };

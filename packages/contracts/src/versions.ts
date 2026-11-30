@@ -29,7 +29,7 @@ export type VersionsStatus = typeof VersionsStatus.Type;
 export const EndDay = Schema.Struct({ summary: Schema.String });
 export type EndDay = typeof EndDay.Type;
 
-export const GITHUB_REPOSITORY_NAME = /^[A-Za-z0-9._-]{1,100}$/;
+export const GITHUB_REPOSITORY_NAME = /^[A-Za-z0-9._-]{1,100}$/u;
 
 export const DEFAULT_BACKUP_REPOSITORY = "glose-vault";
 

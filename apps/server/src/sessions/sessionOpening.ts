@@ -93,7 +93,7 @@ export const newSession = Effect.fn("Sessions.newSession")(function* (
   subject: string,
 ) {
   const created = yield* Clock.currentTimeMillis;
-  const stamp = new Date(created).toISOString().replace(/[:.]/g, "-");
+  const stamp = new Date(created).toISOString().replaceAll(/[:.]/gu, "-");
   const record: SessionRecord = {
     version: 2,
     id: `${stamp}-${NodeCrypto.randomBytes(3).toString("hex")}`,

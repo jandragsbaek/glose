@@ -1,13 +1,24 @@
 import { assert, describe, it } from "@effect/vitest";
 
 import { parseArticle } from "./article.ts";
-import { findInArticle, markPassage, removePassage, setPassageWords } from "./articleEdit.ts";
+import {
+  findInArticle,
+  markPassage,
+  type PassageEdit,
+  removePassage,
+  setPassageWords,
+} from "./articleEdit.ts";
 import { articleBody } from "./articleInline.ts";
 
 const unitPlain = (markdown: string, n: number) => {
   const unit = parseArticle(markdown).units[n - 1];
   assert.isDefined(unit);
   return unit.plain;
+};
+
+const edited = (edit: PassageEdit) => {
+  assert(edit._tag === "Edited", `expected an edit, got ${JSON.stringify(edit)}`);
+  return edit;
 };
 
 const LESSON = `---
@@ -80,13 +91,13 @@ describe("Passages", () => {
   it("marks words in a paragraph and keeps the rest of the file", () => {
     const plain = unitPlain(LESSON, 2);
     const start = plain.indexOf("A chunk");
-    const edit = markPassage(LESSON, {
-      paragraph: 2,
-      start,
-      end: start + "A chunk that is too small".length,
-    });
-    assert.strictEqual(edit._tag, "Edited");
-    if (edit._tag !== "Edited") return;
+    const edit = edited(
+      markPassage(LESSON, {
+        paragraph: 2,
+        start,
+        end: start + "A chunk that is too small".length,
+      }),
+    );
     assert.include(edit.markdown, "embedded. ==A chunk that is too small== loses");
     assert.strictEqual(edit.passage, "2.1");
     assert.strictEqual(passageText(edit.markdown, "2.1")?.text, "A chunk that is too small");
@@ -96,26 +107,23 @@ describe("Passages", () => {
     const plain = unitPlain(LESSON, 2);
     const start = plain.indexOf("hunks");
     const end = plain.indexOf("context") + "context".length;
-    const edit = markPassage(LESSON, { paragraph: 2, start, end });
-    assert.strictEqual(edit._tag, "Edited");
-    if (edit._tag !== "Edited") return;
+    const edit = edited(markPassage(LESSON, { paragraph: 2, start, end }));
     assert.include(edit.markdown, "into ==**chunks** before");
     assert.include(edit.markdown, "loses\nthe context== that");
   });
 
   it("marks inside a list item and a quote", () => {
-    const item = markPassage(LESSON, { paragraph: 3, start: 0, end: "Split on headings".length });
-    assert.strictEqual(item._tag, "Edited");
-    if (item._tag === "Edited") assert.include(item.markdown, "- ==Split on headings== first.");
-    const quote = markPassage(LESSON, { paragraph: 6, start: 4, end: 12 });
-    assert.strictEqual(quote._tag, "Edited");
-    if (quote._tag === "Edited") assert.include(quote.markdown, "> And ==a second== one.");
+    const item = edited(
+      markPassage(LESSON, { paragraph: 3, start: 0, end: "Split on headings".length }),
+    );
+    assert.include(item.markdown, "- ==Split on headings== first.");
+    const quote = edited(markPassage(LESSON, { paragraph: 6, start: 4, end: 12 }));
+    assert.include(quote.markdown, "> And ==a second== one.");
   });
 
   it("widens a selection that cuts a word to the whole word", () => {
-    const edit = markPassage(LESSON, { paragraph: 1, start: 4, end: 13 });
-    assert.strictEqual(edit._tag, "Edited");
-    if (edit._tag === "Edited") assert.include(edit.markdown, "A ==language model== answers");
+    const edit = edited(markPassage(LESSON, { paragraph: 1, start: 4, end: 13 }));
+    assert.include(edit.markdown, "A ==language model== answers");
   });
 
   it("maps a selection in a paragraph with quote marks to the same words", () => {
@@ -124,17 +132,12 @@ describe("Passages", () => {
     const plain = unitPlain(text, 1);
     const start = plain.indexOf('"Memory"');
     const end = plain.indexOf("with.") + "with.".length;
-    const edit = markPassage(text, { paragraph: 1, start, end });
-    assert.strictEqual(edit._tag, "Edited");
-    if (edit._tag === "Edited") {
-      assert.include(edit.markdown, 'titled =="Memory" holds nothing you can argue with.== A note');
-    }
+    const edit = edited(markPassage(text, { paragraph: 1, start, end }));
+    assert.include(edit.markdown, 'titled =="Memory" holds nothing you can argue with.== A note');
   });
 
   it("refuses an overlap and an empty stretch", () => {
-    const first = markPassage(LESSON, { paragraph: 1, start: 0, end: 10 });
-    assert.strictEqual(first._tag, "Edited");
-    if (first._tag !== "Edited") return;
+    const first = edited(markPassage(LESSON, { paragraph: 1, start: 0, end: 10 }));
     assert.deepStrictEqual(markPassage(first.markdown, { paragraph: 1, start: 5, end: 20 }), {
       _tag: "Refused",
       reason: "overlap",
@@ -146,21 +149,17 @@ describe("Passages", () => {
   });
 
   it("keeps the user's words as a footnote and removes both on unmark", () => {
-    const marked = markPassage(LESSON, { paragraph: 1, start: 2, end: 16 });
-    if (marked._tag !== "Edited") assert.fail("not marked");
-    const worded = setPassageWords(marked.markdown, "1.1", "Like notes:\none idea each.");
-    if (worded._tag !== "Edited") assert.fail("no words");
+    const marked = edited(markPassage(LESSON, { paragraph: 1, start: 2, end: 16 }));
+    const worded = edited(setPassageWords(marked.markdown, "1.1", "Like notes:\none idea each."));
     assert.include(worded.markdown, "==language model==[^glose-1]");
     assert.include(worded.markdown, "[^glose-1]: Like notes:\n    one idea each.\n");
     assert.strictEqual(passageText(worded.markdown, "1.1")?.words, "Like notes:\none idea each.");
 
-    const changed = setPassageWords(worded.markdown, "1.1", "Shorter.");
-    if (changed._tag !== "Edited") assert.fail("not changed");
+    const changed = edited(setPassageWords(worded.markdown, "1.1", "Shorter."));
     assert.strictEqual(passageText(changed.markdown, "1.1")?.words, "Shorter.");
     assert.notInclude(changed.markdown, "one idea each");
 
-    const removed = removePassage(changed.markdown, "1.1");
-    if (removed._tag !== "Edited") assert.fail("not removed");
+    const removed = edited(removePassage(changed.markdown, "1.1"));
     assert.strictEqual(removed.markdown, LESSON);
   });
 

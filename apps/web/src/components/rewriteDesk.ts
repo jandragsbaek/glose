@@ -154,8 +154,8 @@ function useNoteWriter() {
       ...(renamed ? READING_LIST_KEYS.lists : []),
     ];
     return quotes.length === 0 && links.length === 0
-      ? await save({ payload: note, reactivityKeys: keys })
-      : await extend({
+      ? save({ payload: note, reactivityKeys: keys })
+      : extend({
           payload: {
             note,
             session,

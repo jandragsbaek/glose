@@ -1,18 +1,34 @@
 import { assert, describe, it } from "@effect/vitest";
 
-import { parseNoteText } from "./noteText.ts";
+import { type Block, type Inline, parseNoteText } from "./noteText.ts";
 
 const withoutOffsets = (value: unknown): unknown =>
   JSON.parse(JSON.stringify(value, (key, field: unknown) => (key === "at" ? undefined : field)));
+
+const paragraphInlines = (block: Block | undefined): ReadonlyArray<Inline> => {
+  assert(block?.kind === "paragraph", "expected a paragraph");
+  return block.inlines;
+};
+
+const inlinesOf = (block: Block | undefined): ReadonlyArray<Inline> => {
+  if (block?.kind === "list") {
+    const [first] = block.items;
+    assert.isDefined(first);
+    return first.inlines;
+  }
+  assert(block?.kind === "heading" || block?.kind === "paragraph", "expected text");
+  return block.inlines;
+};
+
+const shownText = (part: Inline): string =>
+  part.kind === "text" || part.kind === "code" ? part.text : part.kind;
 
 describe("parseNoteText", () => {
   it("shows research footnotes as numbers, each definition its own paragraph", () => {
     const blocks = parseNoteText(
       "It works.[^q1]\n\n[^q1]: “Words” [[Web 2024 A page]], ¶ 2\n\n[^q2]: “More words” [[Web 2024 A page]], ¶ 5",
     );
-    const kinds = blocks.map((block) =>
-      block.kind === "paragraph" ? block.inlines.map((part) => part.kind) : [],
-    );
+    const kinds = blocks.map((block) => paragraphInlines(block).map((part) => part.kind));
     assert.deepStrictEqual(kinds, [
       ["text", "note"],
       ["note", "text", "link", "text"],
@@ -22,27 +38,20 @@ describe("parseNoteText", () => {
 
   it("keeps a colon after a marker in the text, and markers in code or escaped as written", () => {
     const [block] = parseNoteText("The finding matters[^q1]: it holds. `[^q2]` and \\[^q3].");
-    const parts = block?.kind === "paragraph" ? block.inlines : [];
-    assert.deepStrictEqual(
-      parts.map((part) => (part.kind === "text" || part.kind === "code" ? part.text : part.kind)),
-      ["The finding matters", "note", ": it holds. ", "[^q2]", " and \\[^q3]."],
-    );
+    assert.deepStrictEqual(paragraphInlines(block).map(shownText), [
+      "The finding matters",
+      "note",
+      ": it holds. ",
+      "[^q2]",
+      " and \\[^q3].",
+    ]);
     const [item, heading, code] = parseNoteText(
       "- [^q1]: a list item\n\n## [^q1]: A heading\n\nSee ``[^q1]`` here.",
     );
-    const texts = (block: typeof item) => {
-      if (block?.kind === "list") {
-        const [first] = block.items;
-        assert.isDefined(first);
-        return first.inlines;
-      }
-      if (block?.kind === "heading" || block?.kind === "paragraph") return block.inlines;
-      return [];
-    };
-    assert.include(JSON.stringify(texts(item)), ": a list item");
-    assert.include(JSON.stringify(texts(heading)), ": A heading");
+    assert.include(JSON.stringify(inlinesOf(item)), ": a list item");
+    assert.include(JSON.stringify(inlinesOf(heading)), ": A heading");
     assert.deepStrictEqual(
-      texts(code).map((part) => part.kind),
+      inlinesOf(code).map((part) => part.kind),
       ["text", "code", "text"],
     );
   });

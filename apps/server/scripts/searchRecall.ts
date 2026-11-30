@@ -34,7 +34,7 @@ const withoutLinksTo = (body: string, key: string) =>
     linkKey(parseWikilink(inner).target) === key ? "" : whole,
   );
 const withoutLinks = (body: string) =>
-  body.replace(WIKILINK, "").replace(/^(Related|Se også):.*$/gim, "");
+  body.replace(WIKILINK, "").replaceAll(/^(Related|Se også):.*$/gimu, "");
 
 const otherEnd = (link: (typeof view.links)[number], id: string): Array<string> => {
   if (link.from === id) return [link.to];
@@ -50,11 +50,15 @@ const neighbours = (id: string) =>
   );
 
 /* oxlint-disable eslint/no-bitwise -- mulberry32 mixes bits, so one seed always picks the same sample */
-const seededRandom = (state: number) => () => {
-  state = (state + 0x6d2b79f5) | 0;
-  let t = Math.imul(state ^ (state >>> 15), 1 | state);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+const seededRandom = (seed: number) => {
+  let state = seed;
+  return () => {
+    // oxlint-disable-next-line unicorn/prefer-math-trunc -- `| 0` wraps the sum to 32 bits; Math.trunc does not
+    state = (state + 0x6d2b79f5) | 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 };
 /* oxlint-enable eslint/no-bitwise */
 

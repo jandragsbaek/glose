@@ -57,7 +57,7 @@ export const renderNoteFile = (note: NoteFileContent, today: string): string => 
       ? []
       : [
           (note.footnotes ?? [])
-            .map(({ label, text }) => `[^${label}]: ${text.replace(/\s+/g, " ").trim()}`)
+            .map(({ label, text }) => `[^${label}]: ${text.replaceAll(/\s+/gu, " ").trim()}`)
             .join("\n\n"),
         ]),
   ];
@@ -113,8 +113,8 @@ export const editNoteFile = (markdown: string, edit: NoteEdit): string | null =>
   if (parsed === null) return null;
   const { frontmatter, set } = parsed;
   const body = edit.body
-    .replace(/\r\n?/g, "\n")
-    .replace(/^(?:[ \t]*\n)+/, "")
+    .replaceAll(/\r\n?/gu, "\n")
+    .replace(/^(?:[ \t]*\n)+/u, "")
     .trimEnd();
   if (edit.keepPage !== true) set("page", edit.page === null ? null : pageValue(edit.page));
   set("ai", edit.aiTitle || edit.aiNote || hasAiCallout(body) ? true : null);

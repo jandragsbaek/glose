@@ -11,9 +11,9 @@ import { AiText } from "./NoteText.tsx";
 const LEAVE_MS = 380;
 
 const motionDone = () =>
-  new Promise<void>((done) =>
-    setTimeout(done, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : LEAVE_MS),
-  );
+  new Promise<void>((done) => {
+    setTimeout(done, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : LEAVE_MS);
+  });
 
 const failsFirst = (a: Check, b: Check) => {
   if (a.verdict === b.verdict) return 0;

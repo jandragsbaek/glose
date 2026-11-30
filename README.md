@@ -127,3 +127,16 @@ The lint rules and presets come from
 [`@jandragsbaek/oxlint-plugin`](https://github.com/jandragsbaek/oxlint-plugin), which is adapted
 from T3 Code under its MIT license. A rule learned here goes into that package, so other
 projects get it too.
+
+On top of the `tigerStyle` preset, `vite.config.ts` turns on Oxlint's `pedantic` category and some
+single rules from `restriction` (such as `complexity` at 20). The rules in `vite.config.ts` that are
+set to `off` conflict with Effect or React forms, or repeat a rule that a preset already has. For
+example, `no-redeclare` rejects a Schema and its type with the same name. `unicorn/throw-new-error`
+rewrites `Schema.TaggedError`. `unicorn/no-useless-undefined` conflicts with `consistent-return`.
+`unicorn/prefer-top-level-await` reads `Effect.catch` as a Promise `catch`, and
+`typescript/no-invalid-void-type` rejects `void` type arguments such as `FiberHandle.make<void,
+never>()`. `unicorn/prefer-query-selector` would trade `getElementById` for selectors that need
+`CSS.escape` on `useId()` ids. `react-hooks/rules-of-hooks` reads Effect's `Service.use` as a React
+Hook. `unicorn/no-array-callback-reference` rejects point-free Effect calls such as
+`Effect.flatMap(decode)`. `unicorn/no-useless-switch-case` rejects the `case` lines that
+`switch-exhaustiveness-check` needs. Oxlint's other `style` and `restriction` rules stay off.

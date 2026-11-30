@@ -19,9 +19,62 @@ interface SampleWords {
   readonly "link-counts": Weighted<number>;
 }
 
-const WORDS: SampleWords = JSON.parse(
-  NodeFS.readFileSync(NodePath.join(import.meta.dirname, "sample-words.json"), "utf8"),
-);
+const isList = (value: unknown): value is ReadonlyArray<unknown> => Array.isArray(value);
+
+const isStrings = (value: unknown): value is ReadonlyArray<string> =>
+  isList(value) && value.every((item) => typeof item === "string");
+
+const isWeighted = <T>(
+  value: unknown,
+  isItem: (item: unknown) => item is T,
+): value is Weighted<T> =>
+  isList(value) &&
+  value.every(
+    (pair) => isList(pair) && pair.length === 2 && isItem(pair[0]) && typeof pair[1] === "number",
+  );
+
+const isTopic = (value: unknown): value is SampleWords["topics"][number] =>
+  typeof value === "object" &&
+  value !== null &&
+  "topic" in value &&
+  typeof value.topic === "string" &&
+  "nouns" in value &&
+  isStrings(value.nouns);
+
+const STRING_LISTS = [
+  "predicates",
+  "openings",
+  "middles",
+  "fillers",
+  "book-titles",
+  "families",
+  "givens",
+  "publishers",
+] as const;
+
+const isSampleWords = (value: unknown): value is SampleWords => {
+  if (typeof value !== "object" || value === null) return false;
+  const field = (key: keyof SampleWords): unknown => Reflect.get(value, key);
+  const topics = field("topics");
+  return (
+    isList(topics) &&
+    topics.every(isTopic) &&
+    STRING_LISTS.every((key) => isStrings(field(key))) &&
+    isWeighted(field("reading-steps"), (item) => typeof item === "string") &&
+    isWeighted(field("growths"), (item) => typeof item === "string") &&
+    isWeighted(field("link-counts"), (item) => typeof item === "number")
+  );
+};
+
+const readSampleWords = (): SampleWords => {
+  const words: unknown = JSON.parse(
+    NodeFS.readFileSync(NodePath.join(import.meta.dirname, "sample-words.json"), "utf8"),
+  );
+  if (!isSampleWords(words)) throw new Error("sample-words.json does not hold the sample words");
+  return words;
+};
+
+const WORDS = readSampleWords();
 const TOPICS = WORDS.topics;
 const PREDICATES = WORDS.predicates;
 const OPENINGS = WORDS.openings;
@@ -67,7 +120,7 @@ interface Pools {
   readonly everywhere: SampleNote[];
 }
 
-/* oxlint-disable eslint/no-bitwise -- mulberry32 mixes bits, so one seed always makes the same Vault */
+/* oxlint-disable eslint/no-bitwise, unicorn/prefer-math-trunc -- mulberry32 mixes bits and wraps with `| 0` (Math.trunc does not wrap), so one seed always makes the same Vault */
 const mulberry32 = (start: number) => {
   let seed = start;
   return () => {
@@ -89,10 +142,10 @@ const topicAt = (index: number) => {
 const isPlural = (noun: string) => {
   const head =
     noun
-      .split(/ (?:of|in|for) /)[0]
+      .split(/ (?:of|in|for) /u)[0]
       ?.split(" ")
       .pop() ?? "";
-  return /[^su]s$/.test(head);
+  return /[^su]s$/u.test(head);
 };
 const agree = (noun: string, predicate: string) => {
   if (!isPlural(noun)) return predicate;
@@ -103,9 +156,9 @@ const agree = (noun: string, predicate: string) => {
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const titleCase = (text: string) => text.split(" ").map(capital).join(" ");
 const fill = (template: string, words: Readonly<Record<string, string>>) =>
-  template.replace(/\{(\w+)\}/g, (_, key: string) => {
+  template.replaceAll(/\{(\w+)\}/gu, (_, key: string) => {
     const exact = words[key];
-    return exact === undefined ? capital(words[key.toLowerCase()] ?? "") : exact;
+    return exact ?? capital(words[key.toLowerCase()] ?? "");
   });
 
 export const countOption = <T extends number | null>(
@@ -205,7 +258,7 @@ const poolFor = (roll: number, { local, nearby, everywhere }: Pools) => {
 const linkNote = (gen: Generator, note: SampleNote, pools: Pools) => {
   const { random, pick, weighted } = gen;
   const wanted = weighted(LINK_COUNTS);
-  for (let n = 0, guard = 0; n < wanted && guard < wanted * 6; guard++) {
+  for (let guard = 0, n = 0; n < wanted && guard < wanted * 6; guard++) {
     const pool = poolFor(random(), pools);
     if (pool.length === 0) continue;
     const target = pick(pool);
@@ -242,7 +295,7 @@ const makeNotes = (gen: Generator, sources: ReadonlyArray<SampleSource>, count: 
   return notes;
 };
 
-const yamlText = (value: string) => (/^[\w .,-]+$/.test(value) ? value : JSON.stringify(value));
+const yamlText = (value: string) => (/^[\w .,-]+$/u.test(value) ? value : JSON.stringify(value));
 
 const noteParagraphs = (gen: Generator, note: SampleNote, words: () => Record<string, string>) => {
   const { random, pick } = gen;
@@ -341,7 +394,7 @@ const writePassages = (
   for (let n = 0; n < count; n++) {
     const page = 1 + Math.floor(random() * 320);
     const words = fill(pick(FILLERS), { a: pick(nouns), c: pick(nouns), d: pick(nouns) });
-    const name = `${source.name} p. ${page} ${words.split(" ").slice(0, 6).join(" ").replace(/[.,:]/g, "")}`;
+    const name = `${source.name} p. ${page} ${words.split(" ").slice(0, 6).join(" ").replaceAll(/[.,:]/gu, "")}`;
     const file = NodePath.join(passageFolder, `${name}.md`);
     if (NodeFS.existsSync(file)) continue;
     const mine =

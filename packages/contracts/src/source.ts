@@ -154,7 +154,7 @@ export type SourceFootprint = typeof SourceFootprint.Type;
 export const SetReadingPlace = Schema.Struct({ id: Schema.String, place: Schema.Int });
 
 export const WebLink = Schema.Trim.pipe(
-  Schema.check(Schema.isPattern(/^https?:\/\/[^\s/$.?#][^\s]*$/i)),
+  Schema.check(Schema.isPattern(/^[Hh][Tt][Tt][Pp][Ss]?:\/\/[^\s/$.?#][^\s]*$/u)),
 );
 
 export const ImportText = Schema.Struct({
@@ -187,7 +187,7 @@ export const COURSE_VIDEOS_DIR = "Course videos";
 export const COURSE_VIDEO_TYPES = ["mp4", "m4v", "webm", "mov", "ogv"] as const;
 
 export const courseVideoExtension = (name: string): string | null => {
-  const extension = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? null;
+  const extension = /\.([a-z0-9]+)$/iu.exec(name)?.[1]?.toLowerCase() ?? null;
   return extension !== null && (COURSE_VIDEO_TYPES as ReadonlyArray<string>).includes(extension)
     ? extension
     : null;

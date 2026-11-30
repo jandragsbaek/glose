@@ -33,12 +33,12 @@ const placesOf = (text: string, find: RegExp) =>
 
 const MARKS = /[*_]/gu;
 
-const unmarked = (text: string) => text.replace(MARKS, "");
+const unmarked = (text: string) => text.replaceAll(MARKS, "");
 
 const looseTry = (shown: string) =>
   new RegExp(
     Array.from(unmarked(shown))
-      .map((char) => char.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"))
+      .map((char) => char.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&"))
       .join("[*_]{0,3}"),
     "gu",
   );

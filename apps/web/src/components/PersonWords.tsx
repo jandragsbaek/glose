@@ -17,8 +17,8 @@ const SAVE_AFTER_MS = 700;
 
 const asWritten = (text: string) =>
   text
-    .replace(/\r\n?/g, "\n")
-    .replace(/^(?:[ \t]*\n)+/, "")
+    .replaceAll(/\r\n?/gu, "\n")
+    .replace(/^(?:[ \t]*\n)+/u, "")
     .trimEnd();
 
 type SaveState = "idle" | "saving" | "saved" | "failed";

@@ -1,4 +1,4 @@
-import { type SourceDetails } from "@glose/contracts";
+import type { SourceDetails } from "@glose/contracts";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

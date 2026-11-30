@@ -122,12 +122,12 @@ export class Sources extends Context.Service<
 
 const MARKDOWN = ".md";
 
-const FIRST_KIND = /^glose:[ \t]*([\w-]+)[ \t]*(?:\r?\n|$)/;
+const FIRST_KIND = /^glose:[ \t]*([\w-]+)[ \t]*(?:\r?\n|$)/u;
 
 const cannotBeSource = (markdown: string): boolean => {
   const frontmatter = FRONTMATTER.exec(markdown)?.[1];
   if (frontmatter === undefined) return true;
-  if (/[\\!]/.test(frontmatter)) return false;
+  if (/[\\!]/u.test(frontmatter)) return false;
   if (!frontmatter.includes("glose")) return true;
   const kind = FIRST_KIND.exec(frontmatter)?.[1];
   return kind !== undefined && kind !== "source";
@@ -377,7 +377,7 @@ const importTextIn = (library: Library) =>
       return yield* new SourceNameTaken({ fileName: `${ARTICLES_DIR}/${id}${MARKDOWN}` });
     }
     yield* fs.makeDirectory(articles, { recursive: true }).pipe(Effect.mapError(storageError));
-    yield* writeFileAtomic(fs, articleOf(folder, id), markdown.replace(/\r\n/g, "\n")).pipe(
+    yield* writeFileAtomic(fs, articleOf(folder, id), markdown.replaceAll("\r\n", "\n")).pipe(
       Effect.mapError(storageError),
     );
     return yield* library

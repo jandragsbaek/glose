@@ -1,7 +1,7 @@
 import { useAtomSet } from "@effect/atom-react";
 import type { CatalogRecord } from "@glose/contracts";
 import * as Exit from "effect/Exit";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type SubmitEvent, useId, useRef, useState } from "react";
 
 import { useT } from "../i18n/I18n.tsx";
 import { searchCatalogAtom } from "../state/vault.ts";
@@ -22,7 +22,7 @@ function useCatalogSearch() {
   const [folded, setFolded] = useState(false);
   const latest = useRef(0);
 
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const query = queryOf(new FormData(event.currentTarget).get("query"));
     if (query === "") return;
@@ -45,7 +45,7 @@ function SearchForm({
 }: {
   readonly inputId: string;
   readonly searching: boolean;
-  readonly onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  readonly onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
 }) {
   const t = useT();
   const hintId = `${inputId}-hint`;

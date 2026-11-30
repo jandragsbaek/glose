@@ -73,7 +73,7 @@ const BEFORE = `(?<![${LETTER}'’-])`;
 const AFTER = `(?![${LETTER}'’-])`;
 const GAP = "[\\s*_]+";
 
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+const escape = (text: string) => text.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
 const phraseSource = (phrase: string) =>
   phrase.replaceAll("’", "'").split(/\s+/u).map(escape).join(GAP);
@@ -142,7 +142,9 @@ const patternsFor = (language: string): Patterns | null => {
 };
 
 const blank = (text: string, from: number, to: number) =>
-  text.slice(0, from) + text.slice(from, to).replace(/[^\n]/g, " ") + text.slice(to);
+  text.slice(0, from) +
+  text.slice(from, to).replaceAll(/[^\n]/gu, (char) => " ".repeat(char.length)) +
+  text.slice(to);
 
 export const pencilText = (body: string): string => {
   let text = body;
@@ -234,9 +236,7 @@ const QUOTE_PAIRS = (base: string): ReadonlyArray<readonly [string, string]> =>
         ["«", "»"],
       ];
 
-const mechanics = (pass: Pass, base: string, doubledOk: ReadonlySet<string>) => {
-  const { text, from, to, out } = pass;
-  const part = text.slice(from, to);
+const doubledWords = (pass: Pass, part: string, doubledOk: ReadonlySet<string>) => {
   for (const match of part.matchAll(
     /(?<![\p{L}\p{N}])(\p{L}+)(?=[\s*_]+(\p{L}+)(?![\p{L}\p{N}]))/gu,
   )) {
@@ -246,10 +246,12 @@ const mechanics = (pass: Pass, base: string, doubledOk: ReadonlySet<string>) => 
     const rest = part.slice(match.index + one.length);
     const gap = /^[\s*_]+/u.exec(rest)?.[0] ?? "";
     if (gap.includes("\n\n")) continue;
-    const at = from + match.index + one.length + gap.length;
-    out.push({ from: at, to: at + two.length, rule: "doubled" });
+    const at = pass.from + match.index + one.length + gap.length;
+    pass.out.push({ from: at, to: at + two.length, rule: "doubled" });
   }
+};
 
+const openPairs = (pass: Pass, part: string, base: string) => {
   const pairs: Array<readonly [string, string]> = [...QUOTE_PAIRS(base), ["(", ")"]];
   for (const [open, close] of pairs) {
     const stack: Array<number> = [];
@@ -259,9 +261,9 @@ const mechanics = (pass: Pass, base: string, doubledOk: ReadonlySet<string>) => 
       else if (char === close) stack.pop();
     }
     for (const at of stack) {
-      out.push({
-        from: from + at,
-        to: from + at + 1,
+      pass.out.push({
+        from: pass.from + at,
+        to: pass.from + at + 1,
         rule: open === "(" ? "open-bracket" : "open-quote",
       });
     }
@@ -270,10 +272,16 @@ const mechanics = (pass: Pass, base: string, doubledOk: ReadonlySet<string>) => 
   if (straight.length % 2 === 1) {
     const last = straight.at(-1);
     if (last !== undefined) {
-      out.push({ from: from + last.index, to: from + last.index + 1, rule: "open-quote" });
+      pass.out.push({
+        from: pass.from + last.index,
+        to: pass.from + last.index + 1,
+        rule: "open-quote",
+      });
     }
   }
+};
 
+const openEmphasis = (pass: Pass, part: string) => {
   const paired = new Set<number>();
   for (const span of emphasisSpans(part)) {
     for (let k = 0; k < span.size; k++) {
@@ -287,11 +295,24 @@ const mechanics = (pass: Pass, base: string, doubledOk: ReadonlySet<string>) => 
     const after = part[at + match[0].length] ?? "\n";
     if (/\s/u.test(before) && /\s/u.test(after)) continue;
     if ((before === "\n" || at === 0) && after === " ") continue;
-    const loose = [...Array(match[0].length).keys()].filter((k) => !paired.has(at + k));
+    const loose = Array.from({ length: match[0].length }, (_, k) => k).filter(
+      (k) => !paired.has(at + k),
+    );
     if (loose.length > 0) {
-      out.push({ from: from + at, to: from + at + match[0].length, rule: "open-emphasis" });
+      pass.out.push({
+        from: pass.from + at,
+        to: pass.from + at + match[0].length,
+        rule: "open-emphasis",
+      });
     }
   }
+};
+
+const mechanics = (pass: Pass, base: string, doubledOk: ReadonlySet<string>) => {
+  const part = pass.text.slice(pass.from, pass.to);
+  doubledWords(pass, part, doubledOk);
+  openPairs(pass, part, base);
+  openEmphasis(pass, part);
 };
 
 const sameStarts = (text: string, starts: ReadonlyArray<number>, out: Array<PencilMark>) => {
@@ -444,8 +465,8 @@ export const echoesAt = (body: string, caret: number, language: string): Readonl
 export const keptKey = (body: string, mark: PencilMark): string =>
   [
     mark.rule,
-    body.slice(mark.from, mark.to).toLocaleLowerCase().replace(/\s+/gu, " "),
-    sentenceAround(body, mark.from, mark.to).replace(/\s+/gu, " "),
+    body.slice(mark.from, mark.to).toLocaleLowerCase().replaceAll(/\s+/gu, " "),
+    sentenceAround(body, mark.from, mark.to).replaceAll(/\s+/gu, " "),
   ].join("|");
 
 export const blockAt = (body: string, pos: number): Span | null => {

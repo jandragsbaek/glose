@@ -155,13 +155,13 @@ const dayOf = (value: unknown): string | null => {
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
     return `${value.getUTCFullYear()}-${twoDigits(value.getUTCMonth() + 1)}-${twoDigits(value.getUTCDate())}`;
   }
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/u.test(value.trim())
     ? value.trim()
     : null;
 };
 
 export const parseWritingFile = (markdown: string): Option.Option<WritingFileContent> => {
-  const match = FRONTMATTER.exec(markdown.replace(/\r\n?/g, "\n"));
+  const match = FRONTMATTER.exec(markdown.replaceAll(/\r\n?/gu, "\n"));
   if (match === null) return Option.none();
   return decodeFrontmatter(parseYaml(match[1] ?? "")).pipe(
     Option.filter((data) => String(data.title).trim() !== ""),
@@ -176,7 +176,7 @@ export const parseWritingFile = (markdown: string): Option.Option<WritingFileCon
         language: data.language ?? "en",
         referenceForm: data["reference-form"] ?? "footnotes",
         citationStyle: data["citation-style"] ?? "chicago",
-        ...splitTries((match[2] ?? "").replace(/^\r?\n/, "").trimEnd()),
+        ...splitTries((match[2] ?? "").replace(/^\r?\n/u, "").trimEnd()),
         published,
       };
     }),
@@ -196,7 +196,7 @@ export const renderWritingFile = (content: WritingFileContent): string => {
       "published-file": content.published?.file ?? null,
     }).filter(([, value]) => value !== null),
   );
-  const written = content.body.replace(/\r\n?/g, "\n").trimEnd();
+  const written = content.body.replaceAll(/\r\n?/gu, "\n").trimEnd();
   const tries = anchorTries(written, content.tries).map(({ at, showing, tries: all, ai }) =>
     ai.length === 0 ? { at, showing, tries: all } : { at, showing, tries: all, ai },
   );

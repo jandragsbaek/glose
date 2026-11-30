@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { type GraphNode, type GraphView, type Session, type Source } from "@glose/contracts";
+import type { GraphNode, GraphView, Session, Source } from "@glose/contracts";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Plus, Search } from "lucide-react";
 import { type KeyboardEvent, type RefObject, useEffect, useState } from "react";

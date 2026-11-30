@@ -47,8 +47,8 @@ interface Fence {
   readonly text: string;
 }
 
-const FENCE_OPEN = /^( {0,3})(`{3,}|~{3,})(.*)$/;
-const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
+const FENCE_OPEN = /^( {0,3})(`{3,}|~{3,})(.*)$/u;
+const FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/u;
 
 const fencesOf = (markdown: string): ReadonlyArray<Fence> => {
   const fences: Array<Fence> = [];
@@ -56,13 +56,13 @@ const fencesOf = (markdown: string): ReadonlyArray<Fence> => {
   let lines: Array<string> = [];
   let offset = 0;
   for (const raw of markdown.split("\n")) {
-    const line = raw.replace(/\r$/, "");
+    const line = raw.replace(/\r$/u, "");
     if (open === null) {
       const match = FENCE_OPEN.exec(line);
       const marker = match?.[2] ?? "";
       const info = (match?.[3] ?? "").trim();
       if (match !== null && !(marker.startsWith("`") && info.includes("`"))) {
-        const lang = (info.split(/\s+/)[0] ?? "").replace(/^\{?\.?/, "").replace(/\}$/, "");
+        const lang = (info.split(/\s+/u)[0] ?? "").replace(/^\{?\.?/u, "").replace(/\}$/u, "");
         open = { start: offset, indent: match[1]?.length ?? 0, marker, lang: lang.toLowerCase() };
         lines = [];
       }
@@ -76,7 +76,7 @@ const fencesOf = (markdown: string): ReadonlyArray<Fence> => {
         fences.push({ ...open, end: offset + raw.length, text: lines.join("\n") });
         open = null;
       } else {
-        lines.push(line.replace(new RegExp(`^ {0,${open.indent}}`), ""));
+        lines.push(line.replace(new RegExp(`^ {0,${open.indent}}`, "u"), ""));
       }
     }
     offset += raw.length + 1;
@@ -92,7 +92,7 @@ interface Span {
 }
 
 const codeSpans = (text: string): ReadonlyArray<Span> => {
-  const runs = Array.from(text.matchAll(/`+/g));
+  const runs = Array.from(text.matchAll(/`+/gu));
   const spans: Array<Span> = [];
   for (let index = 0; index < runs.length; index += 1) {
     const open = runs[index];
@@ -102,7 +102,7 @@ const codeSpans = (text: string): ReadonlyArray<Span> => {
     );
     const close = runs[closeAt];
     if (close === undefined) continue;
-    const inner = text.slice(open.index + open[0].length, close.index).replace(/\r?\n/g, " ");
+    const inner = text.slice(open.index + open[0].length, close.index).replaceAll(/\r?\n/gu, " ");
     const strip = inner.startsWith(" ") && inner.endsWith(" ") && inner.trim() !== "";
     spans.push({
       start: open.index,
@@ -114,7 +114,7 @@ const codeSpans = (text: string): ReadonlyArray<Span> => {
   return spans;
 };
 
-const FOOTNOTE = /(?<!\\)\[\^q(\d{1,4})\](:[ \t]?)?/g;
+const FOOTNOTE = /(?<!\\)\[\^q(\d{1,4})\](:[ \t]?)?/gu;
 
 const withNotes = (
   part: Extract<Inline, { kind: "text" }>,
@@ -178,10 +178,10 @@ const inlines = (text: string, paragraph = false): ReadonlyArray<Inline> => {
   return out;
 };
 
-const LIST_ITEM = /^\s*[-*+]\s+/;
-const HEADING = /^[ \t]{0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
-const BLOCK = /\S(?:[\s\S]*?\S)?(?=\r?\n[ \t]*\r?\n|\s*$)/g;
-const QUOTE_MARKER = /^[ \t]*>[ \t]?/;
+const LIST_ITEM = /^\s*[-*+]\s+/u;
+const HEADING = /^[ \t]{0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/u;
+const BLOCK = /\S(?:[\s\S]*?\S)?(?=\r?\n[ \t]*\r?\n|\s*$)/gu;
+const QUOTE_MARKER = /^[ \t]*>[ \t]?/u;
 
 const plainBlock = (lines: ReadonlyArray<string>, at: number): Block => {
   if (lines.every((line) => LIST_ITEM.test(line))) {
@@ -215,7 +215,7 @@ const aiBlock = (lines: ReadonlyArray<string>, at: number): Block => {
 
 const splitBlock = (text: string, at: number): ReadonlyArray<Block> => {
   const raw = text.split("\n");
-  const all = raw.map((line) => line.replace(/\r$/, ""));
+  const all = raw.map((line) => line.replace(/\r$/u, ""));
   const starts: Array<number> = [];
   let offset = at;
   for (const line of raw) {

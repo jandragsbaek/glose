@@ -287,7 +287,7 @@ const slipDom = (view: EditorView, mark: PencilMark, focus: boolean) => {
   if (config === null) return { dom };
   const { text } = config;
   const body = view.state.doc.toString();
-  const words = body.slice(mark.from, mark.to).replace(/\s+/gu, " ");
+  const words = body.slice(mark.from, mark.to).replaceAll(/\s+/gu, " ");
 
   const head = document.createElement("div");
   head.className = "pencil-slip__head";

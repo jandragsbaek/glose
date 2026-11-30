@@ -12,7 +12,7 @@ export const answer = (appOrigin: string) => {
   Electron.ipcMain.handle(DESKTOP_IPC.foldersChoose, async (event, request: unknown) => {
     const url = event.senderFrame?.url;
     if (url === undefined || !URL.canParse(url) || new URL(url).origin !== appOrigin) {
-      return Promise.reject(new Error("Not from the Glose window."));
+      throw new Error("Not from the Glose window.");
     }
     const startIn = text(request, "startIn");
     const title = text(request, "title");

@@ -15,7 +15,7 @@ import {
   RotateCw,
   TriangleAlert,
 } from "lucide-react";
-import { type FormEvent, type ReactNode, useId, useState, useSyncExternalStore } from "react";
+import { type SubmitEvent, type ReactNode, useId, useState, useSyncExternalStore } from "react";
 
 import type { Messages } from "../i18n/en.ts";
 import { useT } from "../i18n/I18n.tsx";
@@ -352,7 +352,7 @@ function EndDayForm({ activity }: { readonly activity: On["activity"] }) {
   const [state, setState] = useState<"idle" | "sending" | "done" | "failed">("idle");
   const busy = state === "sending" || activity !== "idle";
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     setState("sending");
     const exit = await endDay({ payload: { summary } });

@@ -25,7 +25,7 @@ export const ignoreCourseVideos = Effect.fn("ignoreCourseVideos")(function* (
   const ignore = path.join(folder, ".gitignore");
   if (yield* fs.exists(ignore)) {
     const text = yield* fs.readFileString(ignore);
-    if (text.split(/\r?\n/).some((line) => line.trim() === IGNORE_VIDEOS)) return;
+    if (text.split(/\r?\n/u).some((line) => line.trim() === IGNORE_VIDEOS)) return;
     const end = text === "" || text.endsWith("\n") ? "" : "\n";
     yield* writeFileAtomic(fs, ignore, `${text}${end}${IGNORE_VIDEOS}\n`);
   } else if (yield* fs.exists(path.join(folder, ".git"))) {

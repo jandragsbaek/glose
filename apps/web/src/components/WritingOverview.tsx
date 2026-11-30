@@ -314,7 +314,7 @@ const pointerMove = (
     return;
   }
   held.moved = true;
-  event.currentTarget.setAttribute("data-dragging", "");
+  event.currentTarget.dataset["dragging"] = "";
   const scroller = scrollerOf(event.currentTarget);
   if (scroller === null) return;
   scroller.scrollTop = held.top + (event.clientY - held.y) / held.boxPerScrolledPixel;
@@ -411,7 +411,7 @@ export function WritingOverview({
 
   const release = () => {
     press.current = null;
-    strip.current?.removeAttribute("data-dragging");
+    delete strip.current?.dataset["dragging"];
   };
 
   return (

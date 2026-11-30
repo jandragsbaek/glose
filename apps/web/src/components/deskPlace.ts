@@ -1,3 +1,4 @@
+import { cssPixels } from "./cssPixels.ts";
 import type { ProseHandle } from "./ProseEditor.tsx";
 
 export interface PlaceInText {
@@ -40,7 +41,7 @@ const rangeTop = (range: Range) => (range.getClientRects()[0] ?? range.getBoundi
 
 const textAt = (leaf: HTMLElement, top: number): Range | null => {
   const box = leaf.getBoundingClientRect();
-  const x = box.left + parseFloat(getComputedStyle(leaf).paddingLeft) + 2;
+  const x = box.left + cssPixels(getComputedStyle(leaf).paddingLeft) + 2;
   for (let y = Math.max(top, box.top) + 4; y < Math.min(box.bottom, top + 120); y += 6) {
     const point = document.caretPositionFromPoint(x, y);
     if (point === null || !leaf.contains(point.offsetNode)) continue;

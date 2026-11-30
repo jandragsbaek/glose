@@ -1,6 +1,6 @@
 import type { Article } from "@glose/contracts";
 
-const ESCAPE = /[.*+?^${}()|[\]\\]/g;
+const ESCAPE = /[.*+?^${}()|[\]\\]/gu;
 
 const WORD_PART = "\\p{L}\\p{M}\\p{N}\\p{Pd}_\\u00AD";
 const QUOTE_START = `(?<![${WORD_PART}])(?<!['’](?=[\\p{L}\\p{N}]))`;
@@ -12,12 +12,12 @@ export const findWholeQuote = (
 ): { readonly n: number; readonly text: string } | null => {
   const words = quote
     .trim()
-    .replace(/^["'“”‘’«»„…\s]+|["'“”‘’«»„…\s]+$/g, "")
-    .split(/\s+/)
+    .replaceAll(/^["'“”‘’«»„…\s]+|["'“”‘’«»„…\s]+$/gu, "")
+    .split(/\s+/u)
     .filter((word) => word !== "");
   if (words.length === 0) return null;
   const pattern = new RegExp(
-    `${QUOTE_START}${words.map((word) => word.replace(ESCAPE, "\\$&")).join("\\s+")}${QUOTE_END}`,
+    `${QUOTE_START}${words.map((word) => word.replaceAll(ESCAPE, "\\$&")).join("\\s+")}${QUOTE_END}`,
     "iu",
   );
   for (const unit of article.units) {

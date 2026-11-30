@@ -83,8 +83,7 @@ export function useDeskPencil(piece: React.RefObject<string>, language: string, 
     if (next.size === 0) setCount(0);
   };
   const keep = (key: string) => {
-    const next = new Set(kept);
-    next.add(key);
+    const next = new Set([...kept, key]);
     setKept(next);
     write(keptKey(piece.current), [...next]);
   };

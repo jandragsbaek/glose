@@ -94,7 +94,7 @@ const AUTO: SaveRequest = { summary: null, always: false };
 const REMOTE_NAME = "origin";
 
 export const withoutPassword = (url: string) => {
-  if (!/^https?:\/\//i.test(url)) return url;
+  if (!/^[Hh][Tt][Tt][Pp][Ss]?:\/\//u.test(url)) return url;
   try {
     const parsed = new URL(url);
     parsed.username = "";
@@ -401,7 +401,7 @@ export const make = Effect.gen(function* () {
     tick: tick(repo).pipe(locked, Effect.withSpan("Versions.tick")),
     endDay: Effect.fn("Versions.endDay")(function* ({ summary }) {
       if (state.opened === null || !state.opened.usable) return;
-      const line = summary.replace(/\s+/g, " ").trim();
+      const line = summary.replaceAll(/\s+/gu, " ").trim();
       yield* save(repo, state.opened.folder, {
         summary: line === "" ? END_OF_DAY : line,
         always: true,

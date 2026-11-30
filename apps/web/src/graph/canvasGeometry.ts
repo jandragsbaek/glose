@@ -47,7 +47,7 @@ export const wrapWords = (
 ): ReadonlyArray<string> => {
   const lines: Array<string> = [];
   let line = "";
-  for (const word of text.split(/\s+/)) {
+  for (const word of text.split(/\s+/u)) {
     const next = line === "" ? word : `${line} ${word}`;
     if (line !== "" && measure(next) > width) {
       lines.push(line);

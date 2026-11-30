@@ -47,7 +47,7 @@ export const keptQuotes = (pages: ReadonlyArray<FoundPage>): ReadonlyArray<KeptQ
   return out;
 };
 
-const MARKER = /\[\^q(\d{1,4})\]/g;
+const MARKER = /\[\^q(\d{1,4})\]/gu;
 
 export const citedNumbers = (text: string): ReadonlyArray<number> => [
   ...new Set(Array.from(text.matchAll(MARKER), (match) => Number(match[1]))),
@@ -70,7 +70,7 @@ export const footnotesFor = (
   ];
   const label = new Map(order.map((number, index) => [number, index + 1]));
   return {
-    text: text.replace(MARKER, (marker, digits: string) => {
+    text: text.replaceAll(MARKER, (marker, digits: string) => {
       const next = label.get(Number(digits));
       return next === undefined ? marker : `[^q${next}]`;
     }),
@@ -90,7 +90,7 @@ export const insertMarker = (
   number: number,
 ): { readonly text: string; readonly caret: number } => {
   const head = text.slice(0, at);
-  const before = head.replace(/[ \t]+$/, "");
+  const before = head.replace(/[ \t]+$/u, "");
   const gap = head.slice(before.length);
   const marker = `[^q${number}]`;
   return {

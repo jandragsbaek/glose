@@ -4,7 +4,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
-import { type FormEvent, type ReactNode, type RefObject, useRef, useState } from "react";
+import { type SubmitEvent, type ReactNode, type RefObject, useRef, useState } from "react";
 
 import {
   EMPTY_FORM,
@@ -26,7 +26,7 @@ import {
 } from "./textImport.tsx";
 import { Panel } from "./ui.tsx";
 
-const YEAR = /^-?\d{1,4}$/;
+const YEAR = /^-?\d{1,4}$/u;
 const YEAR_FIELDS = ["firstPublished", "editionYear"] as const;
 const REQUIRED: ReadonlyArray<FieldName> = ["familyName", "title"];
 
@@ -187,7 +187,7 @@ function useSaveBook({
   const createSource = useAtomSet(createSourceAtom, { mode: "promiseExit" });
   const { setErrors, setFailure, setBusy } = form;
 
-  return async (event: FormEvent<HTMLFormElement>) => {
+  return async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const found = fieldProblemsOf(form.values);
     setErrors(found);
@@ -207,7 +207,10 @@ function useSaveBook({
     setBusy(false);
     onSaving(false);
     if (Exit.isSuccess(exit)) {
-      if (onAdded !== undefined) return onAdded(exit.value.id);
+      if (onAdded !== undefined) {
+        onAdded(exit.value.id);
+        return;
+      }
       await navigate({ to: "/sources/$sourceId", params: { sourceId: exit.value.id } });
       return;
     }

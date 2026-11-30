@@ -40,7 +40,7 @@ const sourceName = (frontmatter: unknown): string | null => {
   }
   const value = frontmatter.source;
   if (typeof value !== "string") return null;
-  const wikilink = /^\s*\[\[([^[\]\n]+)\]\]\s*$/.exec(value);
+  const wikilink = /^\s*\[\[([^[\]\n]+)\]\]\s*$/u.exec(value);
   const name = wikilink === null ? "" : parseWikilink(wikilink[1] ?? "").target;
   return name === "" ? null : name;
 };
@@ -70,7 +70,7 @@ const text = (frontmatter: unknown, key: string): string | null => {
 const personOf = (frontmatter: unknown, name: string): PersonName => {
   const family = text(frontmatter, "family");
   if (family !== null) return { family, given: text(frontmatter, "given") };
-  const words = name.trim().split(/\s+/);
+  const words = name.trim().split(/\s+/u);
   const last = words.pop() ?? name;
   return { family: last, given: words.length === 0 ? null : words.join(" ") };
 };
@@ -84,7 +84,7 @@ interface ParsedNode {
 const parseNode = ({ name, markdown }: GraphFile): ParsedNode => {
   const match = FRONTMATTER.exec(markdown);
   const frontmatter = match === null ? undefined : parseYaml(match[1] ?? "");
-  const body = (match === null ? markdown : (match[2] ?? "")).replace(/^\r?\n/, "").trimEnd();
+  const body = (match === null ? markdown : (match[2] ?? "")).replace(/^\r?\n/u, "").trimEnd();
   const targets = linkTargets(markdown);
   const dates = {
     updated: dayOf(field(frontmatter, "updated")),

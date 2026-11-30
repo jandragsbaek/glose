@@ -179,7 +179,7 @@ export const keepTryWords = (
   const seen = new Set([chosen, ...tries].map((text) => text.toLocaleLowerCase()));
   const kept: Array<string> = [];
   for (const word of words) {
-    const text = word.replace(QUOTES, "").trim();
+    const text = word.replaceAll(QUOTES, "").trim();
     const key = text.toLocaleLowerCase();
     if (!tryTextOk(text) || tryWordCount(text) > AI_TRY_WORDS || seen.has(key)) continue;
     if (isSentence(text, chosen)) continue;

@@ -89,9 +89,9 @@ export const stampInsert = (
   { videoId, seconds }: { readonly videoId: string | null; readonly seconds: number },
 ): string => {
   const mark = videoId === null ? `[${timestampText(seconds)}]` : stampLink(videoId, seconds);
-  const before = from === 0 || /\s/.test(doc[from - 1] ?? "") ? "" : " ";
+  const before = from === 0 || /\s/u.test(doc[from - 1] ?? "") ? "" : " ";
   const next = doc[to];
-  const after = next === undefined || /[^\s.,;:!?)]/.test(next) ? " " : "";
+  const after = next === undefined || /[^\s.,;:!?)]/u.test(next) ? " " : "";
   return `${before}${mark}${after}`;
 };
 

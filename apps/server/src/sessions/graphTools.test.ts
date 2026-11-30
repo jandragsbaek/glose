@@ -46,12 +46,9 @@ describe("readNote", () => {
       ],
     };
     const read = readNote(view, "hub");
-    assert.deepStrictEqual("linkedFrom" in read && read.linkedFrom.slice(0, 3), [
-      "Note 3",
-      "Note 39",
-      "Note 38",
-    ]);
-    assert.strictEqual("linkedFrom" in read && read.linkedFrom.length, 30);
-    assert.strictEqual("linkedFromTotal" in read && read.linkedFromTotal, 40);
+    assert("linkedFrom" in read);
+    assert.deepStrictEqual(read.linkedFrom.slice(0, 3), ["Note 3", "Note 39", "Note 38"]);
+    assert.strictEqual(read.linkedFrom.length, 30);
+    assert.strictEqual(read.linkedFromTotal, 40);
   });
 });

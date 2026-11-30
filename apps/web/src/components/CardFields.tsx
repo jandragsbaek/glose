@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useState } from "react";
+import { type SubmitEvent, useId, useState } from "react";
 
 import { useT } from "../i18n/I18n.tsx";
 import { TypingChecks } from "./CardChecks.tsx";
@@ -18,7 +18,7 @@ export function CardFields({
   readonly initial: CardWords;
   readonly submitLabel: string;
   readonly busy: boolean;
-  readonly onSubmit: (words: CardWords) => Promise<boolean | void>;
+  readonly onSubmit: (words: CardWords) => Promise<unknown>;
   readonly onCancel?: () => void;
 }) {
   const t = useT();
@@ -28,7 +28,7 @@ export function CardFields({
   const [answer, setAnswer] = useState(initial.answer);
   const canSubmit = !busy && question.trim() !== "";
 
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (!canSubmit) return;
     const saved = await onSubmit({ question: question.trim(), answer: answer.trim() });

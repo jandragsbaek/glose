@@ -52,7 +52,7 @@ export function TitleField({
         aria-describedby={problem === null ? undefined : errorId}
         readOnly={busy}
         onChange={(event) => {
-          onTitle(event.target.value.replace(/\n/g, " "));
+          onTitle(event.target.value.replaceAll("\n", " "));
           if (problem?.kind === "noTitle" || problem?.kind === "taken") onProblem(null);
         }}
         spellCheck

@@ -23,7 +23,7 @@ export interface ByteRange {
 
 export const byteRange = (header: string | undefined, size: number): ByteRange | null | "bad" => {
   if (header === undefined) return null;
-  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  const match = /^bytes=(\d*)-(\d*)$/u.exec(header.trim());
   if (match === null || size === 0) return "bad";
   const [, from = "", to = ""] = match;
   if (from === "" && to === "") return "bad";

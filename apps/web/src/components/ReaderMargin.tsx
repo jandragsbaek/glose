@@ -1,8 +1,8 @@
 import { useAtomSet } from "@effect/atom-react";
-import { type Article, type ArticlePassage, type Session, type Source } from "@glose/contracts";
+import type { Article, ArticlePassage, Session, Source } from "@glose/contracts";
 import * as Exit from "effect/Exit";
 import { Check, TriangleAlert, X } from "lucide-react";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type SubmitEvent, useEffect, useId, useRef, useState } from "react";
 
 import { useT } from "../i18n/I18n.tsx";
 import { removePassageAtom, saveFreeTextAtom, setPassageWordsAtom } from "../state/vault.ts";
@@ -412,7 +412,7 @@ function ClaimForm({
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const add = useAtomSet(addPassagePointAtom, { mode: "promiseExit" });
-  const submit = async (event: FormEvent) => {
+  const submit = async (event: SubmitEvent) => {
     event.preventDefault();
     if (title.trim() === "") return;
     setBusy(true);

@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 
 import { MARKDOWN_CODE } from "./graph.ts";
 
-const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/u;
 
 const WATCH_HOSTS = new Set([
   "youtube.com",
@@ -19,7 +19,7 @@ const urlOf = (address: string): URL | null => {
   const trimmed = address.trim();
   if (trimmed === "") return null;
   try {
-    return new URL(/^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`);
+    return new URL(/^[A-Za-z][A-Za-z0-9+.-]*:/u.test(trimmed) ? trimmed : `https://${trimmed}`);
   } catch {
     return null;
   }
@@ -55,7 +55,7 @@ export const timestampText = (seconds: number): string => {
     : `${minutes}:${twoDigits(rest)}`;
 };
 
-const TIMESTAMP = /^(?:(\d+):([0-5]\d)|(\d{1,3})):([0-5]\d)$/;
+const TIMESTAMP = /^(?:(\d+):([0-5]\d)|(\d{1,3})):([0-5]\d)$/u;
 
 export const timestampSeconds = (text: string): number | null => {
   const match = TIMESTAMP.exec(text.trim());
@@ -73,12 +73,12 @@ export const stampLink = (id: string, seconds: number): string => {
   return `[${timestampText(whole)}](${videoAddress(id)}&t=${whole}s)`;
 };
 
-const LINK_TIME = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/;
+const LINK_TIME = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/u;
 
 const linkSeconds = (address: string): number | null | undefined => {
   let url: URL;
   try {
-    url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(address) ? address : `https://${address}`);
+    url = new URL(/^[A-Za-z][A-Za-z0-9+.-]*:/u.test(address) ? address : `https://${address}`);
   } catch {
     return undefined;
   }
@@ -107,7 +107,7 @@ export interface Stamp {
   readonly label: string;
 }
 
-const STAMP = /\[([0-9:]{4,12})\](?:\(([^()\s]+)\))?/g;
+const STAMP = /\[([0-9:]{4,12})\](?:\(([^()\s]+)\))?/gu;
 
 const linkAgrees = (address: string, videoId: string | null, seconds: number) => {
   if (videoId === null || youtubeId(address) !== videoId) return false;
@@ -116,7 +116,7 @@ const linkAgrees = (address: string, videoId: string | null, seconds: number) =>
 };
 
 const INDENTED_CODE =
-  /(?:^|\n[ \t]*\n)((?:(?: {4}|\t)[^\n]*(?:\n|$))(?:[ \t]*\n(?=(?: {4}|\t))|(?: {4}|\t)[^\n]*(?:\n|$))*)/g;
+  /(?:^|\n[ \t]*\n)((?:(?: {4}|\t)[^\n]*(?:\n|$))(?:[ \t]*\n(?=(?: {4}|\t))|(?: {4}|\t)[^\n]*(?:\n|$))*)/gu;
 
 const codeRanges = (markdown: string) => [
   ...Array.from(markdown.matchAll(MARKDOWN_CODE), (match) => ({

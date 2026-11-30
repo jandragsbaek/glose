@@ -7,7 +7,7 @@ const Words = Schema.Trim.pipe(Schema.check(Schema.isNonEmpty()));
 
 export const DRAFT_PREFIX = "new-";
 
-const DRAFT_ID = /^new-[a-z0-9]{6,32}$/;
+const DRAFT_ID = /^new-[a-z0-9]{6,32}$/u;
 
 export const isDraftId = (id: string): boolean => DRAFT_ID.test(id);
 
@@ -62,9 +62,9 @@ export class PageRefused extends Schema.TaggedError<PageRefused>()("PageRefused"
 export const splitName = (
   name: string | null,
 ): { readonly family: string; readonly given: string | null } | null => {
-  const clean = name?.replace(/\s+/g, " ").trim() ?? "";
+  const clean = name?.replaceAll(/\s+/gu, " ").trim() ?? "";
   if (clean === "") return null;
-  const comma = /^([^,]+),\s*(.+)$/.exec(clean);
+  const comma = /^([^,]+),\s*(.+)$/u.exec(clean);
   if (comma !== null) {
     const [, family = "", given = ""] = comma;
     return { family: family.trim(), given: given.trim() };
@@ -75,13 +75,13 @@ export const splitName = (
 };
 
 export const yearOf = (text: string | null): number | null => {
-  const year = /\b(1\d{3}|20\d{2})\b/.exec(text ?? "")?.[1];
+  const year = /\b(1\d{3}|20\d{2})\b/u.exec(text ?? "")?.[1];
   return year === undefined ? null : Number(year);
 };
 
 const hostName = (url: string): string => {
   try {
-    return new URL(url).hostname.replace(/^www\./, "");
+    return new URL(url).hostname.replace(/^www\./u, "");
   } catch {
     return url;
   }

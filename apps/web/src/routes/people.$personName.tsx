@@ -250,9 +250,8 @@ function LinkedPersonRow({ linked }: { readonly linked: LinkedPerson }) {
   );
 }
 
-const personLinks =
-  (index: GraphIndex) =>
-  (part: WikilinkPart): ReactNode => {
+const personLinks = (index: GraphIndex) =>
+  function personLink(part: WikilinkPart): ReactNode {
     const target = index.byKey.get(linkKey(part.target));
     if (target === undefined) {
       return <MissingLink key={part.at} name={part.target} label={part.label} />;

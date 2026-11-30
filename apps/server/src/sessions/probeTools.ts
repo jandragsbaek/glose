@@ -137,6 +137,30 @@ const ASK_QUESTION: ToolShape = {
   },
 };
 
+const questionEntry = (
+  asked: Asked,
+  entries: ReadonlyArray<SessionEntry>,
+  choice: Question["choice"],
+): Question => {
+  const numbers = questionsOf(entries).map((question) => question.number);
+  const number = numbers.length === 0 ? 1 : Math.max(...numbers) + 1;
+  const again = asked.again_of !== null && numbers.includes(asked.again_of) ? asked.again_of : null;
+  const repeated = questionsOf(entries).find((question) => question.number === again);
+  const focus = openFocus(entries);
+  const paragraph = repeated?.paragraph ?? focus?.paragraph;
+  const passage = repeated?.passage ?? focus?.text;
+  return {
+    _tag: "ProbeQuestion",
+    number,
+    topic: asked.topic.trim(),
+    text: asked.question.trim(),
+    again,
+    ...(paragraph === undefined ? {} : { paragraph }),
+    ...(passage === undefined ? {} : { passage }),
+    ...(choice === undefined ? {} : { choice }),
+  };
+};
+
 const askQuestion = (args: unknown, entries: ReadonlyArray<SessionEntry>): Change => {
   const asked = Option.getOrNull(decodeAsk(args));
   if (asked === null || asked.topic.trim() === "" || asked.question.trim() === "") {
@@ -153,23 +177,8 @@ const askQuestion = (args: unknown, entries: ReadonlyArray<SessionEntry>): Chang
   }
   const choice = choiceOf(asked);
   if (choice !== undefined && "error" in choice) return [{ error: choice.error }, entries];
-  const numbers = questionsOf(entries).map((question) => question.number);
-  const number = numbers.length === 0 ? 1 : Math.max(...numbers) + 1;
-  const again = asked.again_of !== null && numbers.includes(asked.again_of) ? asked.again_of : null;
-  const repeated = questionsOf(entries).find((question) => question.number === again);
-  const focus = openFocus(entries);
-  const paragraph = repeated?.paragraph ?? focus?.paragraph;
-  const passage = repeated?.passage ?? focus?.text;
-  const entry: Question = {
-    _tag: "ProbeQuestion",
-    number,
-    topic: asked.topic.trim(),
-    text: asked.question.trim(),
-    again,
-    ...(paragraph === undefined ? {} : { paragraph }),
-    ...(passage === undefined ? {} : { passage }),
-    ...(choice === undefined ? {} : { choice }),
-  };
+  const entry = questionEntry(asked, entries, choice);
+  const { number } = entry;
   const plan = planOf(entries);
   const planned =
     plan === null || plan.some((topic) => topic.trim().toLowerCase() === entry.topic.toLowerCase());

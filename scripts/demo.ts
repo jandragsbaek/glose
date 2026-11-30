@@ -2,11 +2,10 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import * as NodeURL from "node:url";
 
 import { countOption, generateVault } from "./generate-vault.ts";
 
-const root = NodePath.resolve(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)), "..");
+const root = NodePath.resolve(import.meta.dirname, "..");
 const nodes = countOption(
   process.argv,
   "--nodes",
@@ -34,7 +33,11 @@ if (!keep) {
 const settingsFile = NodePath.join(dataDir, "settings.json");
 let language: unknown = null;
 try {
-  language = JSON.parse(NodeFS.readFileSync(settingsFile, "utf8")).language ?? null;
+  const settings: unknown = JSON.parse(NodeFS.readFileSync(settingsFile, "utf8"));
+  language =
+    typeof settings === "object" && settings !== null && "language" in settings
+      ? (settings.language ?? null)
+      : null;
 } catch {
   language = null;
 }

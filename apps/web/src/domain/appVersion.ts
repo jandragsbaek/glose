@@ -1,4 +1,4 @@
-const NIGHTLY = /-nightly\.(\d{4})(\d{2})(\d{2})\.(\d+)$/;
+const NIGHTLY = /-nightly\.(\d{4})(\d{2})(\d{2})\.(\d+)$/u;
 
 export const nightlyOf = (
   version: string,

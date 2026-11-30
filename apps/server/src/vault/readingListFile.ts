@@ -61,7 +61,7 @@ const readingsOf = (items: ReadonlyArray<unknown>): ReadonlyArray<Reading> => {
 };
 
 export const parseReadingListFile = (markdown: string): Option.Option<ReadingListContent> => {
-  const match = FRONTMATTER.exec(markdown.replace(/\r\n?/g, "\n"));
+  const match = FRONTMATTER.exec(markdown.replaceAll(/\r\n?/gu, "\n"));
   if (match === null) return Option.none();
   return decodeFrontmatter(parseYaml(match[1] ?? "")).pipe(
     Option.filter((data) => String(data.question).trim() !== ""),
@@ -83,7 +83,7 @@ const KNOWN: Record<Language, string> = {
 };
 
 export const bodyOf = (markdown: string): string =>
-  FRONTMATTER.exec(markdown.replace(/\r\n?/g, "\n"))?.[2] ?? "";
+  FRONTMATTER.exec(markdown.replaceAll(/\r\n?/gu, "\n"))?.[2] ?? "";
 
 export const firstBody = (
   content: Pick<ReadingListContent, "question" | "known">,

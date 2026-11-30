@@ -6,7 +6,7 @@ export const Rating = Schema.Literals(["again", "hard", "good", "easy"]);
 export type Rating = typeof Rating.Type;
 
 export const LearningStep = Schema.String.pipe(
-  Schema.check(Schema.isPattern(/^(?:\d+(?:\.\d+)?)[mhd]$/)),
+  Schema.check(Schema.isPattern(/^(?:\d+(?:\.\d+)?)[mhd]$/u)),
 );
 
 const Count = Schema.Int.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0)));

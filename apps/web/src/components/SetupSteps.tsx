@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { Language } from "@glose/contracts";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Layers, type LucideIcon, NotebookPen, Waypoints } from "lucide-react";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type SubmitEvent, type ReactNode, useState } from "react";
 
 import type { Messages } from "../i18n/en.ts";
 import { LANGUAGES, useT } from "../i18n/I18n.tsx";
@@ -44,7 +44,7 @@ export function LookStep({
   readonly onNext: () => void;
 }) {
   const t = useT();
-  const next = (event: FormEvent) => {
+  const next = (event: SubmitEvent) => {
     event.preventDefault();
     onNext();
   };

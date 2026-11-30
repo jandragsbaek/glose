@@ -3,4 +3,4 @@ import * as Layer from "effect/Layer";
 
 import * as Server from "./server.ts";
 
-Layer.launch(Server.layer).pipe(NodeRuntime.runMain);
+NodeRuntime.runMain(Layer.launch(Server.layer));

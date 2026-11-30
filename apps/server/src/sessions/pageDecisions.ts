@@ -174,7 +174,7 @@ const pagesForExtension = Effect.fn("Sessions.pagesForExtension")(function* (
       return yield* new PageRefused({ page: quote.page, reason: "quote-gone" });
     }
     if (
-      !/^q\d+$/.test(quote.label) ||
+      !/^q\d+$/u.test(quote.label) ||
       labels.has(quote.label) ||
       footnoteDefined(input.note.body, quote.label)
     ) {

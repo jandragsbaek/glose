@@ -1,6 +1,6 @@
-import { type GraphNode, type Session, type Source } from "@glose/contracts";
+import type { GraphNode, Session, Source } from "@glose/contracts";
 import { CircleAlert } from "lucide-react";
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { startEdit } from "../graph/noteEdit.ts";
 import { useT } from "../i18n/I18n.tsx";
@@ -113,7 +113,7 @@ function AiTitleCell({ node, desk }: { readonly node: GraphNode; readonly desk: 
               aria-label={t.aiText.title}
               value={desk.correctedTitle ?? ""}
               readOnly={desk.busy}
-              onChange={(event) => desk.setCorrectedTitle(event.target.value.replace(/\n/g, " "))}
+              onChange={(event) => desk.setCorrectedTitle(event.target.value.replaceAll("\n", " "))}
               spellCheck
             />
           }
@@ -154,7 +154,7 @@ function YourTitleCell({
         aria-describedby={titleProblem ? ids.titleError : undefined}
         readOnly={desk.busy}
         onChange={(event) => {
-          desk.setTitle(event.target.value.replace(/\n/g, " "));
+          desk.setTitle(event.target.value.replaceAll("\n", " "));
           desk.setProblem(null);
         }}
         spellCheck

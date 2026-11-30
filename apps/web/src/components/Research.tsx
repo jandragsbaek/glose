@@ -1,5 +1,5 @@
 import { useAtomSet } from "@effect/atom-react";
-import { type ResearchAsk, type Session } from "@glose/contracts";
+import type { ResearchAsk, Session } from "@glose/contracts";
 import * as Exit from "effect/Exit";
 import { useId, useState } from "react";
 

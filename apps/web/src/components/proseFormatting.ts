@@ -65,9 +65,11 @@ const build = (view: EditorView): DecorationSet => {
   for (const span of docSpans(state)) {
     const end = span.close + span.size;
     const shown = touches(state, span.open, end);
-    ranges.push((shown ? marker : hidden).range(span.open, span.open + span.size));
-    ranges.push(STYLE[span.kind].range(span.open + span.size, span.close));
-    ranges.push((shown ? marker : hidden).range(span.close, end));
+    ranges.push(
+      (shown ? marker : hidden).range(span.open, span.open + span.size),
+      STYLE[span.kind].range(span.open + span.size, span.close),
+      (shown ? marker : hidden).range(span.close, end),
+    );
   }
   return Decoration.set(ranges, true);
 };
@@ -89,7 +91,7 @@ export const formattingMarks = ViewPlugin.fromClass(
 
 const wordAt = (state: EditorState, pos: number) => {
   const word = state.wordAt(pos);
-  return word === null ? { from: pos, to: pos } : word;
+  return word ?? { from: pos, to: pos };
 };
 
 const blocksIn = (state: EditorState, from: number, to: number) => {

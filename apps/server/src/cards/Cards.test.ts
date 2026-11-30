@@ -47,7 +47,7 @@ const withVault = <A, E>(
     }).pipe(Effect.provide(layerServices(dirs)));
   }).pipe(Effect.scoped);
 
-const ID = /^c-[0-9a-f]{8}$/;
+const ID = /^c-[0-9a-f]{8}$/u;
 
 it.layer(NodeServices.layer)("Cards", (it) => {
   it.effect("writes an AI-written Card as Markdown that other editors can read", () =>

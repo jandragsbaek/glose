@@ -1,10 +1,10 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { type Point, type PointPassage, type Session } from "@glose/contracts";
+import type { Point, PointPassage, Session } from "@glose/contracts";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { type FormEvent, useId, useState } from "react";
+import { type SubmitEvent, useId, useState } from "react";
 
 import { wordCount } from "../domain/source.ts";
 import { useT } from "../i18n/I18n.tsx";
@@ -29,7 +29,7 @@ export interface PointIds {
 type SaveProblem = { readonly kind: "taken"; readonly name: string } | { readonly kind: "failed" };
 
 const paragraphCount = (text: string) =>
-  text.split(/\n[ \t]*\n/).filter((paragraph) => paragraph.trim() !== "").length;
+  text.split(/\n[ \t]*\n/u).filter((paragraph) => paragraph.trim() !== "").length;
 
 export function useDeskSession(ids: PointIds | null): {
   readonly session: Session | null;
@@ -106,7 +106,7 @@ const canSaveNote = (note: NoteState) =>
 function useNoteSave(note: NoteState, props: PassageNoteProps) {
   const { ensure, onSaved } = props;
   const write = useAtomSet(writePointAtom, { mode: "promiseExit" });
-  return async (event: FormEvent) => {
+  return async (event: SubmitEvent) => {
     event.preventDefault();
     if (!canSaveNote(note)) return;
     note.setBusy(true);
@@ -367,7 +367,7 @@ function NoteDraft({
   return (
     <AiText scope="paragraphs" count={paragraphCount(draft)} note={t.passages.desk.draft}>
       <div className="passage-note__draft">
-        {draft.split(/\n[ \t]*\n/).map((paragraph) => (
+        {draft.split(/\n[ \t]*\n/u).map((paragraph) => (
           <p key={paragraph}>{paragraph}</p>
         ))}
         <div className="button-row">

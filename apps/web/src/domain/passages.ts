@@ -35,7 +35,7 @@ export const furthestPage = (passages: ReadonlyArray<BookPassage>): string | nul
   }, null)?.page ?? null;
 
 const LOCATION_TAIL =
-  /(?:^|\n|\(|[-–—]\s*)\s*((?:Kindle\s+)?(?:Location|Loc\.?|Page|Side|Placering)\s+[0-9][0-9–-]*)\)?\s*\.?\s*$/i;
+  /(?:^|\n|\(|[-–—]\s*)\s*((?:Kindle\s+)?(?:Location|Loc\.?|Page|Side|Placering)\s+[0-9][0-9–-]*)\)?\s*\.?\s*$/iu;
 
 export const pastedLocation = (
   text: string,
@@ -45,24 +45,24 @@ export const pastedLocation = (
   const words = text.slice(0, found.index).trim();
   if (words === "") return null;
   const location = found[1]
-    .replace(/^Kindle\s+/i, "")
-    .replace(/^Location\b/i, "Loc")
-    .replace(/^Loc\.\s*/i, "Loc ")
-    .replace(/^(?:Page|Side)\s+/i, "")
+    .replace(/^Kindle\s+/iu, "")
+    .replace(/^Location\b/iu, "Loc")
+    .replace(/^Loc\.\s*/iu, "Loc ")
+    .replace(/^(?:Page|Side)\s+/iu, "")
     .trim();
   return { location, words };
 };
 
-export const hasBrokenLines = (text: string): boolean => /[^\n]\n(?!\n)[^\n]/.test(text.trim());
+export const hasBrokenLines = (text: string): boolean => /[^\n]\n(?!\n)[^\n]/u.test(text.trim());
 
 export const joinLines = (text: string): string =>
   text
     .trim()
-    .split(/\n[ \t]*\n/)
+    .split(/\n[ \t]*\n/u)
     .map((paragraph) =>
       paragraph
-        .replace(/(\p{L})-\n(\p{Ll})/gu, "$1$2")
-        .replace(/\s*\n\s*/g, " ")
+        .replaceAll(/(\p{L})-\n(\p{Ll})/gu, "$1$2")
+        .replaceAll(/\s*\n\s*/gu, " ")
         .trim(),
     )
     .join("\n\n");

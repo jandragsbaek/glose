@@ -1,18 +1,12 @@
-import {
-  answerState,
-  judgmentsOf,
-  type ReasoningVerdict,
-  type ResultVerdict,
-  type Session,
-  type SessionEntry,
-} from "@glose/contracts";
+import { judgmentsOf, type Session, type SessionEntry } from "@glose/contracts";
 import { Link } from "@tanstack/react-router";
-import { BookOpen, Check, Minus, TriangleAlert } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { BookOpen } from "lucide-react";
+import { absurd } from "effect/Function";
 
 import { useT } from "../i18n/I18n.tsx";
-import { type AnswerDraft } from "./ProbeAnswer.tsx";
-import { ChoiceOptions, optionLetter } from "./ProbeChoice.tsx";
+import type { AnswerDraft } from "./ProbeAnswer.tsx";
+import { ChoiceOptions } from "./ProbeChoice.tsx";
+import { AnswerView, Judgment } from "./ProbeJudgment.tsx";
 import { AiStep, MessageText, ToolUses } from "./Session.tsx";
 
 type Entry<T extends SessionEntry["_tag"]> = Extract<SessionEntry, { _tag: T }>;
@@ -287,6 +281,22 @@ function UserRow({ entry, follow }: Shown<"UserMessage">) {
   );
 }
 
+type RowEntry = Entry<
+  "ProbeQuestion" | "ProbeHint" | "ProbePlan" | "ProbeTaught" | "ProbeFocus" | "UserMessage"
+>;
+type PlainEntry = Exclude<SessionEntry, RowEntry>;
+
+const ROW_TAGS: Readonly<Record<RowEntry["_tag"], true>> = {
+  ProbeQuestion: true,
+  ProbeHint: true,
+  ProbePlan: true,
+  ProbeTaught: true,
+  ProbeFocus: true,
+  UserMessage: true,
+};
+
+const isPlain = (entry: SessionEntry): entry is PlainEntry => !Object.hasOwn(ROW_TAGS, entry._tag);
+
 function EntryRow({
   entry,
   context,
@@ -296,20 +306,38 @@ function EntryRow({
   readonly context: RowContext;
   readonly follow: Follow;
 }) {
-  const t = useT();
+  if (isPlain(entry)) return <PlainRow entry={entry} context={context} follow={follow} />;
   switch (entry._tag) {
     case "ProbeQuestion":
       return <QuestionRow entry={entry} context={context} follow={follow} />;
     case "ProbeHint":
       return <HintRow entry={entry} context={context} follow={follow} />;
-    case "ProbeHintAsked":
-      return <LineRow className="probe__teach-me" text={t.probe.hintAsked} follow={follow} />;
     case "ProbePlan":
       return <PlanRow entry={entry} context={context} follow={follow} />;
     case "ProbeTaught":
       return <TaughtRow entry={entry} context={context} follow={follow} />;
     case "ProbeFocus":
       return <FocusRow entry={entry} context={context} follow={follow} />;
+    case "UserMessage":
+      return <UserRow entry={entry} context={context} follow={follow} />;
+    default:
+      return absurd<null>(entry);
+  }
+}
+
+function PlainRow({
+  entry,
+  context,
+  follow,
+}: {
+  readonly entry: PlainEntry;
+  readonly context: RowContext;
+  readonly follow: Follow;
+}) {
+  const t = useT();
+  switch (entry._tag) {
+    case "ProbeHintAsked":
+      return <LineRow className="probe__teach-me" text={t.probe.hintAsked} follow={follow} />;
     case "ProbeFocusDone":
       return entry.paragraph === 0 ? null : (
         <LineRow
@@ -329,8 +357,6 @@ function EntryRow({
           </div>
         </li>
       );
-    case "UserMessage":
-      return <UserRow entry={entry} context={context} follow={follow} />;
     case "CardProposals":
     case "FoundPages":
     case "Passage":
@@ -346,134 +372,4 @@ function EntryRow({
     default:
       return null;
   }
-}
-
-function withQuote(text: string, quote: string | null): ReactNode {
-  if (quote === null) return text;
-  const at = text.indexOf(quote);
-  if (at === -1) return text;
-  return (
-    <>
-      {text.slice(0, at)}
-      <mark className="probe__quote">{quote}</mark>
-      {text.slice(at + quote.length)}
-    </>
-  );
-}
-
-export function AnswerView({
-  answer,
-  question,
-  quote,
-}: {
-  readonly answer: Entry<"ProbeAnswer">;
-  readonly question: Entry<"ProbeQuestion"> | undefined;
-  readonly quote: string | null;
-}) {
-  const t = useT();
-  const options = question?.choice?.options ?? [];
-  return (
-    <div className="you probe__answer">
-      {answer.teachMe ? <p className="probe__teach-me">{t.probe.teachMeAsked}</p> : null}
-      {answer.reasoning === "" ? null : (
-        <div>
-          <p className="probe__part">{t.probe.reasoning}</p>
-          <p className="you__text">{withQuote(answer.reasoning, quote)}</p>
-        </div>
-      )}
-      {answer.answer === "" ? null : (
-        <div className="probe__result">
-          <p className="probe__part">{t.probe.answer}</p>
-          <p className="you__text probe__result-text">
-            {quote !== null && answer.reasoning.includes(quote)
-              ? answer.answer
-              : withQuote(answer.answer, quote)}
-          </p>
-        </div>
-      )}
-      {answer.choice === undefined ? null : (
-        <div className="probe__result">
-          <p className="probe__part">{t.probe.yourChoice}</p>
-          <p className="you__text probe__result-text">
-            {answer.choice
-              .map((index) => `${optionLetter(index)} · ${options[index] ?? ""}`)
-              .join("; ")}
-          </p>
-        </div>
-      )}
-      {answer.confidence === undefined ? null : (
-        <p className="probe__sure-shown">
-          <span className="probe__part">{t.probe.sureShort}</span>{" "}
-          {t.probe.confidence[answer.confidence]}
-        </p>
-      )}
-    </div>
-  );
-}
-
-const reasoningTone = (verdict: ReasoningVerdict): "good" | "none" | "gap" => {
-  if (verdict === "sound") return "good";
-  return verdict === "none" ? "none" : "gap";
-};
-const resultTone = (verdict: ResultVerdict) => (verdict === "right" ? "good" : "gap");
-
-const VERDICT_ICONS = { good: Check, gap: TriangleAlert, none: Minus } as const;
-
-export function VerdictIcon({ tone }: { readonly tone: "good" | "gap" | "none" }) {
-  const Icon = VERDICT_ICONS[tone];
-  return <Icon className="verdict__icon" aria-hidden="true" />;
-}
-
-export function Judgment({
-  judgment,
-  answer,
-  again = false,
-  onDispute,
-}: {
-  readonly judgment: Entry<"ProbeJudgment">;
-  readonly answer: Entry<"ProbeAnswer"> | undefined;
-  readonly again?: boolean;
-  readonly onDispute?: (() => void) | undefined;
-}) {
-  const t = useT();
-  const headingId = useId();
-  return (
-    <aside className="probe__gloss" aria-labelledby={headingId}>
-      <p className="probe__gloss-head" id={headingId}>
-        {again ? t.probe.judgedAgain : t.probe.judged}
-      </p>
-      <div className="verdict" data-tone={reasoningTone(judgment.reasoning)}>
-        <VerdictIcon tone={reasoningTone(judgment.reasoning)} />
-        <div>
-          <p className="verdict__name">{t.probe.reasoningVerdicts[judgment.reasoning]}</p>
-          {judgment.reasoningWhy === "" ? null : (
-            <p className="verdict__why">{judgment.reasoningWhy}</p>
-          )}
-        </div>
-      </div>
-      <div className="verdict" data-tone={resultTone(judgment.result)}>
-        <VerdictIcon tone={resultTone(judgment.result)} />
-        <div>
-          <p className="verdict__name">{t.probe.resultVerdicts[judgment.result]}</p>
-          {judgment.resultWhy === "" ? null : <p className="verdict__why">{judgment.resultWhy}</p>}
-        </div>
-      </div>
-      {answerState(judgment, answer) === "unconfirmed" ? (
-        <div className="verdict" data-tone="none">
-          <VerdictIcon tone="none" />
-          <div>
-            <p className="verdict__name">{t.probe.states.unconfirmed}</p>
-            <p className="verdict__why">
-              {t.probe.unconfirmedWhy[answer?.confidence === "guess" ? "guess" : "bare"]}
-            </p>
-          </div>
-        </div>
-      ) : null}
-      {onDispute === undefined ? null : (
-        <button type="button" className="link-button probe__dispute" onClick={onDispute}>
-          {t.probe.dispute}
-        </button>
-      )}
-    </aside>
-  );
 }

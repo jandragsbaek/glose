@@ -27,7 +27,9 @@ const watchQueries = Effect.gen(function* () {
   const reactivity = yield* Reactivity.Reactivity;
   const refreshed = new Set<string>();
   for (const [name, keys] of Object.entries(QUERIES)) {
-    reactivity.registerUnsafe(keys, () => refreshed.add(name));
+    reactivity.registerUnsafe(keys, () => {
+      refreshed.add(name);
+    });
   }
   return () => [...refreshed].sort();
 });
@@ -75,8 +77,8 @@ describe("refresh keys", () => {
     Effect.gen(function* () {
       const refreshed = yield* watchQueries;
       const close = openSourcePage();
-      const writing = yield* Deferred.make<void>();
-      const saved = yield* Deferred.make<void>();
+      const writing = yield* Deferred.make<undefined>();
+      const saved = yield* Deferred.make<undefined>();
       const write = yield* Effect.forkChild(
         writeThenRefresh(
           Effect.andThen(Deferred.succeed(writing, undefined), Deferred.await(saved)),
