@@ -8,6 +8,9 @@ import { lessonsAWeekFromParts } from "../domain/course.ts";
 import { COURSE_KEYS, courseFilesAtom, saveCourseAtom } from "../state/courses.ts";
 import { isLessonsAWeek } from "./LessonTable.tsx";
 
+const countOr = (count: number, fallback: number) =>
+  count === 0 || Number.isNaN(count) ? fallback : count;
+
 export const useLessonsAWeek = () => {
   const courseFiles = AsyncResult.getOrElse(useAtomValue(courseFilesAtom), () => []);
   const saveCourse = useAtomSet(saveCourseAtom, { mode: "promiseExit" });
@@ -26,7 +29,7 @@ export const useLessonsAWeek = () => {
   return {
     value,
     valid: isLessonsAWeek(value),
-    current: () => Math.max(1, Number(valueRef.current) || DAYS_A_WEEK),
+    current: () => Math.max(1, countOr(Number(valueRef.current), DAYS_A_WEEK)),
     suggest: (name: string, namedParts: ReadonlyArray<string>): number | null => {
       if (touched.current) return null;
       const suggested = savedFor(name) ?? lessonsAWeekFromParts(namedParts) ?? DAYS_A_WEEK;

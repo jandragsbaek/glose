@@ -24,6 +24,16 @@ export interface VaultKey {
   readonly items: ReadonlyArray<string>;
 }
 
+const addItems = (
+  items: Map<string, Set<string>>,
+  key: string,
+  values: ReadonlyArray<string>,
+): void => {
+  const seen = items.get(key) ?? new Set<string>();
+  for (const item of values) seen.add(item);
+  items.set(key, seen);
+};
+
 export const vaultKeys = (index: GraphIndex): ReadonlyMap<string, VaultKey> => {
   const kinds = new Map<string, Map<PropertyKind, number>>();
   const items = new Map<string, Set<string>>();
@@ -33,11 +43,7 @@ export const vaultKeys = (index: GraphIndex): ReadonlyMap<string, VaultKey> => {
       const counts = kinds.get(property.key) ?? new Map<PropertyKind, number>();
       counts.set(property.kind, (counts.get(property.kind) ?? 0) + 1);
       kinds.set(property.key, counts);
-      if (Array.isArray(property.value)) {
-        const seen = items.get(property.key) ?? new Set<string>();
-        for (const item of property.value) seen.add(item);
-        items.set(property.key, seen);
-      }
+      if (Array.isArray(property.value)) addItems(items, property.key, property.value);
     }
   }
   return new Map(

@@ -33,7 +33,7 @@ class StampMark extends WidgetType {
     const mark = document.createElement("span");
     mark.className = "watch-notes__stamp";
     mark.textContent = this.label;
-    mark.dataset.seconds = String(this.seconds);
+    mark.dataset["seconds"] = String(this.seconds);
     return mark;
   }
   override ignoreEvent() {
@@ -85,10 +85,8 @@ const wording = (text: {
 
 export const stampInsert = (
   doc: string,
-  from: number,
-  to: number,
-  videoId: string | null,
-  seconds: number,
+  { from, to }: { readonly from: number; readonly to: number },
+  { videoId, seconds }: { readonly videoId: string | null; readonly seconds: number },
 ): string => {
   const mark = videoId === null ? `[${timestampText(seconds)}]` : stampLink(videoId, seconds);
   const before = from === 0 || /\s/.test(doc[from - 1] ?? "") ? "" : " ";
@@ -102,6 +100,93 @@ export const stampAtCursor = (doc: string, cursor: number, videoId: string | nul
     .filter((stamp) => stamp.start <= cursor)
     .at(-1)?.seconds ?? null;
 
+interface NotesCallbacks {
+  readonly onChange: (text: string) => void;
+  readonly onBlur: () => void;
+  readonly onPlay: (seconds: number) => void;
+  readonly onStampKey: () => void;
+  readonly onToggleKey: () => void;
+}
+
+const notesExtensions = (latest: { readonly current: NotesCallbacks }, video: string | null) => [
+  history(),
+  keymap.of([
+    {
+      key: "Mod-Enter",
+      run: () => {
+        latest.current.onStampKey();
+        return true;
+      },
+    },
+    {
+      key: "Mod-Shift-Enter",
+      run: () => {
+        latest.current.onToggleKey();
+        return true;
+      },
+    },
+    {
+      key: "Alt-Enter",
+      run: (editor) => {
+        const seconds = stampAtCursor(
+          editor.state.doc.toString(),
+          editor.state.selection.main.head,
+          video,
+        );
+        if (seconds !== null) latest.current.onPlay(seconds);
+        return true;
+      },
+    },
+    ...defaultKeymap,
+    ...historyKeymap,
+  ]),
+  EditorView.lineWrapping,
+  stampMarks(video),
+];
+
+const notesListeners = (latest: { readonly current: NotesCallbacks }) => [
+  EditorView.domEventHandlers({
+    mousedown: (event) => {
+      const mark =
+        event.target instanceof Element
+          ? event.target.closest<HTMLElement>(".watch-notes__stamp")
+          : null;
+      if (mark === null) return false;
+      event.preventDefault();
+      latest.current.onPlay(Number(mark.dataset["seconds"]));
+      return true;
+    },
+    blur: () => {
+      latest.current.onBlur();
+      return false;
+    },
+  }),
+  EditorView.updateListener.of((update) => {
+    if (update.docChanged) latest.current.onChange(update.state.doc.toString());
+  }),
+];
+
+const stampInto = (editor: EditorView, videoId: string | null, seconds: number) => {
+  const { from, to } = editor.state.selection.main;
+  const insert = stampInsert(editor.state.doc.toString(), { from, to }, { videoId, seconds });
+  editor.dispatch({
+    changes: { from, to, insert },
+    selection: EditorSelection.cursor(from + insert.length),
+    scrollIntoView: true,
+    userEvent: "input",
+  });
+  editor.focus();
+};
+
+interface WatchNotesProps extends NotesCallbacks {
+  readonly ref: Ref<WatchNotesHandle>;
+  readonly initial: string;
+  readonly videoId: string | null;
+  readonly label: string;
+  readonly describedBy: string;
+  readonly placeholder: string;
+}
+
 export function WatchNotes({
   ref,
   initial,
@@ -114,19 +199,7 @@ export function WatchNotes({
   onPlay,
   onStampKey,
   onToggleKey,
-}: {
-  readonly ref: Ref<WatchNotesHandle>;
-  readonly initial: string;
-  readonly videoId: string | null;
-  readonly label: string;
-  readonly describedBy: string;
-  readonly placeholder: string;
-  readonly onChange: (text: string) => void;
-  readonly onBlur: () => void;
-  readonly onPlay: (seconds: number) => void;
-  readonly onStampKey: () => void;
-  readonly onToggleKey: () => void;
-}) {
+}: WatchNotesProps) {
   const view = useRef<EditorView | null>(null);
   const words = useRef(new Compartment());
   const latest = useRef({ onChange, onBlur, onPlay, onStampKey, onToggleKey });
@@ -149,59 +222,9 @@ export function WatchNotes({
       state: EditorState.create({
         doc: mount.current.initial,
         extensions: [
-          history(),
-          keymap.of([
-            {
-              key: "Mod-Enter",
-              run: () => {
-                latest.current.onStampKey();
-                return true;
-              },
-            },
-            {
-              key: "Mod-Shift-Enter",
-              run: () => {
-                latest.current.onToggleKey();
-                return true;
-              },
-            },
-            {
-              key: "Alt-Enter",
-              run: (editor) => {
-                const seconds = stampAtCursor(
-                  editor.state.doc.toString(),
-                  editor.state.selection.main.head,
-                  video,
-                );
-                if (seconds !== null) latest.current.onPlay(seconds);
-                return true;
-              },
-            },
-            ...defaultKeymap,
-            ...historyKeymap,
-          ]),
-          EditorView.lineWrapping,
-          stampMarks(video),
+          ...notesExtensions(latest, video),
           words.current.of(wording(mount.current)),
-          EditorView.domEventHandlers({
-            mousedown: (event) => {
-              const mark =
-                event.target instanceof Element
-                  ? event.target.closest<HTMLElement>(".watch-notes__stamp")
-                  : null;
-              if (mark === null) return false;
-              event.preventDefault();
-              latest.current.onPlay(Number(mark.dataset.seconds));
-              return true;
-            },
-            blur: () => {
-              latest.current.onBlur();
-              return false;
-            },
-          }),
-          EditorView.updateListener.of((update) => {
-            if (update.docChanged) latest.current.onChange(update.state.doc.toString());
-          }),
+          ...notesListeners(latest),
         ],
       }),
     });
@@ -218,15 +241,7 @@ export function WatchNotes({
     stamp: (seconds) => {
       const editor = view.current;
       if (editor === null) return;
-      const { from, to } = editor.state.selection.main;
-      const insert = stampInsert(editor.state.doc.toString(), from, to, videoId, seconds);
-      editor.dispatch({
-        changes: { from, to, insert },
-        selection: EditorSelection.cursor(from + insert.length),
-        scrollIntoView: true,
-        userEvent: "input",
-      });
-      editor.focus();
+      stampInto(editor, videoId, seconds);
     },
     focus: () => view.current?.focus(),
   }));

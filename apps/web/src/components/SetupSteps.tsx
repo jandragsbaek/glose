@@ -4,6 +4,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Layers, type LucideIcon, NotebookPen, Waypoints } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 
+import type { Messages } from "../i18n/en.ts";
 import { LANGUAGES, useT } from "../i18n/I18n.tsx";
 import { chatGptStatusAtom } from "../state/chatgpt.ts";
 import { AddBook } from "./AddBook.tsx";
@@ -142,6 +143,11 @@ export function SectionsStep({
   );
 }
 
+function chatGptNextLabel(t: Messages, connected: boolean, last: boolean) {
+  if (connected) return last ? t.setup.toToday : t.setup.continue;
+  return last ? t.setup.laterToday : t.setup.later;
+}
+
 export function ChatGptStep({
   last,
   onBack,
@@ -156,6 +162,7 @@ export function ChatGptStep({
   const t = useT();
   const status = useAtomValue(chatGptStatusAtom);
   const connected = AsyncResult.isSuccess(status) && status.value._tag === "Connected";
+  const nextLabel = chatGptNextLabel(t, connected, last);
   return (
     <Panel title={t.setup.steps.chatgpt} initial="accent">
       <div className="panel__body setup__fields">
@@ -174,13 +181,7 @@ export function ChatGptStep({
           className={connected ? "button button--primary" : "button"}
           onClick={() => onNext(!connected)}
         >
-          {connected
-            ? last
-              ? t.setup.toToday
-              : t.setup.continue
-            : last
-              ? t.setup.laterToday
-              : t.setup.later}
+          {nextLabel}
         </button>
       </StepFoot>
     </Panel>

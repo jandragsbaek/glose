@@ -6,12 +6,11 @@ export const passageMessages = {
   passages: {
     writeKey: "W",
     openPassage: "Open the book's Passages",
-    stepNote: (n: number, last: string | null) =>
-      n === 0
-        ? "after each sitting"
-        : last === null
-          ? count(n, "Passage", "Passages")
-          : `${count(n, "Passage", "Passages")} · to ${last}`,
+    stepNote: (n: number, last: string | null) => {
+      if (n === 0) return "after each sitting";
+      const passages = count(n, "Passage", "Passages");
+      return last === null ? passages : `${passages} · to ${last}`;
+    },
     page: (page: string) => (isPageNumber(page) ? `p. ${page}` : page),
     keys: "Ctrl+Enter keeps · X chooses · W writes a Note",
     open: "Passages",

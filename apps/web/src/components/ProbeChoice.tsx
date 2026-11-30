@@ -16,6 +16,19 @@ export interface PickedOptions {
   readonly setChoice: (question: number, choice: ReadonlyArray<number>) => void;
 }
 
+type Choice = NonNullable<Entry<"ProbeQuestion">["choice"]>;
+type Messages = ReturnType<typeof useT>;
+
+const markOf = (t: Messages, isChosen: boolean, isRight: boolean) => {
+  if (isChosen) return isRight ? t.probe.choiceMark.chosenRight : t.probe.choiceMark.chosenWrong;
+  return isRight ? t.probe.choiceMark.right : null;
+};
+
+const markTone = (mark: string | null, isRight: boolean) => {
+  if (mark === null) return undefined;
+  return isRight ? "good" : "gap";
+};
+
 export function ChoiceOptions({
   question,
   answer,
@@ -30,73 +43,99 @@ export function ChoiceOptions({
   const t = useT();
   const choice = question.choice;
   if (choice === undefined) return null;
-  const many = choice.select === "many";
-  const select = many ? t.probe.chooseMany : t.probe.chooseOne;
+  const select = choice.select === "many" ? t.probe.chooseMany : t.probe.chooseOne;
 
   if (answer === undefined && draft !== null) {
-    const picked = new Set(draft.choice);
-    const toggle = (index: number) => {
-      if (!many) return draft.setChoice(question.number, [index]);
-      const next = new Set(picked);
-      if (next.has(index)) next.delete(index);
-      else next.add(index);
-      draft.setChoice(
-        question.number,
-        [...next].toSorted((a, b) => a - b),
-      );
-    };
     return (
-      <fieldset className="probe__options" disabled={disabled}>
-        <legend className="probe__select">
-          <span className="sr-only">{t.probe.optionsLabel(question.number)} · </span>
-          {select}
-        </legend>
-        <ol className="probe__option-list">
-          {choice.options.map((text, index) => (
-            <li key={text}>
-              <label className="probe__option" data-picked={picked.has(index) || undefined}>
-                <input
-                  type={many ? "checkbox" : "radio"}
-                  name={`probe-q${question.number}`}
-                  checked={picked.has(index)}
-                  onChange={() => toggle(index)}
-                />
-                <span className="probe__letter" aria-hidden="true">
-                  {optionLetter(index)}
-                </span>
-                <span className="sr-only">{t.probe.option(optionLetter(index))}: </span>
-                <span className="probe__option-text">{text}</span>
-              </label>
-            </li>
-          ))}
-        </ol>
-      </fieldset>
+      <PickOptions question={question} choice={choice} picking={{ draft, disabled, select }} />
     );
   }
+  return <ShownOptions question={question} choice={choice} shown={{ answer, select }} />;
+}
 
-  const chosen = new Set(answer?.choice ?? []);
+function PickOptions({
+  question,
+  choice,
+  picking,
+}: {
+  readonly question: Entry<"ProbeQuestion">;
+  readonly choice: Choice;
+  readonly picking: {
+    readonly draft: PickedOptions;
+    readonly disabled: boolean;
+    readonly select: string;
+  };
+}) {
+  const t = useT();
+  const { draft, disabled, select } = picking;
+  const many = choice.select === "many";
+  const picked = new Set(draft.choice);
+  const toggle = (index: number) => {
+    if (!many) return draft.setChoice(question.number, [index]);
+    const next = new Set(picked);
+    if (next.has(index)) next.delete(index);
+    else next.add(index);
+    draft.setChoice(
+      question.number,
+      [...next].toSorted((a, b) => a - b),
+    );
+  };
+  return (
+    <fieldset className="probe__options" disabled={disabled}>
+      <legend className="probe__select">
+        <span className="sr-only">{t.probe.optionsLabel(question.number)} · </span>
+        {select}
+      </legend>
+      <ol className="probe__option-list">
+        {choice.options.map((text, index) => (
+          <li key={text}>
+            <label className="probe__option" data-picked={picked.has(index) || undefined}>
+              <input
+                type={many ? "checkbox" : "radio"}
+                name={`probe-q${question.number}`}
+                checked={picked.has(index)}
+                onChange={() => toggle(index)}
+              />
+              <span className="probe__letter" aria-hidden="true">
+                {optionLetter(index)}
+              </span>
+              <span className="sr-only">{t.probe.option(optionLetter(index))}: </span>
+              <span className="probe__option-text">{text}</span>
+            </label>
+          </li>
+        ))}
+      </ol>
+    </fieldset>
+  );
+}
+
+function ShownOptions({
+  question,
+  choice,
+  shown,
+}: {
+  readonly question: Entry<"ProbeQuestion">;
+  readonly choice: Choice;
+  readonly shown: { readonly answer: Entry<"ProbeAnswer"> | undefined; readonly select: string };
+}) {
+  const t = useT();
+  const chosen = new Set(shown.answer?.choice ?? []);
   const right = new Set(choice.right ?? []);
   return (
     <div className="probe__options">
-      <p className="probe__select">{select}</p>
+      <p className="probe__select">{shown.select}</p>
       <ol className="probe__option-list" aria-label={t.probe.optionsLabel(question.number)}>
         {choice.options.map((text, index) => {
           const isRight = right.has(index);
           const isChosen = chosen.has(index);
           const tests = choice.tests?.[index] ?? null;
-          const mark = isChosen
-            ? isRight
-              ? t.probe.choiceMark.chosenRight
-              : t.probe.choiceMark.chosenWrong
-            : isRight
-              ? t.probe.choiceMark.right
-              : null;
+          const mark = markOf(t, isChosen, isRight);
           return (
             <li
               key={text}
               className="probe__option probe__option--shown"
               data-picked={isChosen || undefined}
-              data-tone={mark === null ? undefined : isRight ? "good" : "gap"}
+              data-tone={markTone(mark, isRight)}
             >
               <span className="probe__letter" aria-hidden="true">
                 {optionLetter(index)}

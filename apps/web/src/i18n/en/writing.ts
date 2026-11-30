@@ -8,6 +8,13 @@ import type {
 import type { PencilGroup, PencilRule } from "../../domain/pencil.ts";
 import { numbers, count, list, shortDate, longDate } from "./format.ts";
 
+export type FormatKeys = {
+  readonly bold: string;
+  readonly italic: string;
+  readonly heading: string;
+  readonly link: string;
+};
+
 export const writingMessages = {
   writing: {
     title: "Writing projects",
@@ -119,7 +126,7 @@ export const writingMessages = {
     referenceMarkLabel: (n: number, flagged: boolean) =>
       flagged ? `Reference ${n}, needs a fix` : `Reference ${n}`,
     editReference: (n: number) => `Change or remove Reference ${n}`,
-    formatHint: (bold: string, italic: string, heading: string, link: string) =>
+    formatHint: ({ bold, italic, heading, link }: FormatKeys) =>
       `Format: ${bold} bold · ${italic} italic · ${heading} heading · ${link} link`,
     formatLabel: "Format the text",
     format: { h2: "Heading", h3: "Subheading", strong: "Bold", em: "Italic" },

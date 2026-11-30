@@ -97,6 +97,22 @@ interface Patterns {
 
 const patternCache = new Map<string, Patterns | null>();
 
+const passivePattern = (base: string): RegExp | null => {
+  if (base === "en") {
+    return new RegExp(
+      `${BEFORE}(?:am|is|are|was|were|be|been|being|get|gets|got|getting)${GAP}(?:\\p{L}+ly${GAP})?(\\p{L}{3,}ed|${IRREGULAR_EN.join("|")})${AFTER}`,
+      "giu",
+    );
+  }
+  if (base === "da") {
+    return new RegExp(
+      `${BEFORE}(?:blev|bliver|blevet|blive)${GAP}(?:\\p{L}+${GAP})?(\\p{L}{3,}et|${IRREGULAR_DA.join("|")})${AFTER}`,
+      "giu",
+    );
+  }
+  return null;
+};
+
 const patternsFor = (language: string): Patterns | null => {
   const base = language.toLowerCase().split("-")[0] ?? "";
   const cached = patternCache.get(base);
@@ -118,17 +134,7 @@ const patternsFor = (language: string): Patterns | null => {
             "giu",
           )
         : null,
-      passive: english
-        ? new RegExp(
-            `${BEFORE}(?:am|is|are|was|were|be|been|being|get|gets|got|getting)${GAP}(?:\\p{L}+ly${GAP})?(\\p{L}{3,}ed|${IRREGULAR_EN.join("|")})${AFTER}`,
-            "giu",
-          )
-        : base === "da"
-          ? new RegExp(
-              `${BEFORE}(?:blev|bliver|blevet|blive)${GAP}(?:\\p{L}+${GAP})?(\\p{L}{3,}et|${IRREGULAR_DA.join("|")})${AFTER}`,
-              "giu",
-            )
-          : null,
+      passive: passivePattern(base),
     };
   }
   patternCache.set(base, made);
@@ -188,16 +194,22 @@ const firstWord = (text: string, at: number): Span | null => {
   return match === null ? null : { from: at, to: at + match[0].length };
 };
 
-const scan = (
-  text: string,
-  from: number,
-  to: number,
-  pattern: RegExp | null,
-  rule: PencilRule,
-  out: Array<PencilMark>,
-  keep: (match: RegExpExecArray) => boolean = () => true,
-) => {
+interface Pass {
+  readonly text: string;
+  readonly from: number;
+  readonly to: number;
+  readonly out: Array<PencilMark>;
+}
+
+interface Check {
+  readonly rule: PencilRule;
+  readonly pattern: RegExp | null;
+  readonly keep?: (match: RegExpExecArray) => boolean;
+}
+
+const scan = (pass: Pass, { rule, pattern, keep = () => true }: Check) => {
   if (pattern === null) return;
+  const { text, from, to, out } = pass;
   const part = text.slice(from, to);
   pattern.lastIndex = 0;
   for (let match = pattern.exec(part); match !== null; match = pattern.exec(part)) {
@@ -212,29 +224,18 @@ const scan = (
 };
 
 const QUOTE_PAIRS = (base: string): ReadonlyArray<readonly [string, string]> =>
-  base === "da"
+  base === "da" || base === "de"
     ? [
         ["„", "“"],
         ["»", "«"],
       ]
-    : base === "de"
-      ? [
-          ["„", "“"],
-          ["»", "«"],
-        ]
-      : [
-          ["“", "”"],
-          ["«", "»"],
-        ];
+    : [
+        ["“", "”"],
+        ["«", "»"],
+      ];
 
-const mechanics = (
-  text: string,
-  from: number,
-  to: number,
-  base: string,
-  doubledOk: ReadonlySet<string>,
-  out: Array<PencilMark>,
-) => {
+const mechanics = (pass: Pass, base: string, doubledOk: ReadonlySet<string>) => {
+  const { text, from, to, out } = pass;
   const part = text.slice(from, to);
   for (const match of part.matchAll(
     /(?<![\p{L}\p{N}])(\p{L}+)(?=[\s*_]+(\p{L}+)(?![\p{L}\p{N}]))/gu,
@@ -318,16 +319,32 @@ const sameStarts = (text: string, starts: ReadonlyArray<number>, out: Array<Penc
   flush();
 };
 
+const tied = (order: number) => order === 0 || Number.isNaN(order);
+
+const thereIs = (pass: Pass, starts: ReadonlyArray<number>, thereIsPattern: RegExp) => {
+  for (const start of starts) {
+    const pattern = new RegExp(`^${thereIsPattern.source}`, "iu");
+    const match = pattern.exec(pass.text.slice(start, pass.to));
+    if (match !== null) {
+      pass.out.push({ from: start, to: start + match[0].length, rule: "there-is" });
+    }
+  }
+};
+
 const resolve = (marks: ReadonlyArray<PencilMark>): ReadonlyArray<PencilMark> => {
   const kept: Array<PencilMark> = [];
-  const ranked = [...marks].sort(
-    (a, b) => RANK.indexOf(a.rule) - RANK.indexOf(b.rule) || b.to - b.from - (a.to - a.from),
-  );
+  const ranked = [...marks].sort((a, b) => {
+    const rank = RANK.indexOf(a.rule) - RANK.indexOf(b.rule);
+    return tied(rank) ? b.to - b.from - (a.to - a.from) : rank;
+  });
   for (const mark of ranked) {
     if (kept.some((other) => other.from < mark.to && mark.from < other.to)) continue;
     kept.push(mark);
   }
-  return kept.sort((a, b) => a.from - b.from || a.to - b.to);
+  return kept.sort((a, b) => {
+    const start = a.from - b.from;
+    return tied(start) ? a.to - b.to : start;
+  });
 };
 
 const DOUBLED_OK = new Set(["had", "that", "der", "det", "at"]);
@@ -345,35 +362,24 @@ export const pencilMarks = (
   const doubledOk = new Set(patterns?.words.doubledOk ?? DOUBLED_OK);
   for (const block of textBlocks(text)) {
     if (text.slice(block.start, block.end).trim() === "") continue;
-    mechanics(text, block.start, block.end, base, doubledOk, out);
-    if (patterns === null) continue;
     const { start: from, end: to } = block;
-    scan(text, from, to, patterns.cliche, "cliche", out);
-    scan(text, from, to, patterns.redundant, "redundant", out);
-    scan(text, from, to, patterns.adverb, "adverb", out);
-    scan(text, from, to, patterns.filter, "filter", out);
-    scan(text, from, to, patterns.crutch, "crutch", out);
-    scan(
-      text,
-      from,
-      to,
-      patterns.passive,
-      "passive",
-      out,
-      (match) =>
+    const pass = { text, from, to, out };
+    mechanics(pass, base, doubledOk);
+    if (patterns === null) continue;
+    scan(pass, { rule: "cliche", pattern: patterns.cliche });
+    scan(pass, { rule: "redundant", pattern: patterns.redundant });
+    scan(pass, { rule: "adverb", pattern: patterns.adverb });
+    scan(pass, { rule: "filter", pattern: patterns.filter });
+    scan(pass, { rule: "crutch", pattern: patterns.crutch });
+    scan(pass, {
+      rule: "passive",
+      pattern: patterns.passive,
+      keep: (match) =>
         !NOT_PASSIVE_EN.has((match[1] ?? "").toLocaleLowerCase()) && !/eed$/iu.test(match[1] ?? ""),
-    );
+    });
     if (block.heading) continue;
     const starts = sentenceStarts(text, from, to);
-    if (patterns.thereIs !== null) {
-      for (const start of starts) {
-        const pattern = new RegExp(`^${patterns.thereIs.source}`, "iu");
-        const match = pattern.exec(text.slice(start, to));
-        if (match !== null) {
-          out.push({ from: start, to: start + match[0].length, rule: "there-is" });
-        }
-      }
-    }
+    if (patterns.thereIs !== null) thereIs(pass, starts, patterns.thereIs);
     sameStarts(text, starts, out);
     const opening = starts[0];
     if (opening !== undefined) openings.push(opening);
@@ -394,9 +400,15 @@ export const pencilMarks = (
 const EN_SUFFIX = /(?:'s|ing|ies|(?<=[sxz]|ch|sh)es|ed|ly|s)$/u;
 const DA_SUFFIX = /(?:erne|ene|ere|er|en|et|e|s)$/u;
 
+const suffixOf = (base: string): RegExp | null => {
+  if (base === "en") return EN_SUFFIX;
+  if (base === "da") return DA_SUFFIX;
+  return null;
+};
+
 const stem = (word: string, base: string) => {
   const lower = word.toLocaleLowerCase().replaceAll("’", "'");
-  const suffix = base === "en" ? EN_SUFFIX : base === "da" ? DA_SUFFIX : null;
+  const suffix = suffixOf(base);
   const match = suffix?.exec(lower);
   const cut =
     match === null || match === undefined || lower.length - match[0].length < 3
@@ -423,7 +435,7 @@ export const echoesAt = (body: string, caret: number, language: string): Readonl
   const here = found.find((w) => w.from <= caret && caret <= w.to);
   if (here === undefined) return [];
   const min = words === null ? 4 : 3;
-  if ([...here.word].length < min || stop.has(here.word.toLocaleLowerCase())) return [];
+  if (Array.from(here.word).length < min || stop.has(here.word.toLocaleLowerCase())) return [];
   const key = stem(here.word, base);
   const same = found.filter((w) => stem(w.word, base) === key);
   return same.length < 2 ? [] : same.map(({ from, to }) => ({ from, to }));

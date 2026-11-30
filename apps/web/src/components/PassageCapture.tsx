@@ -2,7 +2,14 @@ import { useAtomSet } from "@effect/atom-react";
 import type { BookPassage, Source } from "@glose/contracts";
 import * as Exit from "effect/Exit";
 import { TriangleAlert } from "lucide-react";
-import { type ClipboardEvent, type KeyboardEvent, useId, useRef, useState } from "react";
+import {
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type RefObject,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import {
   furthestPage,
@@ -36,35 +43,35 @@ const writeDraft = (source: string, words: string) => {
   }
 };
 
-export function PassageCapture({
-  source,
-  passages,
-}: {
-  readonly source: Source;
-  readonly passages: ReadonlyArray<BookPassage>;
-}) {
-  const t = useT();
-  const pageId = useId();
-  const wordsId = useId();
-  const mineId = useId();
-  const hintId = useId();
-  const wordsRef = useRef<HTMLTextAreaElement>(null);
+type Messages = ReturnType<typeof useT>;
+type Pasted = "location" | "lines" | null;
+
+const pastedKind = (text: string): Pasted => {
+  if (pastedLocation(text) !== null) return "location";
+  return hasBrokenLines(text) ? "lines" : null;
+};
+
+const carriedNote = (t: Messages, capture: Capture, last: string | null) => {
+  if (capture.carried && capture.page.trim() !== "") return t.passages.capture.carried;
+  return capture.page === "" && last !== null
+    ? t.passages.capture.lastTime(t.passages.page(last))
+    : null;
+};
+
+function useCapture(source: Source, wordsRef: RefObject<HTMLTextAreaElement | null>) {
   const [page, setPage] = useState("");
   const [carried, setCarried] = useState(false);
   const [words, setWordsState] = useState(() => readDraft(source.id));
   const [mine, setMine] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [pasted, setPasted] = useState<"location" | "lines" | null>(null);
+  const [pasted, setPasted] = useState<Pasted>(null);
   const create = useAtomSet(createPassageAtom, { mode: "promiseExit" });
 
   const setWords = (value: string) => {
     setWordsState(value);
     writeDraft(source.id, value);
   };
-  const last = furthestPage(passages);
-  const before = keptBefore(passages, words);
-  const location = pasted === "location" ? pastedLocation(words) : null;
 
   const keep = async () => {
     if (busy || words.trim() === "") return;
@@ -90,16 +97,45 @@ export function PassageCapture({
     wordsRef.current?.focus();
   };
 
+  return {
+    page,
+    setPage,
+    carried,
+    setCarried,
+    words,
+    setWords,
+    mine,
+    setMine,
+    busy,
+    failed,
+    pasted,
+    setPasted,
+    keep,
+  };
+}
+
+type Capture = ReturnType<typeof useCapture>;
+
+export function PassageCapture({
+  source,
+  passages,
+}: {
+  readonly source: Source;
+  readonly passages: ReadonlyArray<BookPassage>;
+}) {
+  const t = useT();
+  const pageId = useId();
+  const wordsId = useId();
+  const mineId = useId();
+  const hintId = useId();
+  const wordsRef = useRef<HTMLTextAreaElement>(null);
+  const capture = useCapture(source, wordsRef);
+
   const onKeys = (event: KeyboardEvent) => {
     if (event.key === "Enter" && (IS_MAC ? event.metaKey : event.ctrlKey)) {
       event.preventDefault();
-      void keep();
+      void capture.keep();
     }
-  };
-
-  const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
-    const text = event.clipboardData.getData("text");
-    setPasted(pastedLocation(text) !== null ? "location" : hasBrokenLines(text) ? "lines" : null);
   };
 
   return (
@@ -108,27 +144,7 @@ export function PassageCapture({
         {t.passages.capture.title}
       </h2>
       <div className="capture__grid">
-        <label className="capture__page" htmlFor={pageId}>
-          <span className="sr-only">{t.passages.capture.page}</span>
-          <input
-            id={pageId}
-            className="input capture__page-input"
-            value={page}
-            placeholder={t.passages.capture.page}
-            title={t.passages.capture.pageHint}
-            onChange={(event) => {
-              setPage(event.target.value);
-              setCarried(false);
-            }}
-          />
-          <span className="capture__carried">
-            {carried && page.trim() !== ""
-              ? t.passages.capture.carried
-              : page === "" && last !== null
-                ? t.passages.capture.lastTime(t.passages.page(last))
-                : null}
-          </span>
-        </label>
+        <PageField id={pageId} capture={capture} passages={passages} />
         <label className="sr-only" htmlFor={wordsId}>
           {t.passages.capture.words}
         </label>
@@ -138,24 +154,15 @@ export function PassageCapture({
           className="textarea capture__words"
           placeholder={t.passages.capture.words}
           title={t.passages.capture.wordsHint}
-          value={words}
+          value={capture.words}
           autoFocus
-          onPaste={onPaste}
-          onChange={(event) => setWords(event.target.value)}
+          onPaste={(event: ClipboardEvent<HTMLTextAreaElement>) =>
+            capture.setPasted(pastedKind(event.clipboardData.getData("text")))
+          }
+          onChange={(event) => capture.setWords(event.target.value)}
           spellCheck={false}
         />
-        <button
-          type="button"
-          className="button button--primary capture__keep"
-          disabled={busy || words.trim() === ""}
-          aria-keyshortcuts={IS_MAC ? "Meta+Enter" : "Control+Enter"}
-          onClick={() => void keep()}
-        >
-          {busy ? t.passages.capture.keeping : t.passages.capture.keep}
-          <kbd className="key" aria-hidden="true">
-            {IS_MAC ? "⌘↵" : "Ctrl ↵"}
-          </kbd>
-        </button>
+        <KeepButton capture={capture} />
         <label className="sr-only" htmlFor={mineId}>
           {t.passages.capture.yourWords}
         </label>
@@ -163,56 +170,118 @@ export function PassageCapture({
           id={mineId}
           className="capture__mine"
           placeholder={t.passages.capture.yourWords}
-          value={mine}
-          onChange={(event) => setMine(event.target.value)}
+          value={capture.mine}
+          onChange={(event) => capture.setMine(event.target.value)}
           spellCheck
         />
         <p className="capture__line" role="status">
-          {failed ? (
-            <span className="capture__warn">
-              <TriangleAlert className="capture__icon" aria-hidden="true" />
-              {t.passages.failed}
-            </span>
-          ) : location !== null ? (
-            <span className="capture__offer">
-              {t.passages.capture.pasteNamed(location.location)}{" "}
-              <button
-                type="button"
-                className="link-button"
-                onClick={() => {
-                  setPage(location.location);
-                  setCarried(false);
-                  setWords(location.words);
-                  setPasted(null);
-                }}
-              >
-                {t.passages.capture.asPage(location.location)}
-              </button>
-            </span>
-          ) : pasted === "lines" && hasBrokenLines(words) ? (
-            <span className="capture__offer">
-              {t.passages.capture.broken}{" "}
-              <button
-                type="button"
-                className="link-button"
-                onClick={() => {
-                  setWords(joinLines(words));
-                  setPasted(null);
-                }}
-              >
-                {t.passages.capture.joinLines}
-              </button>
-            </span>
-          ) : before !== null ? (
-            <span className="capture__warn">
-              <TriangleAlert className="capture__icon" aria-hidden="true" />
-              {t.passages.capture.again(before.created ?? "")}
-            </span>
-          ) : words !== "" ? (
-            t.passages.capture.draft
-          ) : null}
+          <CaptureLine capture={capture} passages={passages} />
         </p>
       </div>
     </section>
   );
+}
+
+function PageField({
+  id,
+  capture,
+  passages,
+}: {
+  readonly id: string;
+  readonly capture: Capture;
+  readonly passages: ReadonlyArray<BookPassage>;
+}) {
+  const t = useT();
+  return (
+    <label className="capture__page" htmlFor={id}>
+      <span className="sr-only">{t.passages.capture.page}</span>
+      <input
+        id={id}
+        className="input capture__page-input"
+        value={capture.page}
+        placeholder={t.passages.capture.page}
+        title={t.passages.capture.pageHint}
+        onChange={(event) => {
+          capture.setPage(event.target.value);
+          capture.setCarried(false);
+        }}
+      />
+      <span className="capture__carried">{carriedNote(t, capture, furthestPage(passages))}</span>
+    </label>
+  );
+}
+
+function KeepButton({ capture }: { readonly capture: Capture }) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      className="button button--primary capture__keep"
+      disabled={capture.busy || capture.words.trim() === ""}
+      aria-keyshortcuts={IS_MAC ? "Meta+Enter" : "Control+Enter"}
+      onClick={() => void capture.keep()}
+    >
+      {capture.busy ? t.passages.capture.keeping : t.passages.capture.keep}
+      <kbd className="key" aria-hidden="true">
+        {IS_MAC ? "⌘↵" : "Ctrl ↵"}
+      </kbd>
+    </button>
+  );
+}
+
+function CaptureWarn({ children }: { readonly children: string }) {
+  return (
+    <span className="capture__warn">
+      <TriangleAlert className="capture__icon" aria-hidden="true" />
+      {children}
+    </span>
+  );
+}
+
+function CaptureLine({
+  capture,
+  passages,
+}: {
+  readonly capture: Capture;
+  readonly passages: ReadonlyArray<BookPassage>;
+}) {
+  const t = useT();
+  const { words } = capture;
+  const before = keptBefore(passages, words);
+  const location = capture.pasted === "location" ? pastedLocation(words) : null;
+  if (capture.failed) return <CaptureWarn>{t.passages.failed}</CaptureWarn>;
+  if (location !== null) {
+    const takePage = () => {
+      capture.setPage(location.location);
+      capture.setCarried(false);
+      capture.setWords(location.words);
+      capture.setPasted(null);
+    };
+    return (
+      <span className="capture__offer">
+        {t.passages.capture.pasteNamed(location.location)}{" "}
+        <button type="button" className="link-button" onClick={takePage}>
+          {t.passages.capture.asPage(location.location)}
+        </button>
+      </span>
+    );
+  }
+  if (capture.pasted === "lines" && hasBrokenLines(words)) {
+    const join = () => {
+      capture.setWords(joinLines(words));
+      capture.setPasted(null);
+    };
+    return (
+      <span className="capture__offer">
+        {t.passages.capture.broken}{" "}
+        <button type="button" className="link-button" onClick={join}>
+          {t.passages.capture.joinLines}
+        </button>
+      </span>
+    );
+  }
+  if (before !== null) {
+    return <CaptureWarn>{t.passages.capture.again(before.created ?? "")}</CaptureWarn>;
+  }
+  return words === "" ? null : t.passages.capture.draft;
 }

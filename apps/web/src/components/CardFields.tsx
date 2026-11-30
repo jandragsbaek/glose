@@ -39,7 +39,7 @@ export function CardFields({
   };
 
   return (
-    <form className="stack" onSubmit={submit}>
+    <form className="stack" onSubmit={(event) => void submit(event)}>
       <div className="field">
         <label className="field__label" htmlFor={questionId}>
           {t.cards.question}

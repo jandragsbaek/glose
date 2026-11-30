@@ -117,18 +117,17 @@ export const sourceMessages = {
     sharedWith: (n: number, title: string) => `${count(n, "Link", "Links")} shared with ${title}`,
     showLinks: (title: string) => `linked to ${title}`,
     ready: "Ready",
-    missing: (missing: ReadonlyArray<MissingDetail>): string =>
-      missing.length > 1
-        ? missing.includes("container") || missing.includes("channel")
+    missing: (missing: ReadonlyArray<MissingDetail>): string => {
+      if (missing.length > 1) {
+        return missing.includes("container") || missing.includes("channel")
           ? "No year or place"
-          : "No year or publisher"
-        : missing[0] === "firstPublished"
-          ? "No year"
-          : missing[0] === "container"
-            ? "No journal, site or course"
-            : missing[0] === "channel"
-              ? "No channel or event"
-              : "No publisher",
+          : "No year or publisher";
+      }
+      if (missing[0] === "firstPublished") return "No year";
+      if (missing[0] === "container") return "No journal, site or course";
+      if (missing[0] === "channel") return "No channel or event";
+      return "No publisher";
+    },
     matching: (shown: number, total: number) =>
       `${numbers.format(shown)} of ${count(total, "Source", "Sources")}`,
     nothingFound: "No Source matches.",

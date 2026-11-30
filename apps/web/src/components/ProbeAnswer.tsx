@@ -63,11 +63,14 @@ export function useAnswerDraft(open: number | null): {
   };
 }
 
-const DICTATION = IS_MAC
-  ? "mac"
-  : typeof navigator !== "undefined" && /Windows/.test(navigator.userAgent)
+const dictationOf = () => {
+  if (IS_MAC) return "mac";
+  return typeof navigator !== "undefined" && /Windows/.test(navigator.userAgent)
     ? "windows"
     : "other";
+};
+
+const DICTATION = dictationOf();
 
 function SendButton({ disabled }: { readonly disabled: boolean }) {
   const t = useT();
@@ -94,6 +97,11 @@ const sendsOnKey = (send: () => void) => (event: KeyboardEvent<HTMLElement>) => 
     event.preventDefault();
     send();
   }
+};
+
+const backOf = (open: Question | null, waitsForWhole: boolean) => {
+  if (open !== null) return "answer";
+  return waitsForWhole ? "close" : null;
 };
 
 export function AnswerBox({
@@ -125,7 +133,7 @@ export function AnswerBox({
         session={session}
         open={open}
         judgment={draft.talk?.judgment ?? null}
-        back={open !== null ? "answer" : waitsForWhole ? "close" : null}
+        back={backOf(open, waitsForWhole)}
         onBack={draft.closeTalk}
         onSent={draft.closeTalk}
         textRef={fields.talk}
@@ -152,6 +160,64 @@ function AnswerForm({
   const textId = useId();
   const textHintId = useId();
   const chosenId = useId();
+  const answering = useAnswerSend({ session, open, draft });
+  const { text, setText, sure, setSure, ready, submit } = answering;
+  const choice = open.choice;
+
+  const onKeyDown = sendsOnKey(() => void submit(false));
+
+  return (
+    <form className="probe__box-in" hidden={hidden} onSubmit={(event) => void submit(false, event)}>
+      <div className="probe__field">
+        <div className="probe__label-row">
+          <label className="probe__label" htmlFor={textId}>
+            {choice === undefined ? t.probe.answer : t.probe.reasoning}
+            <span className="probe__for"> · {t.probe.question(open.number)}</span>
+          </label>
+          <button
+            type="button"
+            className="link-button probe__switch"
+            onClick={() => draft.openTalk(null)}
+          >
+            {t.probe.talk}
+          </button>
+        </div>
+        <p className="field__hint" id={textHintId}>
+          {t.probe.dictate[DICTATION]}
+        </p>
+        <textarea
+          ref={reasoningRef}
+          className="composer__text probe__reasoning"
+          id={textId}
+          aria-describedby={textHintId}
+          placeholder={
+            choice === undefined ? t.probe.openPlaceholder : t.probe.choiceReasoningPlaceholder
+          }
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={onKeyDown}
+          spellCheck
+        />
+        <SureChoice value={sure} onChange={setSure} disabled={!ready} />
+      </div>
+      <AnswerFoot
+        session={session}
+        chosen={{ id: chosenId, shown: choice !== undefined, choice: draft.choice }}
+        answering={answering}
+      />
+    </form>
+  );
+}
+
+function useAnswerSend({
+  session,
+  open,
+  draft,
+}: {
+  readonly session: Session;
+  readonly open: Question;
+  readonly draft: AnswerDraft;
+}) {
   const [text, setText] = useState("");
   const [sure, setSure] = useState<Confidence | null>(null);
   const [failed, setFailed] = useState<"answer" | "hint" | null>(null);
@@ -187,119 +253,89 @@ function AnswerForm({
     setFailed(Exit.isFailure(exit) ? "hint" : null);
   };
 
-  const onKeyDown = sendsOnKey(() => void submit(false));
+  const stopNow = () => stop({ payload: { id: session.id } });
 
+  return { text, setText, sure, setSure, failed, ready, canSend, submit, askHint, stopNow };
+}
+
+function AnswerFoot({
+  session,
+  chosen,
+  answering,
+}: {
+  readonly session: Session;
+  readonly chosen: {
+    readonly id: string;
+    readonly shown: boolean;
+    readonly choice: ReadonlyArray<number>;
+  };
+  readonly answering: ReturnType<typeof useAnswerSend>;
+}) {
+  const t = useT();
+  const { failed, canSend, submit, askHint, stopNow } = answering;
   return (
-    <form className="probe__box-in" hidden={hidden} onSubmit={(event) => submit(false, event)}>
-      <div className="probe__field">
-        <div className="probe__label-row">
-          <label className="probe__label" htmlFor={textId}>
-            {choice === undefined ? t.probe.answer : t.probe.reasoning}
-            <span className="probe__for"> · {t.probe.question(open.number)}</span>
-          </label>
-          <button
-            type="button"
-            className="link-button probe__switch"
-            onClick={() => draft.openTalk(null)}
-          >
-            {t.probe.talk}
+    <div className="probe__field">
+      {chosen.shown ? (
+        <>
+          <p className="probe__label" id={chosen.id}>
+            {t.probe.yourChoice}
+          </p>
+          <p className="probe__chosen" aria-labelledby={chosen.id}>
+            {chosen.choice.length === 0 ? (
+              <span className="probe__for">{t.probe.noChoice}</span>
+            ) : (
+              chosen.choice.map((index) => optionLetter(index)).join(", ")
+            )}
+          </p>
+        </>
+      ) : null}
+      {failed === null ? null : (
+        <Notice tone="error">
+          <p>{failed === "hint" ? t.probe.hintFailed : t.probe.sendFailed}</p>
+        </Notice>
+      )}
+      <div className="probe__actions">
+        <SendButton disabled={!canSend} />
+        {session.working ? (
+          <button type="button" className="button" onClick={stopNow}>
+            {t.session.stop}
+          </button>
+        ) : null}
+      </div>
+      {session.working ? null : (
+        <div className="probe__help">
+          <button type="button" className="button button--quiet" onClick={() => void askHint()}>
+            {t.probe.hint}
+          </button>
+          <button type="button" className="button button--quiet" onClick={() => void submit(true)}>
+            {t.probe.teachMe}
           </button>
         </div>
-        <p className="field__hint" id={textHintId}>
-          {t.probe.dictate[DICTATION]}
-        </p>
-        <textarea
-          ref={reasoningRef}
-          className="composer__text probe__reasoning"
-          id={textId}
-          aria-describedby={textHintId}
-          placeholder={
-            choice === undefined ? t.probe.openPlaceholder : t.probe.choiceReasoningPlaceholder
-          }
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={onKeyDown}
-          spellCheck
-        />
-        <SureChoice value={sure} onChange={setSure} disabled={!ready} />
-      </div>
-      <div className="probe__field">
-        {choice === undefined ? null : (
-          <>
-            <p className="probe__label" id={chosenId}>
-              {t.probe.yourChoice}
-            </p>
-            <p className="probe__chosen" aria-labelledby={chosenId}>
-              {draft.choice.length === 0 ? (
-                <span className="probe__for">{t.probe.noChoice}</span>
-              ) : (
-                draft.choice.map((index) => optionLetter(index)).join(", ")
-              )}
-            </p>
-          </>
-        )}
-        {failed === null ? null : (
-          <Notice tone="error">
-            <p>{failed === "hint" ? t.probe.hintFailed : t.probe.sendFailed}</p>
-          </Notice>
-        )}
-        <div className="probe__actions">
-          <SendButton disabled={!canSend} />
-          {session.working ? (
-            <button
-              type="button"
-              className="button"
-              onClick={() => stop({ payload: { id: session.id } })}
-            >
-              {t.session.stop}
-            </button>
-          ) : null}
-        </div>
-        {session.working ? null : (
-          <div className="probe__help">
-            <button type="button" className="button button--quiet" onClick={askHint}>
-              {t.probe.hint}
-            </button>
-            <button
-              type="button"
-              className="button button--quiet"
-              onClick={() => void submit(true)}
-            >
-              {t.probe.teachMe}
-            </button>
-          </div>
-        )}
-        <p className="probe__plan">
-          {t.chatgpt.usingPlan}. <ManageUsageLink />
-        </p>
-      </div>
-    </form>
+      )}
+      <p className="probe__plan">
+        {t.chatgpt.usingPlan}. <ManageUsageLink />
+      </p>
+    </div>
   );
 }
 
-function TalkForm({
+type Messages = ReturnType<typeof useT>;
+
+const aboutOf = (t: Messages, judgment: number | null, open: Question | null) => {
+  if (judgment !== null) return t.probe.talkAboutJudgment(judgment);
+  return open === null ? null : t.probe.talkAbout(open.number);
+};
+
+function useTalkSend({
   session,
-  open,
-  judgment,
-  back,
-  onBack,
+  subject: { open, judgment },
   onSent,
-  textRef,
-  hidden,
 }: {
   readonly session: Session;
-  readonly open: Question | null;
-  readonly judgment: number | null;
-  readonly back: "answer" | "close" | null;
-  readonly onBack: () => void;
+  readonly subject: { readonly open: Question | null; readonly judgment: number | null };
   readonly onSent: () => void;
-  readonly textRef: RefObject<HTMLTextAreaElement | null>;
-  readonly hidden: boolean;
 }) {
-  const t = useT();
-  const textId = useId();
-  const hintId = useId();
-  const subject = judgment !== null ? `j${judgment}` : `q${open?.number ?? 0}`;
+  const subject = judgment === null ? `q${open?.number ?? 0}` : `j${judgment}`;
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
   const text = drafts[subject] ?? "";
   const setText = (value: string) => setDrafts((all) => ({ ...all, [subject]: value }));
@@ -326,15 +362,62 @@ function TalkForm({
     }
   };
 
-  const about =
-    judgment !== null
-      ? t.probe.talkAboutJudgment(judgment)
-      : open !== null
-        ? t.probe.talkAbout(open.number)
-        : null;
+  const stopNow = () => stop({ payload: { id: session.id } });
+  const askNext = () => retry({ payload: { id: session.id } });
+
+  return { text, setText, failed, canSend, submit, stopNow, askNext };
+}
+
+interface More {
+  readonly working: boolean;
+  readonly asksNext: boolean;
+  readonly stopNow: () => void;
+  readonly askNext: () => void;
+}
+
+function TalkMore({ more }: { readonly more: More }) {
+  const t = useT();
+  if (more.working) {
+    return (
+      <button type="button" className="button" onClick={more.stopNow}>
+        {t.session.stop}
+      </button>
+    );
+  }
+  return more.asksNext ? (
+    <button type="button" className="button" onClick={more.askNext}>
+      {t.probe.askNext}
+    </button>
+  ) : null;
+}
+
+function TalkForm({
+  session,
+  open,
+  judgment,
+  back,
+  onBack,
+  onSent,
+  textRef,
+  hidden,
+}: {
+  readonly session: Session;
+  readonly open: Question | null;
+  readonly judgment: number | null;
+  readonly back: "answer" | "close" | null;
+  readonly onBack: () => void;
+  readonly onSent: () => void;
+  readonly textRef: RefObject<HTMLTextAreaElement | null>;
+  readonly hidden: boolean;
+}) {
+  const t = useT();
+  const textId = useId();
+  const hintId = useId();
+  const talk = useTalkSend({ session, subject: { open, judgment }, onSent });
+  const about = aboutOf(t, judgment, open);
 
   return (
-    <form className="probe__box-in" hidden={hidden} onSubmit={submit}>
+    <form className="probe__box-in" hidden={hidden} onSubmit={(event) => void talk.submit(event)}>
       <div className="probe__field">
         <div className="probe__label-row">
           <label className="probe__label" htmlFor={textId}>
@@ -356,42 +439,50 @@ function TalkForm({
           id={textId}
           aria-describedby={hintId}
           placeholder={t.probe.talkPlaceholder}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={sendsOnKey(() => void submit())}
+          value={talk.text}
+          onChange={(event) => talk.setText(event.target.value)}
+          onKeyDown={sendsOnKey(() => void talk.submit())}
           spellCheck
         />
       </div>
-      <div className="probe__field probe__field--talk">
-        {failed ? (
-          <Notice tone="error">
-            <p>{t.probe.messageFailed}</p>
-          </Notice>
-        ) : null}
-        <p className="probe__plan">
-          {t.chatgpt.usingPlan}. <ManageUsageLink />
-        </p>
-        <div className="probe__actions">
-          <SendButton disabled={!canSend} />
-          {session.working ? (
-            <button
-              type="button"
-              className="button"
-              onClick={() => stop({ payload: { id: session.id } })}
-            >
-              {t.session.stop}
-            </button>
-          ) : open === null && back === null ? (
-            <button
-              type="button"
-              className="button"
-              onClick={() => retry({ payload: { id: session.id } })}
-            >
-              {t.probe.askNext}
-            </button>
-          ) : null}
-        </div>
-      </div>
+      <TalkFoot
+        failed={talk.failed}
+        canSend={talk.canSend}
+        more={{
+          working: session.working,
+          asksNext: open === null && back === null,
+          stopNow: talk.stopNow,
+          askNext: talk.askNext,
+        }}
+      />
     </form>
+  );
+}
+
+function TalkFoot({
+  failed,
+  canSend,
+  more,
+}: {
+  readonly failed: boolean;
+  readonly canSend: boolean;
+  readonly more: More;
+}) {
+  const t = useT();
+  return (
+    <div className="probe__field probe__field--talk">
+      {failed ? (
+        <Notice tone="error">
+          <p>{t.probe.messageFailed}</p>
+        </Notice>
+      ) : null}
+      <p className="probe__plan">
+        {t.chatgpt.usingPlan}. <ManageUsageLink />
+      </p>
+      <div className="probe__actions">
+        <SendButton disabled={!canSend} />
+        <TalkMore more={more} />
+      </div>
+    </div>
   );
 }

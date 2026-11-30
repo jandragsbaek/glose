@@ -1,4 +1,4 @@
-import type { Palette } from "./canvasPalette.ts";
+import type { Pen } from "./canvasPalette.ts";
 import type { LayoutNode } from "./layout.ts";
 
 export interface DraftMark {
@@ -10,16 +10,15 @@ export interface DraftMark {
 const towards = (from: LayoutNode, to: LayoutNode, gap: number): [number, number] => {
   const dx = (to.x ?? 0) - (from.x ?? 0);
   const dy = (to.y ?? 0) - (from.y ?? 0);
-  const length = Math.hypot(dx, dy) || 1;
+  const distance = Math.hypot(dx, dy);
+  const length = distance === 0 || Number.isNaN(distance) ? 1 : distance;
   return [(from.x ?? 0) + (dx / length) * gap, (from.y ?? 0) + (dy / length) * gap];
 };
 
 export const drawDraft = (
-  context: CanvasRenderingContext2D,
+  { context, palette }: Pen,
   byId: ReadonlyMap<string, LayoutNode>,
-  draft: DraftMark | null,
-  zoom: number,
-  palette: Palette,
+  { draft, zoom }: { readonly draft: DraftMark | null; readonly zoom: number },
 ): void => {
   const node = draft === null ? undefined : byId.get(draft.id);
   if (draft === null || node === undefined) return;

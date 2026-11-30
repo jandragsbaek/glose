@@ -1,5 +1,6 @@
 import { numbers, count, dayDate, list } from "./format.ts";
 import type { Messages } from "../en.ts";
+import type { GraphCounts } from "../en/graph.ts";
 
 const dayOf = (day: string) => {
   const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
@@ -14,15 +15,15 @@ export const graphMessages: Pick<
     title: "Graf",
     empty:
       "Grafen rummer dine noter og links mellem dem. Udtræk laver noter fra en kilde, eller start selv en med Ny note.",
-    counts: (notes: number, sources: number, links: number, people = 0) =>
+    counts: ({ notes, sources, links, people }: GraphCounts) =>
       [
         count(notes, "note", "noter"),
         count(sources, "kilde", "kilder"),
         count(links, "link", "links"),
         ...(people === 0 ? [] : [count(people, "person", "personer")]),
       ].join(" · "),
-    canvasLabel: (notes: number, links: number, ai = 0) =>
-      `Grafen: ${count(notes, "punkt", "punkter")} forbundet af ${count(links, "link", "links")}.${ai === 0 ? "" : ` ${count(ai, "note", "noter")} har AI-tekst.`} Panelet ved siden af viser de samme kilder og noter.`,
+    canvasLabel: (notes: number, links: number, ai?: number) =>
+      `Grafen: ${count(notes, "punkt", "punkter")} forbundet af ${count(links, "link", "links")}.${ai === undefined || ai === 0 ? "" : ` ${count(ai, "note", "noter")} har AI-tekst.`} Panelet ved siden af viser de samme kilder og noter.`,
     findLabel: "Søg i grafen",
     findPlaceholder: "Find en note, kilde eller person",
     found: (n: number) => (n === 0 ? "Intet fundet" : `${numbers.format(n)} fundet`),

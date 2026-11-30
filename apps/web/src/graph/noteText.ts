@@ -61,7 +61,7 @@ const fencesOf = (markdown: string): ReadonlyArray<Fence> => {
       const match = FENCE_OPEN.exec(line);
       const marker = match?.[2] ?? "";
       const info = (match?.[3] ?? "").trim();
-      if (match && !(marker.startsWith("`") && info.includes("`"))) {
+      if (match !== null && !(marker.startsWith("`") && info.includes("`"))) {
         const lang = (info.split(/\s+/)[0] ?? "").replace(/^\{?\.?/, "").replace(/\}$/, "");
         open = { start: offset, indent: match[1]?.length ?? 0, marker, lang: lang.toLowerCase() };
         lines = [];
@@ -95,12 +95,13 @@ const codeSpans = (text: string): ReadonlyArray<Span> => {
   const runs = Array.from(text.matchAll(/`+/g));
   const spans: Array<Span> = [];
   for (let index = 0; index < runs.length; index += 1) {
-    const open = runs[index]!;
+    const open = runs[index];
+    if (open === undefined) continue;
     const closeAt = runs.findIndex(
       (run, other) => other > index && run[0].length === open[0].length,
     );
-    if (closeAt === -1) continue;
-    const close = runs[closeAt]!;
+    const close = runs[closeAt];
+    if (close === undefined) continue;
     const inner = text.slice(open.index + open[0].length, close.index).replace(/\r?\n/g, " ");
     const strip = inner.startsWith(" ") && inner.endsWith(" ") && inner.trim() !== "";
     spans.push({
@@ -127,7 +128,7 @@ const withNotes = (
     if (match.index > last) {
       out.push({ kind: "text", at: part.at + last, text: part.text.slice(last, match.index) });
     }
-    out.push({ kind: "note", at: part.at + match.index, label: match[1]! });
+    out.push({ kind: "note", at: part.at + match.index, label: match[1] ?? "" });
     last = match.index + length;
   }
   if (last < part.text.length) {
@@ -237,16 +238,16 @@ const splitBlock = (text: string, at: number): ReadonlyArray<Block> => {
     if (AI_CALLOUT.test(line)) {
       flush();
       let end = index + 1;
-      while (end < all.length && !headingAt(end)) end += 1;
+      while (end < all.length && headingAt(end) === null) end += 1;
       blocks.push(aiBlock(all.slice(index, end), lineAt));
       index = end - 1;
-    } else if (heading) {
+    } else if (heading === null) {
+      if (lines.length === 0) linesAt = lineAt;
+      lines.push(line);
+    } else {
       flush();
       const level = heading[1]?.length ?? 1;
       blocks.push({ kind: "heading", at: lineAt, level, inlines: inlines(heading[2] ?? "") });
-    } else {
-      if (lines.length === 0) linesAt = lineAt;
-      lines.push(line);
     }
   }
   flush();

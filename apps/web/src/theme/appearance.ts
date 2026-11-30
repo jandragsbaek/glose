@@ -101,8 +101,8 @@ const stored = (): Choice | null => {
 const groundOf = (theme: ThemeId, appearance: Appearance) => {
   const probe = document.createElement("span");
   probe.hidden = true;
-  probe.dataset.theme = theme;
-  probe.dataset.appearance = appearance;
+  probe.dataset["theme"] = theme;
+  probe.dataset["appearance"] = appearance;
   document.body.append(probe);
   const ground = getComputedStyle(probe).getPropertyValue("--ground").trim();
   probe.remove();

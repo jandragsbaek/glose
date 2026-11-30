@@ -14,12 +14,38 @@ export const STARTS = [
   "catch-up",
 ] as const satisfies ReadonlyArray<Start>;
 
-export function ReadingStart({ source }: { readonly source: Source }) {
+type StartState = "idle" | "saving" | "failed";
+type Messages = ReturnType<typeof useT>;
+
+const beginLabel = (t: Messages, start: Start | null, state: StartState) => {
+  if (state === "saving") return t.start.starting;
+  if (start === "reading") return t.start.startPassages;
+  return start === null || start === "write" ? t.start.startWriting : t.start.startProbe;
+};
+
+function StartRoute({ start, followsId }: { readonly start: Start; readonly followsId: string }) {
   const t = useT();
-  const hintId = useId();
-  const followsId = useId();
-  const [start, setStart] = useState<Start | null>(null);
-  const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
+  return (
+    <ol
+      className="steps start-route"
+      data-count={readingStepsOf(start).length}
+      aria-labelledby={followsId}
+    >
+      {readingStepsOf(start).map((step, index) => (
+        <li key={step} className="step" data-state={index === 0 ? "first" : "next"}>
+          <span className="step__name">
+            <span className="step__num">{index + 1}</span>
+            {t.steps.names[step]}
+          </span>
+          <span className="step__note">{t.start.stepNotes[step]}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function useBegin(source: Source, start: Start | null) {
+  const [state, setState] = useState<StartState>("idle");
   const chooseStart = useAtomSet(chooseStartAtom, { mode: "promiseExit" });
 
   const begin = async () => {
@@ -31,6 +57,15 @@ export function ReadingStart({ source }: { readonly source: Source }) {
     });
     setState(Exit.isSuccess(exit) ? "idle" : "failed");
   };
+  return { state, begin };
+}
+
+export function ReadingStart({ source }: { readonly source: Source }) {
+  const t = useT();
+  const hintId = useId();
+  const followsId = useId();
+  const [start, setStart] = useState<Start | null>(null);
+  const { state, begin } = useBegin(source, start);
 
   return (
     <Panel title={t.start.title} initial="rubric">
@@ -64,21 +99,7 @@ export function ReadingStart({ source }: { readonly source: Source }) {
         {start === null ? (
           <p className="field__hint">{t.start.chooseFirst}</p>
         ) : (
-          <ol
-            className="steps start-route"
-            data-count={readingStepsOf(start).length}
-            aria-labelledby={followsId}
-          >
-            {readingStepsOf(start).map((step, index) => (
-              <li key={step} className="step" data-state={index === 0 ? "first" : "next"}>
-                <span className="step__name">
-                  <span className="step__num">{index + 1}</span>
-                  {t.steps.names[step]}
-                </span>
-                <span className="step__note">{t.start.stepNotes[step]}</span>
-              </li>
-            ))}
-          </ol>
+          <StartRoute start={start} followsId={followsId} />
         )}
         {state === "failed" ? (
           <div style={{ marginTop: 16 }}>
@@ -92,15 +113,9 @@ export function ReadingStart({ source }: { readonly source: Source }) {
             type="button"
             className="button button--primary"
             disabled={start === null || state === "saving"}
-            onClick={begin}
+            onClick={() => void begin()}
           >
-            {state === "saving"
-              ? t.start.starting
-              : start === "reading"
-                ? t.start.startPassages
-                : start === null || start === "write"
-                  ? t.start.startWriting
-                  : t.start.startProbe}
+            {beginLabel(t, start, state)}
           </button>
         </div>
       </div>

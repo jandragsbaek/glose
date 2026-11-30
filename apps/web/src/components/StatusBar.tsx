@@ -84,7 +84,7 @@ function UpdatesItem() {
     run().catch(() => undefined);
   };
 
-  const { look, content, tip, detail } = updatesView(t, status, step, problem);
+  const { look, content, tip, detail } = updatesView(t, status, problem);
   return (
     <span
       className="status-tipped"
@@ -130,14 +130,19 @@ type UpdatesView = {
   readonly detail: "restart" | "running" | "checked";
 };
 
-function updatesView(
-  t: Messages,
-  status: UpdatesOn,
-  step: ReturnType<typeof updatesNextStep>,
-  problem: UpdatesProblem | null,
-): UpdatesView {
+function updatesView(t: Messages, status: UpdatesOn, problem: UpdatesProblem | null): UpdatesView {
+  const busy = busyView(t, status);
+  if (busy !== null) return busy;
+  if (problem !== null) return problemView(t, problem);
+  return stepView(t, status);
+}
+
+function nextLabelOf(t: Messages, status: UpdatesOn) {
   const next = status.availableVersion ?? status.downloadedVersion;
-  const nextLabel = next === null ? "" : t.updates.version(next);
+  return next === null ? "" : t.updates.version(next);
+}
+
+function busyView(t: Messages, status: UpdatesOn): UpdatesView | null {
   if (status.activity === "checking") {
     return {
       look: "busy",
@@ -155,7 +160,7 @@ function updatesView(
     const percent = Math.floor(status.downloadPercent ?? 0);
     return {
       look: "busy",
-      tip: t.updates.downloading(nextLabel, percent),
+      tip: t.updates.downloading(nextLabelOf(t, status), percent),
       detail: "running",
       content: (
         <>
@@ -165,19 +170,26 @@ function updatesView(
       ),
     };
   }
-  if (problem !== null) {
-    return {
-      look: "problem",
-      tip: t.updates.problems[problem],
-      detail: "checked",
-      content: (
-        <span className="status-bar__problem">
-          <TriangleAlert className="status-bar__icon" aria-hidden="true" />
-          {t.updates.problemsShort[problem]}
-        </span>
-      ),
-    };
-  }
+  return null;
+}
+
+function problemView(t: Messages, problem: UpdatesProblem): UpdatesView {
+  return {
+    look: "problem",
+    tip: t.updates.problems[problem],
+    detail: "checked",
+    content: (
+      <span className="status-bar__problem">
+        <TriangleAlert className="status-bar__icon" aria-hidden="true" />
+        {t.updates.problemsShort[problem]}
+      </span>
+    ),
+  };
+}
+
+function stepView(t: Messages, status: UpdatesOn): UpdatesView {
+  const step = updatesNextStep(status);
+  const nextLabel = nextLabelOf(t, status);
   if (step === "download") {
     return {
       look: "next",
@@ -353,7 +365,7 @@ function EndDayForm({ activity }: { readonly activity: On["activity"] }) {
   };
 
   return (
-    <form className="status-panel__form" onSubmit={submit}>
+    <form className="status-panel__form" onSubmit={(event) => void submit(event)}>
       <label className="field__label" htmlFor={inputId}>
         {t.versions.summary}
       </label>
@@ -377,18 +389,7 @@ function EndDayForm({ activity }: { readonly activity: On["activity"] }) {
           {t.versions.endDay}
         </button>
         <span className="status-panel__result" role="status">
-          {state === "sending" || activity !== "idle" ? (
-            activity === "syncing" ? (
-              t.versions.syncing
-            ) : (
-              t.versions.saving
-            )
-          ) : state === "done" ? (
-            <>
-              <Check className="status-panel__done" aria-hidden="true" />
-              {t.versions.dayEnded}
-            </>
-          ) : null}
+          <EndDayResult state={state} activity={activity} />
         </span>
       </div>
       {state === "failed" ? (
@@ -399,4 +400,26 @@ function EndDayForm({ activity }: { readonly activity: On["activity"] }) {
       ) : null}
     </form>
   );
+}
+
+function EndDayResult({
+  state,
+  activity,
+}: {
+  readonly state: "idle" | "sending" | "done" | "failed";
+  readonly activity: On["activity"];
+}) {
+  const t = useT();
+  if (state === "sending" || activity !== "idle") {
+    return activity === "syncing" ? t.versions.syncing : t.versions.saving;
+  }
+  if (state === "done") {
+    return (
+      <>
+        <Check className="status-panel__done" aria-hidden="true" />
+        {t.versions.dayEnded}
+      </>
+    );
+  }
+  return null;
 }

@@ -10,6 +10,11 @@ export interface Palette {
   readonly rubricWash: string;
 }
 
+export interface Pen {
+  readonly context: CanvasRenderingContext2D;
+  readonly palette: Palette;
+}
+
 export const readPalette = (): Palette => {
   const style = getComputedStyle(document.documentElement);
   const token = (name: string) => style.getPropertyValue(`--${name}`).trim();

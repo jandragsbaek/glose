@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   type GraphNode,
   type GraphView,
+  type Source,
   isTimestamp,
   linkKey,
   timestampSeconds,
@@ -45,7 +46,7 @@ export function NodePanel({
   const others = isSource ? linked.filter((other) => other.sourceId !== node.id) : linked;
   return (
     <Panel
-      title={isSource ? t.graph.source : isPerson ? t.people.kind : t.graph.note}
+      title={{ source: t.graph.source, person: t.people.kind, note: t.graph.note }[node.kind]}
       initial={isSource || isPerson ? "accent" : "rubric"}
       meta={
         <button
@@ -67,96 +68,9 @@ export function NodePanel({
         ) : (
           <h3 className="graph__title">{node.title}</h3>
         )}
-        {isSource ? (
-          source === undefined ? null : (
-            <>
-              <p className="graph__source">
-                <CallNumber source={source} />
-                {author === null ? (
-                  <span>{[source.givenName, source.familyName].filter(Boolean).join(" ")}</span>
-                ) : (
-                  <Link
-                    to="/people/$personName"
-                    params={{ personName: author.id }}
-                    search={{}}
-                    className="graph__link"
-                  >
-                    {author.title}
-                  </Link>
-                )}
-              </p>
-              {author === null ? <PersonProposal author={authorOf(source)} /> : null}
-            </>
-          )
-        ) : isPerson ? null : source === undefined ? (
-          <p className="graph__source graph__source--none">{t.graph.noSource}</p>
-        ) : (
-          <p className="graph__source">
-            <CallNumber source={source} page={node.page} />
-            <NodeLink id={source.id} className="graph__link" onShow={onShow}>
-              {source.title}
-            </NodeLink>
-            {source.kind === "video" && node.page !== null && isTimestamp(node.page) ? (
-              <Link
-                to="/sources/$sourceId"
-                params={{ sourceId: source.id }}
-                search={{ t: timestampSeconds(node.page) ?? 0 }}
-                className="graph__watch"
-              >
-                <Play className="graph__watch-icon" aria-hidden="true" />
-                {t.watch.watchFrom(node.page)}
-              </Link>
-            ) : null}
-          </p>
-        )}
+        <NodeSource node={node} source={source} author={author} onShow={onShow} />
         <Properties node={node} index={index} onShow={onShow} />
-        {isSource ? (
-          <p className="button-row graph__actions">
-            <Link to="/sources/$sourceId" params={{ sourceId: node.id }} className="button">
-              {t.graph.openSource}
-            </Link>
-            <StartList id={node.id} />
-          </p>
-        ) : isPerson ? (
-          <>
-            <p className="graph__actions">
-              <Link
-                to="/people/$personName"
-                params={{ personName: node.id }}
-                search={{}}
-                className="button"
-              >
-                {t.people.openPerson(node.title)}
-              </Link>
-            </p>
-            <p className="button-row graph__actions">
-              <Link
-                to="/notes/$noteId"
-                params={{ noteId: node.id }}
-                className={holdsAiText(node) ? "button button--primary" : "button"}
-              >
-                {holdsAiText(node) ? t.graph.rewrite : t.graph.edit}
-              </Link>
-              <StartList id={node.id} />
-            </p>
-          </>
-        ) : (
-          <>
-            <NoteCards noteId={node.id} aiText={holdsAiText(node)} />
-            <p className="button-row graph__actions">
-              <Link
-                to="/notes/$noteId"
-                params={{ noteId: node.id }}
-                search={{ extend: true }}
-                className="button"
-              >
-                {t.notePage.extend}
-              </Link>
-              <StartList id={node.id} />
-            </p>
-            <NoteGrowth node={node} index={index} />
-          </>
-        )}
+        <NodeActions node={node} index={index} />
         <NoteText
           markdown={node.body}
           aiText={node.aiText && !node.aiTitle}
@@ -178,6 +92,122 @@ export function NodePanel({
         )}
       </div>
     </Panel>
+  );
+}
+
+function NodeSource({
+  node,
+  source,
+  author,
+  onShow,
+}: {
+  readonly node: GraphNode;
+  readonly source: Source | undefined;
+  readonly author: GraphNode | null;
+  readonly onShow: (id: string) => void;
+}) {
+  const t = useT();
+  if (node.kind === "source") {
+    return source === undefined ? null : (
+      <>
+        <p className="graph__source">
+          <CallNumber source={source} />
+          {author === null ? (
+            <span>{[source.givenName, source.familyName].filter(Boolean).join(" ")}</span>
+          ) : (
+            <Link
+              to="/people/$personName"
+              params={{ personName: author.id }}
+              search={{}}
+              className="graph__link"
+            >
+              {author.title}
+            </Link>
+          )}
+        </p>
+        {author === null ? <PersonProposal author={authorOf(source)} /> : null}
+      </>
+    );
+  }
+  if (node.kind === "person") return null;
+  if (source === undefined) {
+    return <p className="graph__source graph__source--none">{t.graph.noSource}</p>;
+  }
+  return (
+    <p className="graph__source">
+      <CallNumber source={source} page={node.page} />
+      <NodeLink id={source.id} className="graph__link" onShow={onShow}>
+        {source.title}
+      </NodeLink>
+      {source.kind === "video" && node.page !== null && isTimestamp(node.page) ? (
+        <Link
+          to="/sources/$sourceId"
+          params={{ sourceId: source.id }}
+          search={{ t: timestampSeconds(node.page) ?? 0 }}
+          className="graph__watch"
+        >
+          <Play className="graph__watch-icon" aria-hidden="true" />
+          {t.watch.watchFrom(node.page)}
+        </Link>
+      ) : null}
+    </p>
+  );
+}
+
+function NodeActions({ node, index }: { readonly node: GraphNode; readonly index: GraphIndex }) {
+  const t = useT();
+  if (node.kind === "source") {
+    return (
+      <p className="button-row graph__actions">
+        <Link to="/sources/$sourceId" params={{ sourceId: node.id }} className="button">
+          {t.graph.openSource}
+        </Link>
+        <StartList id={node.id} />
+      </p>
+    );
+  }
+  if (node.kind === "person") {
+    return (
+      <>
+        <p className="graph__actions">
+          <Link
+            to="/people/$personName"
+            params={{ personName: node.id }}
+            search={{}}
+            className="button"
+          >
+            {t.people.openPerson(node.title)}
+          </Link>
+        </p>
+        <p className="button-row graph__actions">
+          <Link
+            to="/notes/$noteId"
+            params={{ noteId: node.id }}
+            className={holdsAiText(node) ? "button button--primary" : "button"}
+          >
+            {holdsAiText(node) ? t.graph.rewrite : t.graph.edit}
+          </Link>
+          <StartList id={node.id} />
+        </p>
+      </>
+    );
+  }
+  return (
+    <>
+      <NoteCards noteId={node.id} aiText={holdsAiText(node)} />
+      <p className="button-row graph__actions">
+        <Link
+          to="/notes/$noteId"
+          params={{ noteId: node.id }}
+          search={{ extend: true }}
+          className="button"
+        >
+          {t.notePage.extend}
+        </Link>
+        <StartList id={node.id} />
+      </p>
+      <NoteGrowth node={node} index={index} />
+    </>
   );
 }
 

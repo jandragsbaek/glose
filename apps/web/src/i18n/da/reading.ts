@@ -1,6 +1,30 @@
+import type { SessionTool } from "@glose/contracts";
+
 import { hostOf } from "../../domain/webAddress.ts";
 import { numbers, count, list } from "./format.ts";
 import type { Messages } from "../en.ts";
+
+const timesDone = (n: number, done: string): string | null => {
+  if (n === 0) return null;
+  if (n === 1) return done;
+  return `${done} ${numbers.format(n)} gange`;
+};
+
+const LIVE: Record<SessionTool, (detail: string | undefined) => string> = {
+  "read-source": () => "Læser din frie tekst",
+  "list-sources": () => "Ser på dine kilder",
+  "read-note": (detail) => (detail === undefined ? "Læser en note" : `Læser ${detail}`),
+  "list-cards": () => "Ser på notens kort",
+  "search-graph": (detail) =>
+    detail === undefined ? "Søger i din graf" : `Søger i din graf efter »${detail}«`,
+  "list-notes": () => "Ser på dine noter fra denne kilde",
+  "read-probe": () => "Læser din sondering",
+  "read-article": () => "Læser teksten",
+  "search-web": (detail) =>
+    detail === undefined ? "Søger på nettet" : `Søger på nettet efter »${detail}«`,
+  "read-web-page": (detail) =>
+    detail === undefined ? "Læser en webside" : `Læser ${hostOf(detail)}`,
+};
 
 export const readingMessages: Pick<
   Messages,
@@ -134,49 +158,14 @@ export const readingMessages: Pick<
         ...(read.sources ? ["dine kilder"] : []),
         ...(read.cards ? ["notens kort"] : []),
       ];
-      const searched =
-        read.searches === 0
-          ? null
-          : read.searches === 1
-            ? "søgte i din graf"
-            : `søgte i din graf ${numbers.format(read.searches)} gange`;
-      const web =
-        read.webSearches === 0
-          ? null
-          : read.webSearches === 1
-            ? "søgte på nettet"
-            : `søgte på nettet ${numbers.format(read.webSearches)} gange`;
+      const searched = timesDone(read.searches, "søgte i din graf");
+      const web = timesDone(read.webSearches, "søgte på nettet");
       const line = [web, things.length === 0 ? null : `læste ${list.format(things)}`, searched]
         .filter((part) => part !== null)
         .join(" · ");
       return line.charAt(0).toUpperCase() + line.slice(1);
     },
-    live: (tool, detail) => {
-      switch (tool) {
-        case "read-source":
-          return "Læser din frie tekst";
-        case "list-sources":
-          return "Ser på dine kilder";
-        case "read-note":
-          return detail === undefined ? "Læser en note" : `Læser ${detail}`;
-        case "list-cards":
-          return "Ser på notens kort";
-        case "search-graph":
-          return detail === undefined ? "Søger i din graf" : `Søger i din graf efter »${detail}«`;
-        case "list-notes":
-          return "Ser på dine noter fra denne kilde";
-        case "read-probe":
-          return "Læser din sondering";
-        case "read-article":
-          return "Læser teksten";
-        case "search-web":
-          return detail === undefined ? "Søger på nettet" : `Søger på nettet efter »${detail}«`;
-        case "read-web-page":
-          return detail === undefined ? "Læser en webside" : `Læser ${hostOf(detail)}`;
-        case null:
-          return "Tænker";
-      }
-    },
+    live: (tool, detail) => (tool === null ? "Tænker" : LIVE[tool](detail)),
     thought: (ms: number) =>
       ms < 1000 ? "Tænkte kort" : `Tænkte i ${numbers.format(Math.round(ms / 1000))} s`,
     youAbout: (point: number) => `Dig · om ${numbers.format(point)}`,

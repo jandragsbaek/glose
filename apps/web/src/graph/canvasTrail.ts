@@ -1,10 +1,10 @@
 import { type Box, overlaps, stopBox } from "./canvasGeometry.ts";
+import type { Pen } from "./canvasPalette.ts";
 
 export const drawTrailLine = (
   context: CanvasRenderingContext2D,
   points: ReadonlyArray<readonly [number, number]>,
-  lineWidth: number,
-  color: string,
+  { lineWidth, color }: { readonly lineWidth: number; readonly color: string },
 ): void => {
   if (points.length < 2) return;
   context.globalAlpha = 0.85;
@@ -27,11 +27,9 @@ export interface StopTab {
 }
 
 export const drawStopTabs = (
-  context: CanvasRenderingContext2D,
+  { context, palette }: Pen,
   tabs: ReadonlyArray<StopTab>,
-  height: number,
-  font: string,
-  palette: { readonly paper: string; readonly accent: string; readonly gold: string },
+  { height, font }: { readonly height: number; readonly font: string },
 ): void => {
   context.globalAlpha = 1;
   context.textAlign = "center";
@@ -68,7 +66,7 @@ export const layoutStopTabs = (
 ): ReadonlyArray<StopTab> => {
   const placed: Array<Box> = [];
   return stops.flatMap((stop) => {
-    const first = stopBox(stop.cx, stop.nodeTop, stop.width, height);
+    const first = stopBox(stop, height);
     const raised = (by: number): Box => ({
       ...first,
       top: first.top - by,

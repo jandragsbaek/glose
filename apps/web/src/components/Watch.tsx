@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, ExternalLink, TriangleAlert } from "lucide-react
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 import { type Cue, cueAt, cuesOf, notesWordCount, videoIdOf, youtubeAt } from "../domain/video.ts";
+import type { Messages } from "../i18n/en.ts";
 import { useLanguage, useT } from "../i18n/I18n.tsx";
 import { finishWatchingAtom, saveFreeTextAtom } from "../state/vault.ts";
 import {
@@ -27,6 +28,11 @@ const modKey = () => (isMac() ? "⌘" : "Ctrl");
 
 const SAVE_AFTER = 900;
 
+const settledOf = (ok: boolean, sourceId: Source["id"]): SaveState => {
+  if (!ok) return "failed";
+  return draftOf(sourceId) === undefined ? "saved" : "idle";
+};
+
 function useNotes(source: Source) {
   const writeNotes = useAtomSet(saveFreeTextAtom, { mode: "promiseExit" });
   const finishWatching = useAtomSet(finishWatchingAtom, { mode: "promiseExit" });
@@ -46,7 +52,7 @@ function useNotes(source: Source) {
     Exit.isSuccess(await finishWatching({ id: source.id, from: "free-text" }));
   const settle = (ok: boolean) => {
     if (mounted.current) {
-      setState(ok ? (draftOf(source.id) === undefined ? "saved" : "idle") : "failed");
+      setState(settledOf(ok, source.id));
     }
     return ok;
   };
@@ -68,7 +74,7 @@ function useNotes(source: Source) {
   });
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- a timer, not state: the notes are written to the Source file once typing pauses.
   useEffect(() => {
-    if (draftOf(source.id) !== text) return;
+    if (draftOf(source.id) !== text) return undefined;
     const timer = window.setTimeout(() => void saveRef.current(), SAVE_AFTER);
     return () => window.clearTimeout(timer);
   }, [text, source.id]);
@@ -212,6 +218,13 @@ function Cues({
   );
 }
 
+const problemOf = (words: Messages["watch"], state: Player["state"]) => {
+  if (state === "offline") return words.offline;
+  if (state === "blocked") return words.blocked;
+  if (state === "failed") return words.failed;
+  return null;
+};
+
 function Screen({
   source,
   player,
@@ -224,14 +237,7 @@ function Screen({
   readonly videoId: string;
 }) {
   const t = useT();
-  const problem =
-    player.state === "offline"
-      ? t.watch.offline
-      : player.state === "blocked"
-        ? t.watch.blocked
-        : player.state === "failed"
-          ? t.watch.failed
-          : null;
+  const problem = problemOf(t.watch, player.state);
   return (
     <section className="watch__screen" aria-label={t.watch.player(source.title)}>
       <div className="watch__frame" data-state={player.state}>
@@ -320,6 +326,52 @@ function DoneWatching({
   );
 }
 
+function WatchColumn({
+  source,
+  player,
+  videoId,
+  cues,
+  notes,
+  onPlay,
+}: {
+  readonly source: Source;
+  readonly player: Player;
+  readonly videoId: string | null;
+  readonly cues: { readonly all: ReadonlyArray<Cue>; readonly current: Cue | null };
+  readonly notes: Notes;
+  readonly onPlay: (seconds: number) => void;
+}) {
+  const t = useT();
+  const watching = source.readingStep === "free-text";
+  return (
+    <div className="watch__column">
+      {videoId === null ? (
+        <Notice tone="warning">
+          <p>{t.watch.noAddress}</p>
+        </Notice>
+      ) : (
+        <Screen source={source} player={player} frame={player.frame} videoId={videoId} />
+      )}
+      <Cues cues={cues.all} current={cues.current} onPlay={onPlay} />
+      {watching ? (
+        <DoneWatching notes={notes} videoId={videoId} />
+      ) : (
+        <div className="reader__back">
+          <Link
+            to="/sources/$sourceId"
+            params={{ sourceId: source.id }}
+            search={{}}
+            className="button"
+          >
+            <ArrowLeft className="button__icon" aria-hidden="true" />
+            {t.watch.back}
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Watch({
   source,
   sub,
@@ -342,7 +394,6 @@ export function Watch({
   const notes = useNotes(source);
   const cues = cuesOf(notes.text, videoId);
   const current = player.state === "ready" ? cueAt(cues, player.time) : null;
-  const watching = source.readingStep === "free-text";
   const mod = modKey();
   return (
     <Page
@@ -372,31 +423,14 @@ export function Watch({
           </p>
         </div>
         <div className="watch__desk">
-          <div className="watch__column">
-            {videoId === null ? (
-              <Notice tone="warning">
-                <p>{t.watch.noAddress}</p>
-              </Notice>
-            ) : (
-              <Screen source={source} player={player} frame={player.frame} videoId={videoId} />
-            )}
-            <Cues cues={cues} current={current} onPlay={playAt} />
-            {watching ? (
-              <DoneWatching notes={notes} videoId={videoId} />
-            ) : (
-              <div className="reader__back">
-                <Link
-                  to="/sources/$sourceId"
-                  params={{ sourceId: source.id }}
-                  search={{}}
-                  className="button"
-                >
-                  <ArrowLeft className="button__icon" aria-hidden="true" />
-                  {t.watch.back}
-                </Link>
-              </div>
-            )}
-          </div>
+          <WatchColumn
+            source={source}
+            player={player}
+            videoId={videoId}
+            cues={{ all: cues, current }}
+            notes={notes}
+            onPlay={playAt}
+          />
           <aside className="watch__margin">
             <NotesPanel source={source} notes={notes} player={player} onPlay={playAt} />
           </aside>

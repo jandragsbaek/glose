@@ -1,5 +1,11 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import { type GraphNode, type GraphView, linkKey, type Source } from "@glose/contracts";
+import {
+  type GraphNode,
+  type GraphView,
+  linkKey,
+  type Session,
+  type Source,
+} from "@glose/contracts";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useRef, useState } from "react";
@@ -18,7 +24,7 @@ import { graphAtom, sourcesAtom } from "../state/vault.ts";
 export const Route = createFileRoute("/notes/$noteId/")({
   component: NoteSection,
   validateSearch: (search: Record<string, unknown>): { readonly extend?: true } =>
-    search.extend === true ? { extend: true } : {},
+    search["extend"] === true ? { extend: true } : {},
 });
 
 function NoteSection() {
@@ -66,6 +72,40 @@ function NoteSection() {
   });
 }
 
+function useNoteResearch(node: GraphNode, isNote: boolean) {
+  const { extend: extendAtOpen } = Route.useSearch();
+  const found = AsyncResult.getOrElse(useAtomValue(noteResearchSessionAtom(node.id)), () => null);
+  const [started, setStarted] = useState<string | null>(null);
+  const sessionId = started ?? found?.id ?? null;
+  const research = AsyncResult.getOrElse(
+    useAtomValue(sessionId === null ? noSessionAtom : sessionAtom(sessionId)),
+    () => found,
+  );
+  const [extending, setExtending] = useState(isNote && extendAtOpen === true);
+  return { research, extending, setExtending, setStarted };
+}
+
+function useShownBody(node: GraphNode, view: GraphView) {
+  const [unsaved, setUnsaved] = useState(false);
+  const [shown, setShown] = useState(node.body);
+  if (node.body !== shown && !unsaved) setShown(node.body);
+  const beforeSave = useRef<GraphView | null>(null);
+  const [savedFrom, setSavedFrom] = useState<GraphView | null>(null);
+  const [generation, setGeneration] = useState(0);
+  if (savedFrom !== null && view !== savedFrom) {
+    setSavedFrom(null);
+    setGeneration(generation + 1);
+  }
+  const markSaving = () => {
+    beforeSave.current = view;
+  };
+  const markSaved = () => {
+    setUnsaved(false);
+    setSavedFrom(beforeSave.current);
+  };
+  return { shown, generation, setUnsaved, markSaving, markSaved };
+}
+
 function NotePage({
   node,
   view,
@@ -77,28 +117,10 @@ function NotePage({
 }) {
   const t = useT();
   const navigate = useNavigate();
-  const { extend: extendAtOpen } = Route.useSearch();
   const isNote = node.kind === "note";
-  const found = AsyncResult.getOrElse(useAtomValue(noteResearchSessionAtom(node.id)), () => null);
-  const [started, setStarted] = useState<string | null>(null);
-  const sessionId = started ?? found?.id ?? null;
-  const research = AsyncResult.getOrElse(
-    useAtomValue(sessionId === null ? noSessionAtom : sessionAtom(sessionId)),
-    () => found,
-  );
-  const [extending, setExtending] = useState(isNote && extendAtOpen === true);
+  const { research, extending, setExtending, setStarted } = useNoteResearch(node, isNote);
   const showResearch = isNote && (extending || research !== null);
-
-  const [unsaved, setUnsaved] = useState(false);
-  const [shown, setShown] = useState(node.body);
-  if (node.body !== shown && !unsaved) setShown(node.body);
-  const beforeSave = useRef<GraphView | null>(null);
-  const [savedFrom, setSavedFrom] = useState<GraphView | null>(null);
-  const [generation, setGeneration] = useState(0);
-  if (savedFrom !== null && view !== savedFrom) {
-    setSavedFrom(null);
-    setGeneration(generation + 1);
-  }
+  const { shown, generation, setUnsaved, markSaving, markSaved } = useShownBody(node, view);
 
   const source: Source | undefined = index.sources.get(node.sourceId ?? "");
   const linked = index.linked.get(node.id) ?? [];
@@ -114,37 +136,13 @@ function NotePage({
         </Link>
       }
       actions={
-        <>
-          {isNote ? (
-            research === null ? (
-              <button
-                type="button"
-                className="button"
-                aria-pressed={extending}
-                onClick={() => setExtending(!extending)}
-              >
-                {t.notePage.extend}
-              </button>
-            ) : null
-          ) : (
-            <Link
-              to="/people/$personName"
-              params={{ personName: node.id }}
-              search={{}}
-              className="button"
-            >
-              {t.people.openPerson(node.title)}
-            </Link>
-          )}
-          <Link to="/reading/new" search={{ from: node.id }} className="button">
-            {t.notePage.startList}
-          </Link>
-          {isNote ? (
-            <Link to="/notes/$noteId/cards" params={{ noteId: node.id }} className="button">
-              {t.graph.makeCards}
-            </Link>
-          ) : null}
-        </>
+        <NoteActions
+          node={node}
+          isNote={isNote}
+          extendShown={research === null}
+          extending={extending}
+          onExtend={() => setExtending(!extending)}
+        />
       }
     >
       <div className="columns note-page">
@@ -158,46 +156,120 @@ function NotePage({
           linked={linkedKeys}
           onChanged={setUnsaved}
           onClose={() => void toGraph()}
-          onSaving={() => {
-            beforeSave.current = view;
-          }}
+          onSaving={markSaving}
           onSaved={async (id) => {
-            setUnsaved(false);
-            setSavedFrom(beforeSave.current);
+            markSaved();
             if (id !== node.id) {
               await navigate({ to: "/notes/$noteId", params: { noteId: id }, replace: true });
             }
           }}
         />
-        <div className="stack">
-          {showResearch ? (
-            <Research
-              draft={node.id}
-              session={research}
-              title={node.title}
-              text=""
-              notes={[]}
-              extending
-              onStarted={(_, id) => setStarted(id)}
-            />
-          ) : null}
-          <Panel
-            title={t.newNote.links}
-            meta={t.notePage.linksMeta(linked.length)}
-            initial={showResearch ? "accent" : "rubric"}
-          >
-            <div className="panel__body">
-              {linked.length === 0 ? (
-                <p className="empty">{t.graph.noLinks}</p>
-              ) : (
-                <NodeList nodes={linked} onShow={() => {}} />
-              )}
-            </div>
-          </Panel>
-          <ListsFromNote node={node} initial={showResearch ? "rubric" : "accent"} />
-        </div>
+        <NoteSide
+          node={node}
+          research={research}
+          showResearch={showResearch}
+          linked={linked}
+          onStarted={setStarted}
+        />
       </div>
     </Page>
+  );
+}
+
+function ExtendOrPerson({
+  node,
+  isNote,
+  extendShown,
+  extending,
+  onExtend,
+}: {
+  readonly node: GraphNode;
+  readonly isNote: boolean;
+  readonly extendShown: boolean;
+  readonly extending: boolean;
+  readonly onExtend: () => void;
+}) {
+  const t = useT();
+  if (isNote) {
+    return extendShown ? (
+      <button type="button" className="button" aria-pressed={extending} onClick={onExtend}>
+        {t.notePage.extend}
+      </button>
+    ) : null;
+  }
+  return (
+    <Link to="/people/$personName" params={{ personName: node.id }} search={{}} className="button">
+      {t.people.openPerson(node.title)}
+    </Link>
+  );
+}
+
+function NoteActions(props: {
+  readonly node: GraphNode;
+  readonly isNote: boolean;
+  readonly extendShown: boolean;
+  readonly extending: boolean;
+  readonly onExtend: () => void;
+}) {
+  const t = useT();
+  const { node, isNote } = props;
+  return (
+    <>
+      <ExtendOrPerson {...props} />
+      <Link to="/reading/new" search={{ from: node.id }} className="button">
+        {t.notePage.startList}
+      </Link>
+      {isNote ? (
+        <Link to="/notes/$noteId/cards" params={{ noteId: node.id }} className="button">
+          {t.graph.makeCards}
+        </Link>
+      ) : null}
+    </>
+  );
+}
+
+function NoteSide({
+  node,
+  research,
+  showResearch,
+  linked,
+  onStarted,
+}: {
+  readonly node: GraphNode;
+  readonly research: Session | null;
+  readonly showResearch: boolean;
+  readonly linked: ReadonlyArray<GraphNode>;
+  readonly onStarted: (id: string) => void;
+}) {
+  const t = useT();
+  return (
+    <div className="stack">
+      {showResearch ? (
+        <Research
+          draft={node.id}
+          session={research}
+          title={node.title}
+          text=""
+          notes={[]}
+          extending
+          onStarted={(_, id) => onStarted(id)}
+        />
+      ) : null}
+      <Panel
+        title={t.newNote.links}
+        meta={t.notePage.linksMeta(linked.length)}
+        initial={showResearch ? "accent" : "rubric"}
+      >
+        <div className="panel__body">
+          {linked.length === 0 ? (
+            <p className="empty">{t.graph.noLinks}</p>
+          ) : (
+            <NodeList nodes={linked} onShow={() => {}} />
+          )}
+        </div>
+      </Panel>
+      <ListsFromNote node={node} initial={showResearch ? "rubric" : "accent"} />
+    </div>
   );
 }
 

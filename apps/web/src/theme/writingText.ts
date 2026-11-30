@@ -40,8 +40,11 @@ export type Fold = "none" | "left" | "both";
 const BOTH_MARGINS = 424;
 const GLOSSES_ONLY = 184;
 
-export const foldOf = (desk: number, leaf: number): Fold =>
-  desk >= leaf + BOTH_MARGINS ? "none" : desk >= leaf + GLOSSES_ONLY ? "left" : "both";
+export const foldOf = (desk: number, leaf: number): Fold => {
+  if (desk >= leaf + BOTH_MARGINS) return "none";
+  if (desk >= leaf + GLOSSES_ONLY) return "left";
+  return "both";
+};
 
 const OVERVIEW_ROOM = 70;
 
@@ -89,11 +92,18 @@ window.addEventListener("storage", (event) => {
   notify();
 });
 
+const remember = (text: WritingText) => {
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(text));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export function chooseWritingText(choice: Partial<WritingText>) {
   current = { ...current, ...choice };
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(current));
-  } catch {}
+  remember(current);
   notify();
 }
 

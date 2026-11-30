@@ -30,8 +30,9 @@ const unquote = (lines: ReadonlyArray<string>) => {
 
 const aiSegment = (markdown: string, at: number, scope: AiScope): Segment => {
   const lines = markdown.split(/\r?\n/);
-  if (scope !== "part")
+  if (scope !== "part") {
     return { kind: "ai", at, scope, markdown, text: unquote(lines), heading: null };
+  }
   const match = HEADING_LINE.exec(lines.find((line) => HEADING_LINE.test(line)) ?? "");
   return {
     kind: "ai",
@@ -39,7 +40,7 @@ const aiSegment = (markdown: string, at: number, scope: AiScope): Segment => {
     scope,
     markdown,
     text: unquote(lines.slice(lines.findIndex((line) => AI_CALLOUT.test(line)))),
-    heading: match ? { level: match[1]?.length ?? 2, text: match[2] ?? "" } : null,
+    heading: match === null ? null : { level: match[1]?.length ?? 2, text: match[2] ?? "" },
   };
 };
 
@@ -98,7 +99,8 @@ const composeSegment = (segment: Segment, edit: SegmentEdit, ownWords: boolean):
   if (segment.kind === "own") return trimLines(edit.yours);
   const yours = edit.yours.trim();
   if (yours !== "") {
-    const heading = edit.yourHeading.trim() || segment.heading?.text || "";
+    const own = edit.yourHeading.trim();
+    const heading = own === "" ? (segment.heading?.text ?? "") : own;
     return segment.scope === "part" && heading !== ""
       ? `${headingLine(segment.heading?.level ?? 2, heading)}\n\n${yours}`
       : yours;
@@ -108,19 +110,16 @@ const composeSegment = (segment: Segment, edit: SegmentEdit, ownWords: boolean):
   }
   const corrected = edit.corrected.trim();
   if (corrected === "") return "";
-  switch (segment.scope) {
-    case "paragraphs":
-      return aiCallout(corrected);
-    case "part":
-      return [
-        ...(segment.heading === null
-          ? []
-          : [headingLine(segment.heading.level, segment.heading.text)]),
-        aiCallout(corrected, true),
-      ].join("\n");
-    case "note":
-      return ownWords ? aiCallout(corrected) : corrected;
+  if (segment.scope === "paragraphs") return aiCallout(corrected);
+  if (segment.scope === "part") {
+    return [
+      ...(segment.heading === null
+        ? []
+        : [headingLine(segment.heading.level, segment.heading.text)]),
+      aiCallout(corrected, true),
+    ].join("\n");
   }
+  return ownWords ? aiCallout(corrected) : corrected;
 };
 
 export const composeBody = (

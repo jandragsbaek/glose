@@ -30,6 +30,13 @@ const BUTTONS: ReadonlyArray<{
   { command: "em", icon: Italic, keys: { mac: "⌘I", other: "Ctrl+I" }, aria: "I" },
 ];
 
+const shortcutOf = (key: string, mac: boolean) => {
+  if (key.length === 1 && key >= "0" && key <= "9") {
+    return mac ? `Meta+Alt+${key}` : `Control+Shift+${key}`;
+  }
+  return `${mac ? "Meta" : "Control"}+${key}`;
+};
+
 export function FormatBar({
   state,
   onFormat,
@@ -56,18 +63,6 @@ export function FormatBar({
     if (node === null || room === undefined) return;
     node.style.left = `${Math.max(0, Math.min(state.left, room - node.offsetWidth))}px`;
   });
-  const shortcut = (key: string) =>
-    key.length === 1 && key >= "0" && key <= "9"
-      ? mac
-        ? `Meta+Alt+${key}`
-        : `Control+Shift+${key}`
-      : `${mac ? "Meta" : "Control"}+${key}`;
-  const pressed: Record<FormatCommand, boolean> = {
-    h2: state.level === 2,
-    h3: state.level === 3,
-    strong: state.strong,
-    em: state.em,
-  };
   return (
     <div
       ref={bar}
@@ -77,40 +72,9 @@ export function FormatBar({
       style={{ top: below ? state.bottom + 4 : state.top, left: state.left }}
       onMouseDown={(event) => event.preventDefault()}
     >
-      {BUTTONS.map(({ command, icon: Icon, keys, aria }) => {
-        const key = mac ? keys.mac : keys.other;
-        return (
-          <button
-            key={command}
-            type="button"
-            className="format-bar__button"
-            aria-pressed={pressed[command]}
-            aria-keyshortcuts={shortcut(aria)}
-            aria-label={t.writing.format[command]}
-            title={`${t.writing.format[command]} · ${key}`}
-            onClick={() => onFormat(command)}
-          >
-            <Icon className="format-bar__icon" aria-hidden="true" />
-          </button>
-        );
-      })}
+      <FormatButtons state={state} mac={mac} onFormat={onFormat} />
       {onLink === undefined ? null : (
-        <button
-          type="button"
-          className="format-bar__button"
-          aria-haspopup="dialog"
-          aria-keyshortcuts={mac ? "Meta+Shift+K" : "Control+Shift+K"}
-          aria-label={t.webLink.name}
-          title={
-            state.linkable === true
-              ? `${t.webLink.name} · ${mac ? "⇧⌘K" : "Ctrl+Shift+K"}`
-              : t.webLink.cannot
-          }
-          disabled={state.linkable !== true}
-          onClick={onLink}
-        >
-          <Link className="format-bar__icon" aria-hidden="true" />
-        </button>
+        <LinkButton linkable={state.linkable === true} mac={mac} onLink={onLink} />
       )}
       <span className="format-bar__rule" aria-hidden="true" />
       <button
@@ -137,5 +101,70 @@ export function FormatBar({
         </button>
       )}
     </div>
+  );
+}
+
+function FormatButtons({
+  state,
+  mac,
+  onFormat,
+}: {
+  readonly state: FormatState;
+  readonly mac: boolean;
+  readonly onFormat: (command: FormatCommand) => void;
+}) {
+  const t = useT();
+  const pressed: Record<FormatCommand, boolean> = {
+    h2: state.level === 2,
+    h3: state.level === 3,
+    strong: state.strong,
+    em: state.em,
+  };
+  return (
+    <>
+      {BUTTONS.map(({ command, icon: Icon, keys, aria }) => {
+        const key = mac ? keys.mac : keys.other;
+        return (
+          <button
+            key={command}
+            type="button"
+            className="format-bar__button"
+            aria-pressed={pressed[command]}
+            aria-keyshortcuts={shortcutOf(aria, mac)}
+            aria-label={t.writing.format[command]}
+            title={`${t.writing.format[command]} · ${key}`}
+            onClick={() => onFormat(command)}
+          >
+            <Icon className="format-bar__icon" aria-hidden="true" />
+          </button>
+        );
+      })}
+    </>
+  );
+}
+
+function LinkButton({
+  linkable,
+  mac,
+  onLink,
+}: {
+  readonly linkable: boolean;
+  readonly mac: boolean;
+  readonly onLink: () => void;
+}) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      className="format-bar__button"
+      aria-haspopup="dialog"
+      aria-keyshortcuts={mac ? "Meta+Shift+K" : "Control+Shift+K"}
+      aria-label={t.webLink.name}
+      title={linkable ? `${t.webLink.name} · ${mac ? "⇧⌘K" : "Ctrl+Shift+K"}` : t.webLink.cannot}
+      disabled={!linkable}
+      onClick={onLink}
+    >
+      <Link className="format-bar__icon" aria-hidden="true" />
+    </button>
   );
 }

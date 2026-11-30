@@ -11,7 +11,7 @@ import { writingProjectAtom } from "../state/writing.ts";
 export const Route = createFileRoute("/writing/$projectId")({
   component: WritingProjectPage,
   validateSearch: (search: Record<string, unknown>): { readonly fresh?: boolean } =>
-    search.fresh === true || search.fresh === "true" ? { fresh: true } : {},
+    search["fresh"] === true || search["fresh"] === "true" ? { fresh: true } : {},
 });
 
 function WritingProjectPage() {

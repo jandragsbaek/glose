@@ -1,19 +1,9 @@
-/* oxlint-disable jandragsbaek/max-file-lines -- the Backup panel with its connect sheet and remote forms; move the sheet out next */
+/* oxlint-disable jandragsbaek/max-file-lines -- the Backup panel with its connect sheet; move the sheet out next */
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
-import {
-  DEFAULT_BACKUP_REPOSITORY,
-  GITHUB_REPOSITORY_NAME,
-  GITHUB_SIGNUP_URL,
-  type GitHubStatus,
-  type RemoteRefusedReason,
-  type VersionsStatus,
-} from "@glose/contracts";
-import * as Cause from "effect/Cause";
-import * as Exit from "effect/Exit";
-import * as Option from "effect/Option";
+import { GITHUB_SIGNUP_URL, type GitHubStatus, type VersionsStatus } from "@glose/contracts";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { Check, CircleAlert, Copy, ExternalLink, TriangleAlert } from "lucide-react";
-import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
+import { Check, Copy, ExternalLink, TriangleAlert } from "lucide-react";
+import { useId, useRef, useState } from "react";
 
 import { useT } from "../i18n/I18n.tsx";
 import {
@@ -23,14 +13,15 @@ import {
   gitHubStatusAtom,
 } from "../state/github.ts";
 import {
-  backUpToGitHubAtom,
   backupSheetAtom,
   type BackupSheetMode,
   removeRemoteAtom,
-  setRemoteAtom,
   versionsStatusAtom,
 } from "../state/versions.ts";
+import { RemoteForm, RepositoryForm, SheetFoot } from "./BackupForms.tsx";
 import { Flourish, Notice, Panel } from "./ui.tsx";
+
+export { SheetFoot } from "./BackupForms.tsx";
 
 type On = Extract<VersionsStatus, { _tag: "On" }>;
 
@@ -41,7 +32,7 @@ export const remotePlace = (url: string): { label: string; href: string | null }
   const github =
     /^https:\/\/github\.com\/([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i.exec(url) ??
     /^(?:ssh:\/\/)?git@github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?$/i.exec(url);
-  if (github) {
+  if (github !== null) {
     return { label: `github.com/${github[1]}`, href: `https://github.com/${github[1]}` };
   }
   return { label: url.replace(/^https?:\/\//i, ""), href: null };
@@ -59,19 +50,6 @@ function Place({ url }: { readonly url: string }) {
 }
 
 const usesGitHubSignIn = (url: string) => /^https:\/\/github\.com\//i.test(url);
-
-const refusalOf = (exit: Exit.Exit<unknown, unknown>): RemoteRefusedReason | null => {
-  if (Exit.isSuccess(exit)) return null;
-  const error = Cause.findErrorOption(exit.cause);
-  return Option.isSome(error) &&
-    typeof error.value === "object" &&
-    error.value !== null &&
-    "_tag" in error.value &&
-    error.value._tag === "RemoteRefused" &&
-    "reason" in error.value
-    ? (error.value.reason as RemoteRefusedReason)
-    : null;
-};
 
 function useVersions() {
   return AsyncResult.getOrElse(useAtomValue(versionsStatusAtom), () => null);
@@ -92,18 +70,18 @@ export function BackupPanel() {
   return (
     <Panel title={t.backup.title} initial="accent" level={3}>
       <div className="panel__body">
-        {status === null ? (
-          <p className="status">{t.common.loading}</p>
-        ) : status._tag === "Off" ? (
-          <p className="empty">{t.versions.offReasons[status.reason]}</p>
-        ) : status.remoteUrl === null ? (
-          <NotBackedUp status={status} />
-        ) : (
-          <BackedUp status={status} remoteUrl={status.remoteUrl} />
-        )}
+        <BackupState status={status} />
       </div>
     </Panel>
   );
+}
+
+function BackupState({ status }: { readonly status: VersionsStatus | null }) {
+  const t = useT();
+  if (status === null) return <p className="status">{t.common.loading}</p>;
+  if (status._tag === "Off") return <p className="empty">{t.versions.offReasons[status.reason]}</p>;
+  if (status.remoteUrl === null) return <NotBackedUp status={status} />;
+  return <BackedUp status={status} remoteUrl={status.remoteUrl} />;
 }
 
 function NotBackedUp({ status }: { readonly status: On }) {
@@ -131,6 +109,78 @@ function NotBackedUp({ status }: { readonly status: On }) {
         </button>
       </div>
     </>
+  );
+}
+
+function GitHubAccount({
+  github,
+  remoteUrl,
+  onDisconnect,
+  onConnect,
+}: {
+  readonly github: GitHubStatus | null;
+  readonly remoteUrl: string;
+  readonly onDisconnect: () => void;
+  readonly onConnect: () => void;
+}) {
+  const t = useT();
+  if (github?._tag === "Connected") {
+    return (
+      <>
+        <dt>{t.backup.github}</dt>
+        <dd className="backup__account">
+          {github.login}
+          <button
+            type="button"
+            className="button button--quiet button--small"
+            onClick={onDisconnect}
+          >
+            {t.backup.disconnectGitHub}
+          </button>
+        </dd>
+      </>
+    );
+  }
+  if (usesGitHubSignIn(remoteUrl) && github?._tag === "Disconnected") {
+    return (
+      <>
+        <dt>{t.backup.github}</dt>
+        <dd className="backup__account">
+          {t.backup.notConnected}
+          <button type="button" className="link-button" onClick={onConnect}>
+            {t.backup.connect}
+          </button>
+        </dd>
+      </>
+    );
+  }
+  return null;
+}
+
+function StopConfirm({
+  remoteUrl,
+  busy,
+  onStop,
+  onKeep,
+}: {
+  readonly remoteUrl: string;
+  readonly busy: boolean;
+  readonly onStop: () => void;
+  readonly onKeep: () => void;
+}) {
+  const t = useT();
+  return (
+    <div className="backup__confirm" role="group" aria-label={t.backup.stop}>
+      <p>{t.backup.stopQuestion(remotePlace(remoteUrl).label)}</p>
+      <div className="button-row">
+        <button type="button" className="button" disabled={busy} onClick={onStop}>
+          {t.backup.stop}
+        </button>
+        <button type="button" className="button button--quiet" autoFocus onClick={onKeep}>
+          {t.backup.keep}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -170,49 +220,20 @@ function BackedUp({ status, remoteUrl }: { readonly status: On; readonly remoteU
           {synced === null ? t.versions.notSynced : t.backup.savedAt(synced, isToday(synced))}
           {status.unpushed > 0 ? <> {t.versions.unpushed(status.unpushed)}</> : null}
         </dd>
-        {github?._tag === "Connected" ? (
-          <>
-            <dt>{t.backup.github}</dt>
-            <dd className="backup__account">
-              {github.login}
-              <button
-                type="button"
-                className="button button--quiet button--small"
-                onClick={() => disconnect({ payload: undefined })}
-              >
-                {t.backup.disconnectGitHub}
-              </button>
-            </dd>
-          </>
-        ) : usesGitHubSignIn(remoteUrl) && github?._tag === "Disconnected" ? (
-          <>
-            <dt>{t.backup.github}</dt>
-            <dd className="backup__account">
-              {t.backup.notConnected}
-              <button type="button" className="link-button" onClick={() => open("github")}>
-                {t.backup.connect}
-              </button>
-            </dd>
-          </>
-        ) : null}
+        <GitHubAccount
+          github={github}
+          remoteUrl={remoteUrl}
+          onDisconnect={() => disconnect({ payload: undefined })}
+          onConnect={() => open("github")}
+        />
       </dl>
       {asking ? (
-        <div className="backup__confirm" role="group" aria-label={t.backup.stop}>
-          <p>{t.backup.stopQuestion(remotePlace(remoteUrl).label)}</p>
-          <div className="button-row">
-            <button type="button" className="button" disabled={busy} onClick={stop}>
-              {t.backup.stop}
-            </button>
-            <button
-              type="button"
-              className="button button--quiet"
-              autoFocus
-              onClick={() => setAsking(false)}
-            >
-              {t.backup.keep}
-            </button>
-          </div>
-        </div>
+        <StopConfirm
+          remoteUrl={remoteUrl}
+          busy={busy}
+          onStop={() => void stop()}
+          onKeep={() => setAsking(false)}
+        />
       ) : (
         <div className="button-row backup__actions">
           <button type="button" className="button button--quiet" onClick={() => setAsking(true)}>
@@ -231,6 +252,66 @@ export function BackupSheet() {
   );
 }
 
+const stepOf = (mode: BackupSheetMode, done: boolean, github: GitHubStatus | null) => {
+  if (mode !== "github" || done) return null;
+  return github?._tag === "Connected" ? 2 : 1;
+};
+
+function SheetBody({
+  mode,
+  done,
+  github,
+  onLeave,
+  onDone,
+  onUseRemote,
+  onCancel,
+}: {
+  readonly mode: BackupSheetMode;
+  readonly done: boolean;
+  readonly github: GitHubStatus | null;
+  readonly onLeave: () => void;
+  readonly onDone: () => void;
+  readonly onUseRemote: () => void;
+  readonly onCancel: () => void;
+}) {
+  const t = useT();
+  if (done) return <Done mode={mode} onClose={onLeave} />;
+  if (mode === "remote") return <RemoteForm onDone={onDone} onCancel={onCancel} />;
+  if (github === null) return <p className="status">{t.common.loading}</p>;
+  if (github._tag === "Connected") {
+    return <RepositoryForm login={github.login} onDone={onDone} onCancel={onCancel} />;
+  }
+  return (
+    <ConnectStep
+      status={github}
+      intro={t.backup.intro}
+      codeIntro={t.backup.codeIntro}
+      onUseRemote={onUseRemote}
+      onCancel={onCancel}
+    />
+  );
+}
+
+function SheetHead({
+  titleId,
+  mode,
+  step,
+}: {
+  readonly titleId: string;
+  readonly mode: BackupSheetMode;
+  readonly step: number | null;
+}) {
+  const t = useT();
+  return (
+    <div className="panel__head">
+      <h2 className="panel__title" id={titleId}>
+        {mode === "github" ? t.backup.backUpToGitHub : t.backup.useRemote}
+      </h2>
+      {step === null ? null : <span className="panel__meta">{t.backup.step(step, 2)}</span>}
+    </div>
+  );
+}
+
 function Sheet({
   mode,
   onClose,
@@ -240,7 +321,6 @@ function Sheet({
   readonly onClose: () => void;
   readonly onMode: (mode: BackupSheetMode) => void;
 }) {
-  const t = useT();
   const titleId = useId();
   const github = useGitHub();
   const versions = useVersions();
@@ -267,15 +347,13 @@ function Sheet({
     leave();
   };
 
-  const step = mode === "github" && !done ? (github?._tag === "Connected" ? 2 : 1) : null;
-
   return (
     <dialog
       className="sheet"
       aria-labelledby={titleId}
       ref={(node) => {
         dialog.current = node;
-        if (node && !node.open) node.showModal();
+        if (node !== null && !node.open) node.showModal();
       }}
       onCancel={(event) => {
         event.preventDefault();
@@ -283,41 +361,54 @@ function Sheet({
       }}
     >
       <div className="panel" data-initial="rubric">
-        <div className="panel__head">
-          <h2 className="panel__title" id={titleId}>
-            {mode === "github" ? t.backup.backUpToGitHub : t.backup.useRemote}
-          </h2>
-          {step === null ? null : <span className="panel__meta">{t.backup.step(step, 2)}</span>}
-        </div>
+        <SheetHead titleId={titleId} mode={mode} step={stepOf(mode, done, github)} />
         <div className="panel__rule" aria-hidden="true">
           <Flourish />
         </div>
         <div className="panel__body sheet__body">
-          {done ? (
-            <Done mode={mode} onClose={leave} />
-          ) : mode === "remote" ? (
-            <RemoteForm onDone={() => setDone(true)} onCancel={close} />
-          ) : github === null ? (
-            <p className="status">{t.common.loading}</p>
-          ) : github._tag === "Connected" ? (
-            <RepositoryForm login={github.login} onDone={() => setDone(true)} onCancel={close} />
-          ) : (
-            <ConnectStep
-              status={github}
-              intro={t.backup.intro}
-              codeIntro={t.backup.codeIntro}
-              onUseRemote={() => setSheet("remote")}
-              onCancel={close}
-            />
-          )}
+          <SheetBody
+            mode={mode}
+            done={done}
+            github={github}
+            onLeave={leave}
+            onDone={() => setDone(true)}
+            onUseRemote={() => setSheet("remote")}
+            onCancel={close}
+          />
         </div>
       </div>
     </dialog>
   );
 }
 
-export function SheetFoot({ children }: { readonly children: ReactNode }) {
-  return <div className="button-row sheet__foot">{children}</div>;
+function ConnectWaiting({
+  status,
+  codeIntro,
+  onCancel,
+}: {
+  readonly status: Extract<GitHubStatus, { _tag: "Connecting" }>;
+  readonly codeIntro: string;
+  readonly onCancel: () => void;
+}) {
+  const t = useT();
+  return (
+    <>
+      <p>{codeIntro}</p>
+      <CodeRow code={status.userCode} />
+      <p className="live backup__waiting" role="status">
+        {t.backup.waiting}
+      </p>
+      <SheetFoot>
+        <a className="button" href={status.verificationUri} target="_blank" rel="noreferrer">
+          <ExternalLink className="button__icon" aria-hidden="true" />
+          {t.backup.openAgain}
+        </a>
+        <button type="button" className="button button--quiet sheet__cancel" onClick={onCancel}>
+          {t.backup.cancel}
+        </button>
+      </SheetFoot>
+    </>
+  );
 }
 
 export function ConnectStep({
@@ -353,24 +444,7 @@ export function ConnectStep({
   }
 
   if (status._tag === "Connecting") {
-    return (
-      <>
-        <p>{codeIntro}</p>
-        <CodeRow code={status.userCode} />
-        <p className="live backup__waiting" role="status">
-          {t.backup.waiting}
-        </p>
-        <SheetFoot>
-          <a className="button" href={status.verificationUri} target="_blank" rel="noreferrer">
-            <ExternalLink className="button__icon" aria-hidden="true" />
-            {t.backup.openAgain}
-          </a>
-          <button type="button" className="button button--quiet sheet__cancel" onClick={onCancel}>
-            {t.backup.cancel}
-          </button>
-        </SheetFoot>
-      </>
-    );
+    return <ConnectWaiting status={status} codeIntro={codeIntro} onCancel={onCancel} />;
   }
 
   return (
@@ -431,175 +505,6 @@ function CodeRow({ code }: { readonly code: string }) {
         {copied ? t.backup.copied : t.backup.copy}
       </button>
     </div>
-  );
-}
-
-function RefusedLine({
-  id,
-  reason,
-}: {
-  readonly id: string;
-  readonly reason: RemoteRefusedReason | "failed";
-}) {
-  const t = useT();
-  return (
-    <p className="field__error" id={id} role="alert">
-      <CircleAlert className="call__icon" aria-hidden="true" />
-      {reason === "failed" ? t.errors.unexpected : t.backup.refused[reason]}
-    </p>
-  );
-}
-
-function RepositoryForm({
-  login,
-  onDone,
-  onCancel,
-}: {
-  readonly login: string;
-  readonly onDone: () => void;
-  readonly onCancel: () => void;
-}) {
-  const t = useT();
-  const inputId = useId();
-  const hintId = useId();
-  const errorId = useId();
-  const backUp = useAtomSet(backUpToGitHubAtom, { mode: "promiseExit" });
-  const disconnect = useAtomSet(disconnectGitHubAtom);
-  const [name, setName] = useState(DEFAULT_BACKUP_REPOSITORY);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<RemoteRefusedReason | "failed" | "invalid" | null>(null);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    const trimmed = name.trim();
-    if (!GITHUB_REPOSITORY_NAME.test(trimmed)) return setProblem("invalid");
-    setBusy(true);
-    setProblem(null);
-    const exit = await backUp({ payload: { name: trimmed } });
-    setBusy(false);
-    if (Exit.isSuccess(exit)) onDone();
-    else setProblem(refusalOf(exit) ?? "failed");
-  };
-
-  return (
-    <form className="sheet__form" onSubmit={submit} noValidate>
-      <p>
-        {t.backup.signedIn(login)}{" "}
-        <button
-          type="button"
-          className="link-button"
-          onClick={() => disconnect({ payload: undefined })}
-        >
-          {t.backup.otherAccount}
-        </button>
-      </p>
-      <div className="field">
-        <label className="field__label" htmlFor={inputId}>
-          {t.backup.repository}
-        </label>
-        <input
-          id={inputId}
-          className="input backup__name"
-          value={name}
-          autoFocus
-          spellCheck={false}
-          autoCapitalize="off"
-          aria-invalid={problem === null ? undefined : true}
-          aria-describedby={problem === null ? hintId : `${errorId} ${hintId}`}
-          onChange={(event) => {
-            setName(event.target.value);
-            if (problem !== null) setProblem(null);
-          }}
-        />
-        {problem === null ? null : problem === "invalid" ? (
-          <p className="field__error" id={errorId} role="alert">
-            <CircleAlert className="call__icon" aria-hidden="true" />
-            {t.backup.repositoryInvalid}
-          </p>
-        ) : (
-          <RefusedLine id={errorId} reason={problem} />
-        )}
-        <p className="field__hint" id={hintId}>
-          {t.backup.repositoryHint}
-        </p>
-      </div>
-      <SheetFoot>
-        <button type="submit" className="button button--primary" disabled={busy}>
-          {busy ? t.backup.backingUp : t.backup.backUp}
-        </button>
-        <button type="button" className="button button--quiet sheet__cancel" onClick={onCancel}>
-          {t.backup.cancel}
-        </button>
-      </SheetFoot>
-    </form>
-  );
-}
-
-function RemoteForm({
-  onDone,
-  onCancel,
-}: {
-  readonly onDone: () => void;
-  readonly onCancel: () => void;
-}) {
-  const t = useT();
-  const inputId = useId();
-  const hintId = useId();
-  const errorId = useId();
-  const setRemote = useAtomSet(setRemoteAtom, { mode: "promiseExit" });
-  const [url, setUrl] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<RemoteRefusedReason | "failed" | null>(null);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (url.trim() === "") return;
-    setBusy(true);
-    setProblem(null);
-    const exit = await setRemote({ payload: { url: url.trim() } });
-    setBusy(false);
-    if (Exit.isSuccess(exit)) onDone();
-    else setProblem(refusalOf(exit) ?? "failed");
-  };
-
-  return (
-    <form className="sheet__form" onSubmit={submit}>
-      <p>{t.backup.remoteIntro}</p>
-      <div className="field">
-        <label className="field__label" htmlFor={inputId}>
-          {t.backup.remoteUrl}
-        </label>
-        <input
-          id={inputId}
-          className="input"
-          value={url}
-          required
-          autoFocus
-          spellCheck={false}
-          autoCapitalize="off"
-          placeholder={t.backup.remotePlaceholder}
-          aria-invalid={problem === null ? undefined : true}
-          aria-describedby={problem === null ? hintId : `${errorId} ${hintId}`}
-          onChange={(event) => {
-            setUrl(event.target.value);
-            if (problem !== null) setProblem(null);
-          }}
-        />
-        {problem === null ? null : <RefusedLine id={errorId} reason={problem} />}
-      </div>
-      <SheetFoot>
-        <button
-          type="submit"
-          className="button button--primary"
-          disabled={busy || url.trim() === ""}
-        >
-          {busy ? t.backup.checking : t.backup.useThisRemote}
-        </button>
-        <button type="button" className="button button--quiet sheet__cancel" onClick={onCancel}>
-          {t.backup.cancel}
-        </button>
-      </SheetFoot>
-    </form>
   );
 }
 

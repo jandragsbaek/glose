@@ -10,8 +10,8 @@ export const sourceMessages: Pick<
   source: {
     firstPublished: (year: number) => `først udgivet ${year}`,
     callNumberLabel: (callNumber: string) => `Opstillingssignatur ${callNumber}`,
-    page: (page: string, video = false) =>
-      page.startsWith("¶") || (video && isTimestamp(page)) || !isPageNumber(page)
+    page: (page: string, video?: boolean) =>
+      page.startsWith("¶") || (video === true && isTimestamp(page)) || !isPageNumber(page)
         ? page
         : `s. ${page}`,
     missingTitle: "Mangler for en korrekt kildehenvisning",
@@ -122,18 +122,17 @@ export const sourceMessages: Pick<
     sharedWith: (n: number, title: string) => `${count(n, "link", "links")} fælles med ${title}`,
     showLinks: (title: string) => `forbundet med ${title}`,
     ready: "Klar",
-    missing: (missing: ReadonlyArray<MissingDetail>) =>
-      missing.length > 1
-        ? missing.includes("container") || missing.includes("channel")
+    missing: (missing: ReadonlyArray<MissingDetail>) => {
+      if (missing.length > 1) {
+        return missing.includes("container") || missing.includes("channel")
           ? "Intet år eller sted"
-          : "Intet år eller forlag"
-        : missing[0] === "firstPublished"
-          ? "Intet år"
-          : missing[0] === "container"
-            ? "Intet tidsskrift, websted eller kursus"
-            : missing[0] === "channel"
-              ? "Ingen kanal eller begivenhed"
-              : "Intet forlag",
+          : "Intet år eller forlag";
+      }
+      if (missing[0] === "firstPublished") return "Intet år";
+      if (missing[0] === "container") return "Intet tidsskrift, websted eller kursus";
+      if (missing[0] === "channel") return "Ingen kanal eller begivenhed";
+      return "Intet forlag";
+    },
     matching: (shown: number, total: number) =>
       `${numbers.format(shown)} af ${count(total, "kilde", "kilder")}`,
     nothingFound: "Ingen kilde passer.",

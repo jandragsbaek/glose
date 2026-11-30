@@ -16,36 +16,16 @@ export type PublishState =
   | { readonly kind: "written"; readonly file: string }
   | { readonly kind: "failed" };
 
-export const isMac = () => /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent);
+export const isMac = () =>
+  /mac|iphone|ipad/i.test(navigator.platform === "" ? navigator.userAgent : navigator.platform);
 
-export const saveLabel = (t: Messages, saveState: SaveState, pending: boolean) =>
-  saveState === "saving"
-    ? t.writing.saving
-    : saveState === "failed" || saveState === "taken"
-      ? t.writing.notSaved
-      : pending
-        ? ""
-        : t.writing.saved;
+export const saveLabel = (t: Messages, saveState: SaveState, pending: boolean) => {
+  if (saveState === "saving") return t.writing.saving;
+  if (saveState === "failed" || saveState === "taken") return t.writing.notSaved;
+  return pending ? "" : t.writing.saved;
+};
 
-export function DeskBar({
-  deskId,
-  fields,
-  onChange,
-  saveState,
-  pending,
-  mode,
-  onMode,
-  onCite,
-  reviewing,
-  onReview,
-  siteFolder,
-  postFile,
-  publishing,
-  onPublish,
-  pencil,
-  graph,
-  onFocus,
-}: {
+interface DeskBarProps {
   readonly deskId: string;
   readonly fields: WritingProjectFields;
   readonly onChange: (change: Partial<WritingProjectFields>) => void;
@@ -68,9 +48,11 @@ export function DeskBar({
     readonly onToggle: () => void;
   } | null;
   readonly onFocus: () => void;
-}) {
+}
+
+export function DeskBar(props: DeskBarProps) {
+  const { deskId, fields, onChange, saveState, pending, mode, onMode, graph } = props;
   const t = useT();
-  const shortcut = isMac() ? "⌘K" : "Ctrl+K";
   return (
     <header className="desk-bar">
       <div className="desk-bar__where">
@@ -98,108 +80,197 @@ export function DeskBar({
             </label>
           ))}
         </fieldset>
-        {graph === null ? null : (
-          <button
-            type="button"
-            className="button desk-bar__graph"
-            aria-pressed={graph.open}
-            aria-controls={graph.open ? graph.panelId : undefined}
-            aria-keyshortcuts={isMac() ? "Meta+G" : "Control+G"}
-            title={t.writing.graphToggleTitle}
-            disabled={!graph.ready}
-            onClick={graph.onToggle}
-          >
-            <Waypoints className="button__icon" aria-hidden="true" />
-            {t.writing.graphToggle}
-            <kbd className="key" aria-hidden="true">
-              {isMac() ? "⌘G" : "Ctrl+G"}
-            </kbd>
-          </button>
-        )}
-        {mode === "write" ? (
-          <>
-            <button
-              type="button"
-              className="button desk-bar__focus"
-              aria-keyshortcuts={isMac() ? "Meta+Shift+F" : "Control+Shift+F"}
-              title={t.writing.focusTitle}
-              onClick={onFocus}
-            >
-              <Maximize2 className="button__icon" aria-hidden="true" />
-              {t.writing.focus}
-              <kbd className="key" aria-hidden="true">
-                {isMac() ? "⇧⌘F" : "Ctrl+Shift+F"}
-              </kbd>
-            </button>
-            {pencil}
-            <button
-              type="button"
-              className="button"
-              aria-keyshortcuts={isMac() ? "Meta+K" : "Control+K"}
-              onClick={onCite}
-            >
-              {t.writing.cite}
-              <kbd className="key" aria-hidden="true">
-                {shortcut}
-              </kbd>
-            </button>
-            <button
-              type="button"
-              className="button button--quiet"
-              disabled={reviewing}
-              onClick={onReview}
-            >
-              {reviewing ? t.writing.reviewing : t.writing.askAi}
-            </button>
-          </>
-        ) : fields.type === "assignment" ? (
-          <span className="desk-bar__note">{t.writing.pdfLater}</span>
-        ) : (
-          <>
-            {siteFolder === null ? null : (
-              <code
-                className="desk-bar__path"
-                title={`${siteFolder}/${POSTS_FOLDER.join("/")}/${postFile}`}
-              >
-                {`${POSTS_FOLDER.join("/")}/${postFile}`}
-              </code>
-            )}
-            <button
-              type="button"
-              className="button button--primary"
-              disabled={publishing}
-              onClick={onPublish}
-            >
-              {publishing
-                ? t.writing.writingToSite
-                : siteFolder === null
-                  ? t.writing.chooseSite
-                  : t.writing.writeToSite}
-            </button>
-          </>
-        )}
+        {graph === null ? null : <GraphToggle graph={graph} />}
+        <ModeTools {...props} />
       </div>
     </header>
   );
 }
 
-export function DeskNote({
-  reviewState,
-  shown,
-  onShowQuestions,
-  publish,
-}: {
+function GraphToggle({ graph }: { readonly graph: NonNullable<DeskBarProps["graph"]> }) {
+  const t = useT();
+  return (
+    <button
+      type="button"
+      className="button desk-bar__graph"
+      aria-pressed={graph.open}
+      aria-controls={graph.open ? graph.panelId : undefined}
+      aria-keyshortcuts={isMac() ? "Meta+G" : "Control+G"}
+      title={t.writing.graphToggleTitle}
+      disabled={!graph.ready}
+      onClick={graph.onToggle}
+    >
+      <Waypoints className="button__icon" aria-hidden="true" />
+      {t.writing.graphToggle}
+      <kbd className="key" aria-hidden="true">
+        {isMac() ? "⌘G" : "Ctrl+G"}
+      </kbd>
+    </button>
+  );
+}
+
+function ModeTools(props: DeskBarProps) {
+  const t = useT();
+  if (props.mode === "write") return <WriteTools {...props} />;
+  if (props.fields.type === "assignment") {
+    return <span className="desk-bar__note">{t.writing.pdfLater}</span>;
+  }
+  return <PublishTools {...props} />;
+}
+
+function WriteTools({ onCite, reviewing, onReview, pencil, onFocus }: DeskBarProps) {
+  const t = useT();
+  const shortcut = isMac() ? "⌘K" : "Ctrl+K";
+  return (
+    <>
+      <button
+        type="button"
+        className="button desk-bar__focus"
+        aria-keyshortcuts={isMac() ? "Meta+Shift+F" : "Control+Shift+F"}
+        title={t.writing.focusTitle}
+        onClick={onFocus}
+      >
+        <Maximize2 className="button__icon" aria-hidden="true" />
+        {t.writing.focus}
+        <kbd className="key" aria-hidden="true">
+          {isMac() ? "⇧⌘F" : "Ctrl+Shift+F"}
+        </kbd>
+      </button>
+      {pencil}
+      <button
+        type="button"
+        className="button"
+        aria-keyshortcuts={isMac() ? "Meta+K" : "Control+K"}
+        onClick={onCite}
+      >
+        {t.writing.cite}
+        <kbd className="key" aria-hidden="true">
+          {shortcut}
+        </kbd>
+      </button>
+      <button
+        type="button"
+        className="button button--quiet"
+        disabled={reviewing}
+        onClick={onReview}
+      >
+        {reviewing ? t.writing.reviewing : t.writing.askAi}
+      </button>
+    </>
+  );
+}
+
+const publishLabel = (t: Messages, publishing: boolean, siteFolder: string | null) => {
+  if (publishing) return t.writing.writingToSite;
+  return siteFolder === null ? t.writing.chooseSite : t.writing.writeToSite;
+};
+
+function PublishTools({ siteFolder, postFile, publishing, onPublish }: DeskBarProps) {
+  const t = useT();
+  return (
+    <>
+      {siteFolder === null ? null : (
+        <code
+          className="desk-bar__path"
+          title={`${siteFolder}/${POSTS_FOLDER.join("/")}/${postFile}`}
+        >
+          {`${POSTS_FOLDER.join("/")}/${postFile}`}
+        </code>
+      )}
+      <button
+        type="button"
+        className="button button--primary"
+        disabled={publishing}
+        onClick={onPublish}
+      >
+        {publishLabel(t, publishing, siteFolder)}
+      </button>
+    </>
+  );
+}
+
+interface DeskNoteProps {
   readonly reviewState: ReviewState;
   readonly shown: ShownReview | null;
   readonly onShowQuestions: (() => void) | null;
   readonly publish: PublishState;
+}
+
+function ReviewedNote({
+  shown,
+  onShowQuestions,
+}: {
+  readonly shown: ShownReview;
+  readonly onShowQuestions: (() => void) | null;
 }) {
   const t = useT();
-  return reviewState === "off" ||
-    reviewState === "failed" ||
-    reviewState === "done" ||
-    publish.kind === "written" ||
-    publish.kind === "failed" ? (
+  return (
+    <>
+      {t.writing.reviewed(shown.claims.length, shown.suggestions.length, shown.questions.length)}
+      {shown.questions.length > 0 && onShowQuestions !== null ? (
+        <>
+          {" "}
+          <button type="button" className="link-button" onClick={onShowQuestions}>
+            {t.writing.showQuestions(shown.questions.length)}
+          </button>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function DeskNoteText({ reviewState, shown, onShowQuestions, publish }: DeskNoteProps) {
+  const t = useT();
+  if (publish.kind === "written") {
+    return (
+      <>
+        <Check className="desk-note__icon desk-note__icon--done" aria-hidden="true" />
+        {t.writing.written(publish.file)}
+      </>
+    );
+  }
+  if (publish.kind === "failed") {
+    return (
+      <>
+        <TriangleAlert className="desk-note__icon" aria-hidden="true" />
+        {t.writing.publishFailed}
+      </>
+    );
+  }
+  if (reviewState === "done" && shown !== null) {
+    return <ReviewedNote shown={shown} onShowQuestions={onShowQuestions} />;
+  }
+  if (reviewState === "off") {
+    return (
+      <>
+        <TriangleAlert className="desk-note__icon" aria-hidden="true" />
+        {t.writing.reviewOff}{" "}
+        <OpenSettingsButton section="chatgpt" className="link-button">
+          {t.settings.title}
+        </OpenSettingsButton>
+      </>
+    );
+  }
+  return (
+    <>
+      <TriangleAlert className="desk-note__icon" aria-hidden="true" />
+      {t.writing.reviewFailed}
+    </>
+  );
+}
+
+export function DeskNote(props: DeskNoteProps) {
+  const { reviewState, publish } = props;
+  if (
+    reviewState !== "off" &&
+    reviewState !== "failed" &&
+    reviewState !== "done" &&
+    publish.kind !== "written" &&
+    publish.kind !== "failed"
+  ) {
+    return null;
+  }
+  return (
     <p
       className={
         reviewState === "off" || reviewState === "failed" || publish.kind === "failed"
@@ -208,46 +279,7 @@ export function DeskNote({
       }
       role="status"
     >
-      {publish.kind === "written" ? (
-        <>
-          <Check className="desk-note__icon desk-note__icon--done" aria-hidden="true" />
-          {t.writing.written(publish.file)}
-        </>
-      ) : publish.kind === "failed" ? (
-        <>
-          <TriangleAlert className="desk-note__icon" aria-hidden="true" />
-          {t.writing.publishFailed}
-        </>
-      ) : reviewState === "done" && shown !== null ? (
-        <>
-          {t.writing.reviewed(
-            shown.claims.length,
-            shown.suggestions.length,
-            shown.questions.length,
-          )}
-          {shown.questions.length > 0 && onShowQuestions !== null ? (
-            <>
-              {" "}
-              <button type="button" className="link-button" onClick={onShowQuestions}>
-                {t.writing.showQuestions(shown.questions.length)}
-              </button>
-            </>
-          ) : null}
-        </>
-      ) : reviewState === "off" ? (
-        <>
-          <TriangleAlert className="desk-note__icon" aria-hidden="true" />
-          {t.writing.reviewOff}{" "}
-          <OpenSettingsButton section="chatgpt" className="link-button">
-            {t.settings.title}
-          </OpenSettingsButton>
-        </>
-      ) : (
-        <>
-          <TriangleAlert className="desk-note__icon" aria-hidden="true" />
-          {t.writing.reviewFailed}
-        </>
-      )}
+      <DeskNoteText {...props} />
     </p>
-  ) : null;
+  );
 }

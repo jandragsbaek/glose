@@ -1,5 +1,11 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
-import { type GraphNode, type GraphView, linkKey, type Session } from "@glose/contracts";
+import {
+  type GraphNode,
+  type GraphView,
+  linkKey,
+  type ScoredCard,
+  type Session,
+} from "@glose/contracts";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import * as Exit from "effect/Exit";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -134,30 +140,52 @@ function NotePanel({
           }}
         />
       </div>
-      <div className="panel__body stack">
-        <h3 className="subhead">{t.cards.passage}</h3>
-        {passage === null ? (
-          <p className="field__hint">{t.cards.passageHint}</p>
-        ) : (
-          <blockquote>{passage}</blockquote>
-        )}
-        {noSelection ? (
-          <p className="field__hint" role="status">
-            {t.cards.noSelection}
-          </p>
-        ) : null}
-        <div className="button-row">
-          <button type="button" className="button" onClick={takeSelection}>
-            {t.cards.useSelection}
-          </button>
-          {passage === null ? null : (
-            <button type="button" className="button" onClick={() => onPassage(null)}>
-              {t.cards.clearPassage}
-            </button>
-          )}
-        </div>
-      </div>
+      <PassageChoice
+        passage={passage}
+        noSelection={noSelection}
+        onTake={takeSelection}
+        onClear={() => onPassage(null)}
+      />
     </Panel>
+  );
+}
+
+function PassageChoice({
+  passage,
+  noSelection,
+  onTake,
+  onClear,
+}: {
+  readonly passage: string | null;
+  readonly noSelection: boolean;
+  readonly onTake: () => void;
+  readonly onClear: () => void;
+}) {
+  const t = useT();
+  return (
+    <div className="panel__body stack">
+      <h3 className="subhead">{t.cards.passage}</h3>
+      {passage === null ? (
+        <p className="field__hint">{t.cards.passageHint}</p>
+      ) : (
+        <blockquote>{passage}</blockquote>
+      )}
+      {noSelection ? (
+        <p className="field__hint" role="status">
+          {t.cards.noSelection}
+        </p>
+      ) : null}
+      <div className="button-row">
+        <button type="button" className="button" onClick={onTake}>
+          {t.cards.useSelection}
+        </button>
+        {passage === null ? null : (
+          <button type="button" className="button" onClick={onClear}>
+            {t.cards.clearPassage}
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -193,17 +221,8 @@ function NoteCards({ note }: { readonly note: GraphNode }) {
         <div className="panel__body">
           <StorageProblem onRetry={refresh} />
         </div>
-      ) : fromNote.length === 0 ? null : (
-        <div className="panel__body stack">
-          <AiChecksOff scores={fromNote.map((card) => card.score)} />
-          <ul className="stack">
-            {fromNote.map((card) => (
-              <li key={card.file}>
-                <CardItem card={card} showFrom={false} />
-              </li>
-            ))}
-          </ul>
-        </div>
+      ) : (
+        <CardsFromNote fromNote={fromNote} />
       )}
       <div className="panel__body stack">
         <h3 className="subhead">{t.cards.write}</h3>
@@ -221,6 +240,22 @@ function NoteCards({ note }: { readonly note: GraphNode }) {
         ) : null}
       </div>
     </Panel>
+  );
+}
+
+function CardsFromNote({ fromNote }: { readonly fromNote: ReadonlyArray<ScoredCard> }) {
+  if (fromNote.length === 0) return null;
+  return (
+    <div className="panel__body stack">
+      <AiChecksOff scores={fromNote.map((card) => card.score)} />
+      <ul className="stack">
+        {fromNote.map((card) => (
+          <li key={card.file}>
+            <CardItem card={card} showFrom={false} />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -315,7 +350,7 @@ function StartCardExtraction({
                 type="button"
                 className="button button--primary"
                 disabled={busy}
-                onClick={() => begin(null)}
+                onClick={() => void begin(null)}
               >
                 {t.cards.start}
               </button>
@@ -324,7 +359,7 @@ function StartCardExtraction({
                   type="button"
                   className="button button--primary"
                   disabled={busy}
-                  onClick={() => begin(passage)}
+                  onClick={() => void begin(passage)}
                 >
                   {t.cards.startPassage}
                 </button>
@@ -351,6 +386,11 @@ function SendPassage({
   const t = useT();
   const [failed, setFailed] = useState(false);
   const send = useAtomSet(sendPassageAtom, { mode: "promiseExit" });
+  const sendIt = async () => {
+    const exit = await send({ payload: { id: session.id, passage } });
+    setFailed(Exit.isFailure(exit));
+    if (Exit.isSuccess(exit)) onSent();
+  };
   return (
     <div className="stack">
       <div className="button-row">
@@ -358,11 +398,7 @@ function SendPassage({
           type="button"
           className="button button--primary"
           disabled={session.working}
-          onClick={async () => {
-            const exit = await send({ payload: { id: session.id, passage } });
-            setFailed(Exit.isFailure(exit));
-            if (Exit.isSuccess(exit)) onSent();
-          }}
+          onClick={() => void sendIt()}
         >
           {t.cards.sendPassage}
         </button>

@@ -10,8 +10,10 @@ import {
 import type { Course, FromFiles, Origin } from "./CourseFields.tsx";
 import type { Lesson } from "./LessonTable.tsx";
 
-export const pathOf = (file: File) =>
-  (file as File & { readonly webkitRelativePath?: string }).webkitRelativePath || file.name;
+export const pathOf = (file: File) => {
+  const relative = (file as File & { readonly webkitRelativePath?: string }).webkitRelativePath;
+  return relative === undefined || relative === "" ? file.name : relative;
+};
 
 interface ReadLesson {
   readonly name: string;
@@ -41,20 +43,23 @@ export const lessonBatch = (
       takenAs: null,
     };
   });
-  const first = detailsFromMarkdown(read[0]!.markdown);
-  const path = pathOf(files[0]!);
-  const folder = path.includes("/") ? path.split("/")[0]! : null;
+  const head = read[0];
+  const file = files[0];
+  if (head === undefined || file === undefined) throw new Error("A lesson batch needs a file.");
+  const first = detailsFromMarkdown(head.markdown);
+  const path = pathOf(file);
+  const folder = path.includes("/") ? path.slice(0, path.indexOf("/")) : null;
   const found: Record<FromFiles, { readonly value: string; readonly origin: Origin }> = {
     name:
-      first.container !== null
-        ? { value: first.container, origin: "file" }
-        : { value: folder ?? "", origin: "folder" },
+      first.container === null
+        ? { value: folder ?? "", origin: "folder" }
+        : { value: first.container, origin: "file" },
     family: { value: first.family ?? "", origin: "file" },
     given: { value: first.given ?? "", origin: "file" },
     year:
-      first.year !== null
-        ? { value: first.year, origin: "file" }
-        : { value: String(new Date().getFullYear()), origin: "guess" },
+      first.year === null
+        ? { value: String(new Date().getFullYear()), origin: "guess" }
+        : { value: first.year, origin: "file" },
   };
   return {
     lessons: [...lessons].sort((a, b) => comparePart(a.part, b.part)),

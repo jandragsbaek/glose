@@ -151,9 +151,11 @@ export const highlightCode = async (
     for (const token of line) {
       const role = isRole(token.color) ? token.color : null;
       const last = tokens.at(-1);
-      if (last?.role === role)
+      if (last?.role === role) {
         tokens[tokens.length - 1] = { ...last, text: last.text + token.content };
-      else tokens.push({ at: token.offset, text: token.content, role });
+      } else {
+        tokens.push({ at: token.offset, text: token.content, role });
+      }
     }
     return { at, tokens };
   });

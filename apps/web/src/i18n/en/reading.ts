@@ -12,6 +12,28 @@ import type {
 import { hostOf } from "../../domain/webAddress.ts";
 import { numbers, count, list } from "./format.ts";
 
+const timesDone = (n: number, done: string): string | null => {
+  if (n === 0) return null;
+  if (n === 1) return done;
+  return `${done} ${numbers.format(n)} times`;
+};
+
+const LIVE: Record<SessionTool, (detail: string | undefined) => string> = {
+  "read-source": () => "Reading your Free text",
+  "list-sources": () => "Looking at your Sources",
+  "read-note": (detail) => (detail === undefined ? "Reading a Note" : `Reading ${detail}`),
+  "list-cards": () => "Looking at the Note's Cards",
+  "search-graph": (detail) =>
+    detail === undefined ? "Searching your Graph" : `Searching your Graph for “${detail}”`,
+  "list-notes": () => "Looking at your Notes from this Source",
+  "read-probe": () => "Reading your Probe",
+  "read-article": () => "Reading the text",
+  "search-web": (detail) =>
+    detail === undefined ? "Searching the web" : `Searching the web for “${detail}”`,
+  "read-web-page": (detail) =>
+    detail === undefined ? "Reading a web page" : `Reading ${hostOf(detail)}`,
+};
+
 export const readingMessages = {
   reading: {
     freeText: "Free text",
@@ -151,51 +173,15 @@ export const readingMessages = {
         ...(read.sources ? ["your Sources"] : []),
         ...(read.cards ? ["the Note's Cards"] : []),
       ];
-      const searched =
-        read.searches === 0
-          ? null
-          : read.searches === 1
-            ? "searched your Graph"
-            : `searched your Graph ${numbers.format(read.searches)} times`;
-      const web =
-        read.webSearches === 0
-          ? null
-          : read.webSearches === 1
-            ? "searched the web"
-            : `searched the web ${numbers.format(read.webSearches)} times`;
+      const searched = timesDone(read.searches, "searched your Graph");
+      const web = timesDone(read.webSearches, "searched the web");
       const line = [web, things.length === 0 ? null : `read ${list.format(things)}`, searched]
         .filter((part) => part !== null)
         .join(" · ");
       return line.charAt(0).toUpperCase() + line.slice(1);
     },
-    live: (tool: SessionTool | null, detail: string | undefined) => {
-      switch (tool) {
-        case "read-source":
-          return "Reading your Free text";
-        case "list-sources":
-          return "Looking at your Sources";
-        case "read-note":
-          return detail === undefined ? "Reading a Note" : `Reading ${detail}`;
-        case "list-cards":
-          return "Looking at the Note's Cards";
-        case "search-graph":
-          return detail === undefined
-            ? "Searching your Graph"
-            : `Searching your Graph for “${detail}”`;
-        case "list-notes":
-          return "Looking at your Notes from this Source";
-        case "read-probe":
-          return "Reading your Probe";
-        case "read-article":
-          return "Reading the text";
-        case "search-web":
-          return detail === undefined ? "Searching the web" : `Searching the web for “${detail}”`;
-        case "read-web-page":
-          return detail === undefined ? "Reading a web page" : `Reading ${hostOf(detail)}`;
-        case null:
-          return "Thinking";
-      }
-    },
+    live: (tool: SessionTool | null, detail: string | undefined) =>
+      tool === null ? "Thinking" : LIVE[tool](detail),
     thought: (ms: number) =>
       ms < 1000 ? "Thought briefly" : `Thought for ${numbers.format(Math.round(ms / 1000))} s`,
     youAbout: (point: number) => `You · about ${numbers.format(point)}`,

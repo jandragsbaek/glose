@@ -17,8 +17,8 @@ export interface Painted extends Choice {
 
 export interface PaintConfig {
   readonly key: string;
-  readonly themes: ReadonlyArray<string>;
-  readonly modes: ReadonlyArray<string>;
+  readonly themes: ReadonlyArray<ThemeId>;
+  readonly modes: ReadonlyArray<Mode>;
   readonly fallback: Choice;
 }
 
@@ -38,24 +38,25 @@ export function paint(config: PaintConfig, choice?: Choice, systemDark?: boolean
       stored = null;
     }
   }
-  const field = (name: "theme" | "mode", allowed: ReadonlyArray<string>) => {
-    const value =
+  const field = <T extends string>(
+    name: "theme" | "mode",
+    allowed: ReadonlyArray<T>,
+    fallback: T,
+  ): T => {
+    const value: unknown =
       typeof stored === "object" && stored !== null && name in stored
-        ? (stored as Record<string, unknown>)[name]
+        ? Reflect.get(stored, name)
         : undefined;
-    return typeof value === "string" && allowed.includes(value) ? value : config.fallback[name];
+    return allowed.find((option) => option === value) ?? fallback;
   };
-  const theme = field("theme", config.themes) as ThemeId;
-  const mode = field("mode", config.modes) as Mode;
-  const appearance: Appearance =
-    mode === "system"
-      ? (systemDark ?? window.matchMedia("(prefers-color-scheme: dark)").matches)
-        ? "dark"
-        : "light"
-      : mode;
+  const theme = field("theme", config.themes, config.fallback.theme);
+  const mode = field("mode", config.modes, config.fallback.mode);
+  const systemAppearance = (): Appearance =>
+    (systemDark ?? window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+  const appearance: Appearance = mode === "system" ? systemAppearance() : mode;
   const root = document.documentElement;
-  root.dataset.theme = theme;
-  root.dataset.appearance = appearance;
+  root.dataset["theme"] = theme;
+  root.dataset["appearance"] = appearance;
   return { theme, mode, appearance };
 }
 

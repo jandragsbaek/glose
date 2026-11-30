@@ -31,12 +31,20 @@ const readKept = (pieceId: string): ReadonlySet<string> => {
   }
 };
 
-const write = (key: string, value: ReadonlyArray<string>) => {
+const store = (change: (storage: Storage) => void): boolean => {
   try {
-    if (value.length === 0) window.localStorage.removeItem(key);
-    else window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {}
+    change(window.localStorage);
+    return true;
+  } catch {
+    return false;
+  }
 };
+
+const write = (key: string, value: ReadonlyArray<string>) =>
+  store((storage) => {
+    if (value.length === 0) storage.removeItem(key);
+    else storage.setItem(key, JSON.stringify(value));
+  });
 
 export const movePencilMemory = (from: string, to: string) => {
   if (from === to) return;
@@ -69,12 +77,9 @@ export function useDeskPencil(piece: React.RefObject<string>, language: string, 
     if (next.has(group)) next.delete(group);
     else next.add(group);
     setOn(next);
-    try {
-      window.localStorage.setItem(
-        GROUPS_KEY,
-        JSON.stringify(PENCIL_GROUPS.filter((each) => next.has(each))),
-      );
-    } catch {}
+    store((storage) =>
+      storage.setItem(GROUPS_KEY, JSON.stringify(PENCIL_GROUPS.filter((each) => next.has(each)))),
+    );
     if (next.size === 0) setCount(0);
   };
   const keep = (key: string) => {
@@ -113,6 +118,29 @@ export function useDeskPencil(piece: React.RefObject<string>, language: string, 
   };
 }
 
+const usePencilClose = (slip: React.RefObject<HTMLDetailsElement | null>) => {
+  // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- listeners, not state: the open slip closes on a click outside it or on Esc, as a menu does.
+  useEffect(() => {
+    const close = (event: Event) => {
+      const node = slip.current;
+      if (node === null || !node.open) return;
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== "Escape") return;
+        node.open = false;
+        node.querySelector<HTMLElement>("summary")?.focus();
+      } else if (!(event.target instanceof Node && node.contains(event.target))) {
+        node.open = false;
+      }
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [slip]);
+};
+
 function PencilButton({
   slip,
   on,
@@ -128,26 +156,7 @@ function PencilButton({
 }) {
   const t = useT();
   const id = useId();
-  // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- listeners, not state: the open slip closes on a click outside it or on Esc, as a menu does.
-  useEffect(() => {
-    const close = (event: Event) => {
-      const node = slip.current;
-      if (node === null || !node.open) return;
-      if (event instanceof KeyboardEvent) {
-        if (event.key !== "Escape") return;
-        node.open = false;
-        node.querySelector<HTMLElement>("summary")?.focus();
-      } else if (!node.contains(event.target as Node)) {
-        node.open = false;
-      }
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [slip]);
+  usePencilClose(slip);
   const groups = known
     ? PENCIL_GROUPS
     : PENCIL_GROUPS.filter((g) => g === "repetition" || g === "mechanics");

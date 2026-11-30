@@ -7,12 +7,11 @@ export const passageMessages: typeof english = {
   passages: {
     writeKey: "W",
     openPassage: "Åbn bogens passager",
-    stepNote: (n: number, last: string | null) =>
-      n === 0
-        ? "efter hver læsning"
-        : last === null
-          ? count(n, "passage", "passager")
-          : `${count(n, "passage", "passager")} · til ${last}`,
+    stepNote: (n: number, last: string | null) => {
+      if (n === 0) return "efter hver læsning";
+      const passages = count(n, "passage", "passager");
+      return last === null ? passages : `${passages} · til ${last}`;
+    },
     page: (page: string) => (isPageNumber(page) ? `s. ${page}` : page),
     keys: "Ctrl+Enter gemmer · X vælger · W skriver en note",
     open: "Passager",

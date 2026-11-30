@@ -1,5 +1,6 @@
 import { numbers, count, list, shortDate, longDate } from "./format.ts";
 import type { Messages } from "../en.ts";
+import type { FormatKeys } from "../en/writing.ts";
 
 export const writingMessages: Pick<Messages, "writing"> = {
   writing: {
@@ -112,7 +113,7 @@ export const writingMessages: Pick<Messages, "writing"> = {
     referenceMarkLabel: (n: number, flagged: boolean) =>
       flagged ? `Henvisning ${n}, skal rettes` : `Henvisning ${n}`,
     editReference: (n: number) => `Ret eller fjern henvisning ${n}`,
-    formatHint: (bold: string, italic: string, heading: string, link: string) =>
+    formatHint: ({ bold, italic, heading, link }: FormatKeys) =>
       `Formatér: ${bold} fed · ${italic} kursiv · ${heading} overskrift · ${link} link`,
     formatLabel: "Formatér teksten",
     format: { h2: "Overskrift", h3: "Underoverskrift", strong: "Fed", em: "Kursiv" },
@@ -205,8 +206,8 @@ export const writingMessages: Pick<Messages, "writing"> = {
     graphToggle: "Graf",
     graphToggleTitle: "Læs grafen ved siden af din tekst",
     graphPanel: "Grafen ved siden af din tekst",
-    graphCanvasLabel: (notes: number, links: number, ai = 0) =>
-      `Grafen: ${count(notes, "punkt", "punkter")} forbundet af ${count(links, "link", "links")}.${ai === 0 ? "" : ` ${count(ai, "note", "noter")} har AI-tekst.`} Dit spor og de noter, teksten henviser til, er markeret. Brug søgningen over den for at åbne en note ved navn; den åbner i Dit spor nedenfor.`,
+    graphCanvasLabel: (notes: number, links: number, ai?: number) =>
+      `Grafen: ${count(notes, "punkt", "punkter")} forbundet af ${count(links, "link", "links")}.${ai === undefined || ai === 0 ? "" : ` ${count(ai, "note", "noter")} har AI-tekst.`} Dit spor og de noter, teksten henviser til, er markeret. Brug søgningen over den for at åbne en note ved navn; den åbner i Dit spor nedenfor.`,
     trailTitle: "Dit spor",
     trailCount: (n: number) => count(n, "stop", "stop"),
     clearTrail: "Ryd sporet",

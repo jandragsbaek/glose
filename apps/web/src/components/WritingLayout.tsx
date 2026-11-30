@@ -1,4 +1,11 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { useT } from "../i18n/I18n.tsx";
 import {
@@ -20,7 +27,7 @@ function useDeskWidth(desk: React.RefObject<HTMLElement | null>) {
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- an observer, not state: the desk's width comes from the window and the Graph beside it, outside React.
   useLayoutEffect(() => {
     const node = desk.current;
-    if (node === null) return;
+    if (node === null) return undefined;
     const observer = new ResizeObserver(([entry]) => {
       if (entry !== undefined) setWidth(entry.contentRect.width);
     });
@@ -30,11 +37,17 @@ function useDeskWidth(desk: React.RefObject<HTMLElement | null>) {
   return width;
 }
 
+type CSSVariables = CSSProperties & Record<`--${string}`, string>;
+
+interface DeskView {
+  readonly mode: "write" | "proof";
+  readonly focus: boolean;
+  readonly graphBeside: boolean;
+}
+
 export function useDeskText(
   desk: React.RefObject<HTMLElement | null>,
-  mode: "write" | "proof",
-  focus: boolean,
-  graphBeside: boolean,
+  { mode, focus, graphBeside }: DeskView,
 ) {
   const text = useWritingText();
   const width = useDeskWidth(desk);
@@ -49,6 +62,11 @@ export function useDeskText(
   const fold = width === null ? "none" : foldOf(width, leaf);
   const overview =
     text.overview && !focus && !graphBeside && width !== null && overviewFits(width, leaf);
+  const style: CSSVariables = {
+    "--prose-size": `${text.size}px`,
+    "--leaf-width": `${leaf}px`,
+    "--leaf-folded": `${measureOf(text) + LEAF_FOLDED_PADDING}px`,
+  };
   return {
     overview,
     props: {
@@ -56,22 +74,24 @@ export function useDeskText(
       "data-face": text.face,
       "data-fold": focus || fold === "none" ? undefined : fold,
       "data-overview": overview ? "" : undefined,
-      style: {
-        "--prose-size": `${text.size}px`,
-        "--leaf-width": `${leaf}px`,
-        "--leaf-folded": `${measureOf(text) + LEAF_FOLDED_PADDING}px`,
-      } as React.CSSProperties,
+      style,
     },
   };
 }
 
-export function useFocusKeys(enabled: boolean, focus: boolean, onToggle: () => void, mac: boolean) {
+interface FocusKeys {
+  readonly enabled: boolean;
+  readonly focus: boolean;
+  readonly mac: boolean;
+}
+
+export function useFocusKeys({ enabled, focus, mac }: FocusKeys, onToggle: () => void) {
   const toggle = useEffectEvent(onToggle);
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- a key listener, not state: Ctrl+Shift+F (⇧⌘F) turns Focus on and off in Write, and Esc leaves it once no slip took the key.
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) return undefined;
     const listen = (event: KeyboardEvent) => {
-      if (event.target instanceof Element && event.target.closest("dialog")) return;
+      if (event.target instanceof Element && event.target.closest("dialog") !== null) return;
       const keys =
         event.key.toLowerCase() === "f" &&
         event.shiftKey &&
@@ -90,11 +110,11 @@ export function useFocusKeys(enabled: boolean, focus: boolean, onToggle: () => v
 export function useFocusPage(focus: boolean) {
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- the page outside the desk, not state: in Focus the rail and the status bar step aside.
   useLayoutEffect(() => {
-    if (!focus) return;
+    if (!focus) return undefined;
     const root = document.documentElement;
-    root.dataset.writingFocus = "";
+    root.dataset["writingFocus"] = "";
     return () => {
-      delete root.dataset.writingFocus;
+      delete root.dataset["writingFocus"];
     };
   }, [focus]);
 }
@@ -129,16 +149,7 @@ export function FocusFoot({
   );
 }
 
-export function useDeskLayout({
-  pieceId,
-  savedId,
-  mode,
-  setMode,
-  editor,
-  editorBox,
-  leaf,
-  graphReady,
-}: {
+interface DeskLayoutInput {
   readonly pieceId: string;
   readonly savedId: React.RefObject<string>;
   readonly mode: "write" | "proof";
@@ -147,26 +158,52 @@ export function useDeskLayout({
   readonly editorBox: React.RefObject<HTMLDivElement | null>;
   readonly leaf: React.RefObject<HTMLElement | null>;
   readonly graphReady: boolean;
-}) {
+}
+
+const heldPlace = (
+  { mode, editor, editorBox, leaf }: DeskLayoutInput,
+  refocus: boolean,
+): PlaceInText => {
+  const kept =
+    mode === "write" ? placeInText(editor.current, editorBox.current) : placeInProof(leaf.current);
+  return {
+    pos: kept?.pos ?? null,
+    anchor: kept?.anchor ?? null,
+    offset: kept?.offset ?? 0,
+    refocus,
+  };
+};
+
+function useKeepPlace(placeRef: React.RefObject<PlaceInText | null>, input: DeskLayoutInput) {
+  const { mode, editor, editorBox } = input;
+  // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- scroll and focus, not state: the line the writer was at stays where it was when the desk changes width, and focus comes back to the text from a closing panel or from Focus. It runs after every render and acts only when a place is held.
+  useLayoutEffect(() => {
+    const kept = placeRef.current;
+    placeRef.current = null;
+    if (kept === null) return;
+    keepPlace(kept, editor.current, editorBox.current);
+    window.requestAnimationFrame(() =>
+      window.requestAnimationFrame(() => keepPlace(kept, editor.current, editorBox.current)),
+    );
+    if (kept.refocus) {
+      if (mode === "write") editor.current?.focus();
+      else document.querySelector<HTMLElement>(".desk-bar__graph")?.focus();
+    }
+  });
+}
+
+export function useDeskLayout(input: DeskLayoutInput) {
+  const { pieceId, savedId, mode, setMode, graphReady } = input;
   const [graphOpen, setGraphOpen] = useState(() => graphWasOpen(pieceId));
   const [focus, setFocus] = useState(false);
   const graphFits = useGraphFits();
   const deskBox = useRef<HTMLDivElement | null>(null);
   const besideOpen = graphFits && graphOpen && graphReady && !focus;
-  const deskText = useDeskText(deskBox, mode, focus, besideOpen);
+  const deskText = useDeskText(deskBox, { mode, focus, graphBeside: besideOpen });
   const place = useRef<PlaceInText | null>(null);
 
   const holdPlace = (refocus: boolean) => {
-    const kept =
-      mode === "write"
-        ? placeInText(editor.current, editorBox.current)
-        : placeInProof(leaf.current);
-    place.current = {
-      pos: kept?.pos ?? null,
-      anchor: kept?.anchor ?? null,
-      offset: kept?.offset ?? 0,
-      refocus,
-    };
+    place.current = heldPlace(input, refocus);
   };
   const showGraph = (open: boolean) => {
     setGraphOpen(open);
@@ -192,22 +229,9 @@ export function useDeskLayout({
     setMode(next);
   };
   useGraphKey(focus || (graphFits && graphReady), toggleGraph, isMac());
-  useFocusKeys(mode === "write", focus, toggleFocus, isMac());
+  useFocusKeys({ enabled: mode === "write", focus, mac: isMac() }, toggleFocus);
   useFocusPage(focus);
-  // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- scroll and focus, not state: the line the writer was at stays where it was when the desk changes width, and focus comes back to the text from a closing panel or from Focus. It runs after every render and acts only when a place is held.
-  useLayoutEffect(() => {
-    const kept = place.current;
-    place.current = null;
-    if (kept === null) return;
-    keepPlace(kept, editor.current, editorBox.current);
-    window.requestAnimationFrame(() =>
-      window.requestAnimationFrame(() => keepPlace(kept, editor.current, editorBox.current)),
-    );
-    if (kept.refocus) {
-      if (mode === "write") editor.current?.focus();
-      else document.querySelector<HTMLElement>(".desk-bar__graph")?.focus();
-    }
-  });
+  useKeepPlace(place, input);
 
   return {
     focus,

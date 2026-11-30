@@ -14,9 +14,11 @@ export interface LiveTry {
 
 const covering = (group: LiveTry, transaction: Transaction) => {
   const found: Array<{ fromA: number; toA: number; fromB: number; toB: number }> = [];
+  // oxlint-disable-next-line eslint/max-params -- CodeMirror's iterChanges sets this callback's parameters: both ranges, side A then side B.
   transaction.changes.iterChanges((fromA, toA, fromB, toB) => {
-    if (fromA <= group.from && toA >= group.to && toA > fromA)
+    if (fromA <= group.from && toA >= group.to && toA > fromA) {
       found.push({ fromA, toA, fromB, toB });
+    }
   });
   return found[0] ?? null;
 };
@@ -35,7 +37,7 @@ const unmarked = (text: string) => text.replace(MARKS, "");
 
 const looseTry = (shown: string) =>
   new RegExp(
-    [...unmarked(shown)]
+    Array.from(unmarked(shown))
       .map((char) => char.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"))
       .join("[*_]{0,3}"),
     "gu",
@@ -129,9 +131,10 @@ export const readBack = (group: LiveTry, state: EditorState, growing: boolean): 
   const shown = group.tries[group.showing];
   if (text === shown) return group;
   if (!tryTextOk(text)) return null;
-  const tries = group.tries.flatMap((each, index) =>
-    index === group.showing ? [text] : each === text ? [] : [each],
-  );
+  const tries = group.tries.flatMap((each, index) => {
+    if (index === group.showing) return [text];
+    return each === text ? [] : [each];
+  });
   const restyled = shown !== undefined && unmarked(shown) === unmarked(text);
   return {
     ...group,
@@ -151,7 +154,14 @@ const runAt = (line: string, at: number) => {
   return { start, end };
 };
 
-const keepsEmphasis = (para: string, from: number, to: number, text: string) => {
+interface Flip {
+  readonly para: string;
+  readonly from: number;
+  readonly to: number;
+  readonly text: string;
+}
+
+const keepsEmphasis = ({ para, from, to, text }: Flip) => {
   const line = para.slice(0, from) + text + para.slice(to);
   const end = from + text.length;
   const moved = (at: number) => (at < from ? at : at + end - to);
@@ -183,8 +193,7 @@ const keepsEmphasis = (para: string, from: number, to: number, text: string) => 
   });
 };
 
-export const flipText = (para: string, from: number, to: number, target: string): string | null =>
-  keepsEmphasis(para, from, to, target) ? target : null;
+export const flipText = (flip: Flip): string | null => (keepsEmphasis(flip) ? flip.text : null);
 
 export const withMarks = (state: EditorState, groupFrom: number, groupTo: number) => {
   const line = state.doc.lineAt(groupFrom);

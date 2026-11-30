@@ -15,7 +15,9 @@ export const EMPTY_FORM: FormValues = {
   translator: "",
 };
 
-export const FIELD_NAMES = Object.keys(EMPTY_FORM) as ReadonlyArray<FieldName>;
+const isFieldName = (key: string): key is FieldName => key in EMPTY_FORM;
+
+export const FIELD_NAMES: ReadonlyArray<FieldName> = Object.keys(EMPTY_FORM).filter(isFieldName);
 
 export const formValuesOf = (details: SourceDetails): FormValues => ({
   familyName: details.familyName,

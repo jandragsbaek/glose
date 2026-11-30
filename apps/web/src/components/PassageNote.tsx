@@ -1,10 +1,9 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { linkKey, type Point, type PointPassage, type Session } from "@glose/contracts";
+import { type Point, type PointPassage, type Session } from "@glose/contracts";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { Check, Link2 } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 
 import { wordCount } from "../domain/source.ts";
@@ -18,6 +17,7 @@ import {
 } from "../state/sessions.ts";
 import { TEXT_KEYS } from "../state/vault.ts";
 import { AiText } from "./NoteText.tsx";
+import { PassageNoteLinks } from "./PassageNoteLinks.tsx";
 import { pointsOf, SessionProblem, useChatGptReady } from "./Session.tsx";
 import { Notice } from "./ui.tsx";
 
@@ -44,16 +44,10 @@ export function useDeskSession(ids: PointIds | null): {
   return { session, point };
 }
 
-export function PassageNote({
-  cites,
-  ids,
-  session,
-  point,
-  ensure,
-  onSaved,
-  onClose,
-  closeLabel,
-}: {
+type Messages = ReturnType<typeof useT>;
+type Asked = "draft" | "links";
+
+type PassageNoteProps = {
   readonly cites: ReadonlyArray<PointPassage>;
   readonly ids: PointIds | null;
   readonly session: Session | null;
@@ -62,12 +56,9 @@ export function PassageNote({
   readonly onSaved: (note: string) => void;
   readonly onClose?: () => void;
   readonly closeLabel?: string;
-}) {
-  const t = useT();
-  const titleId = useId();
-  const textId = useId();
-  const pageId = useId();
-  const ready = useChatGptReady();
+};
+
+function useNoteState(cites: ReadonlyArray<PointPassage>, point: Point | null) {
   const [title, setTitle] = useState(point?.title ?? "");
   const [text, setText] = useState("");
   const [aiText, setAiText] = useState(false);
@@ -77,36 +68,99 @@ export function PassageNote({
   const [added, setAdded] = useState<ReadonlyArray<string>>([]);
   const [dropped, setDropped] = useState<ReadonlyArray<string>>([]);
   const [busy, setBusy] = useState(false);
-  const [asked, setAsked] = useState<"draft" | "links" | null>(null);
+  const [asked, setAsked] = useState<Asked | null>(null);
   const [needsTitle, setNeedsTitle] = useState(false);
   const [problem, setProblem] = useState<SaveProblem | null>(null);
   const [discarding, setDiscarding] = useState(false);
+  return {
+    title,
+    setTitle,
+    text,
+    setText,
+    aiText,
+    setAiText,
+    page,
+    setPage,
+    added,
+    setAdded,
+    dropped,
+    setDropped,
+    busy,
+    setBusy,
+    asked,
+    setAsked,
+    needsTitle,
+    setNeedsTitle,
+    problem,
+    setProblem,
+    discarding,
+    setDiscarding,
+  };
+}
+
+type NoteState = ReturnType<typeof useNoteState>;
+
+const canSaveNote = (note: NoteState) =>
+  !note.busy && note.title.trim() !== "" && note.text.trim() !== "";
+
+function useNoteSave(note: NoteState, props: PassageNoteProps) {
+  const { ensure, onSaved } = props;
   const write = useAtomSet(writePointAtom, { mode: "promiseExit" });
+  return async (event: FormEvent) => {
+    event.preventDefault();
+    if (!canSaveNote(note)) return;
+    note.setBusy(true);
+    const made = await ensure(note.title.trim());
+    if (made === null) {
+      note.setBusy(false);
+      note.setProblem({ kind: "failed" });
+      return;
+    }
+    const exit = await write({
+      payload: {
+        id: made.session,
+        point: made.point,
+        title: note.title.trim(),
+        text: note.text,
+        aiText: note.aiText,
+        page: note.page.trim() === "" ? null : note.page.trim(),
+        links: note.added,
+      },
+      reactivityKeys: TEXT_KEYS,
+    });
+    note.setBusy(false);
+    if (Exit.isSuccess(exit)) {
+      onSaved(exit.value);
+      return;
+    }
+    const error = Cause.findErrorOption(exit.cause);
+    note.setProblem(
+      Option.isSome(error) && error.value._tag === "NoteNameTaken"
+        ? { kind: "taken", name: error.value.fileName }
+        : { kind: "failed" },
+    );
+  };
+}
+
+function useNoteActions(note: NoteState, props: PassageNoteProps, t: Messages) {
+  const { ids, ensure, onClose } = props;
   const send = useAtomSet(sendMessageAtom, { mode: "promiseExit" });
   const drop = useAtomSet(dropPointAtom, { mode: "promiseExit" });
 
-  const working = session?.working === true;
-  const draft = point?.draft ?? null;
-  const links = (point?.links ?? []).filter(
-    (link) => !dropped.some((name) => linkKey(name) === linkKey(link.note)),
-  );
-  const isAdded = (note: string) => added.some((name) => linkKey(name) === linkKey(note));
-  const canSave = !busy && title.trim() !== "" && text.trim() !== "";
-
-  const ask = async (what: "draft" | "links") => {
-    if (title.trim() === "") {
-      setNeedsTitle(true);
+  const ask = async (what: Asked) => {
+    if (note.title.trim() === "") {
+      note.setNeedsTitle(true);
       return;
     }
-    setNeedsTitle(false);
-    setBusy(true);
-    const made = await ensure(title.trim());
-    setBusy(false);
+    note.setNeedsTitle(false);
+    note.setBusy(true);
+    const made = await ensure(note.title.trim());
+    note.setBusy(false);
     if (made === null) {
-      setProblem({ kind: "failed" });
+      note.setProblem({ kind: "failed" });
       return;
     }
-    setAsked(what);
+    note.setAsked(what);
     void send({
       payload: {
         id: made.session,
@@ -116,53 +170,34 @@ export function PassageNote({
     });
   };
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!canSave) return;
-    setBusy(true);
-    const made = await ensure(title.trim());
-    if (made === null) {
-      setBusy(false);
-      setProblem({ kind: "failed" });
-      return;
-    }
-    const exit = await write({
-      payload: {
-        id: made.session,
-        point: made.point,
-        title: title.trim(),
-        text,
-        aiText,
-        page: page.trim() === "" ? null : page.trim(),
-        links: added,
-      },
-      reactivityKeys: TEXT_KEYS,
-    });
-    setBusy(false);
-    if (Exit.isSuccess(exit)) {
-      onSaved(exit.value);
-      return;
-    }
-    const error = Cause.findErrorOption(exit.cause);
-    setProblem(
-      Option.isSome(error) && error.value._tag === "NoteNameTaken"
-        ? { kind: "taken", name: error.value.fileName }
-        : { kind: "failed" },
-    );
-  };
-
   const close = () => {
     if (onClose === undefined) return;
-    if (!discarding && (text.trim() !== "" || (title.trim() !== "" && ids === null))) {
-      setDiscarding(true);
+    const unsaved = note.text.trim() !== "" || (note.title.trim() !== "" && ids === null);
+    if (!note.discarding && unsaved) {
+      note.setDiscarding(true);
       return;
     }
     if (ids !== null) void drop({ payload: { id: ids.session, point: ids.point } });
     onClose();
   };
 
+  return { ask, close };
+}
+
+export function PassageNote(props: PassageNoteProps) {
+  const { cites, ids, session, point } = props;
+  const t = useT();
+  const titleId = useId();
+  const textId = useId();
+  const pageId = useId();
+  const ready = useChatGptReady();
+  const note = useNoteState(cites, point);
+  const save = useNoteSave(note, props);
+  const act = useNoteActions(note, props, t);
+  const blocked = !ready || session?.working === true || note.busy;
+
   return (
-    <form className="passage-note" onSubmit={save}>
+    <form className="passage-note" onSubmit={(event) => void save(event)}>
       <ol className="passage-note__cites">
         {cites.map((cite, index) => (
           <li key={cite.id} className="passage-note__cite">
@@ -174,217 +209,232 @@ export function PassageNote({
         ))}
       </ol>
       <div className="passage-note__write">
-        <div className="passage-note__own">
-          <label className="sr-only" htmlFor={titleId}>
-            {t.passages.desk.titleLabel}
-          </label>
-          {point?.aiTitle === true ? <AiText scope="title">{null}</AiText> : null}
-          <input
-            id={titleId}
-            className="write__title passage-note__title"
-            placeholder={t.passages.desk.titlePlaceholder}
-            value={title}
-            autoFocus={ids === null}
-            onChange={(event) => {
-              setTitle(event.target.value);
-              setNeedsTitle(false);
-            }}
-            spellCheck
-          />
-          <label className="field__label" htmlFor={textId}>
-            {t.passages.desk.text}
-          </label>
-          <AiText
-            scope="paragraphs"
-            count={paragraphCount(text)}
-            marked={aiText}
-            note={t.extraction.draftMarked}
-            action={
-              <button
-                type="button"
-                className="button button--quiet button--small"
-                title={t.extraction.rewroteHint}
-                onClick={() => setAiText(false)}
-              >
-                {t.extraction.rewrote}
-              </button>
-            }
-          >
-            <textarea
-              id={textId}
-              className="textarea write__text passage-note__text"
-              placeholder={t.passages.desk.textPlaceholder}
-              value={text}
-              onChange={(event) => {
-                setText(event.target.value);
-                if (event.target.value.trim() === "") setAiText(false);
-              }}
-              spellCheck
-            />
-          </AiText>
-          <div className="write__row">
-            <label className="write__page" htmlFor={pageId}>
-              {t.passages.desk.page}
-              <input
-                id={pageId}
-                className="input"
-                value={page}
-                onChange={(event) => setPage(event.target.value)}
-              />
-            </label>
-            <span className="write__words">{t.steps.words(wordCount(text))}</span>
-          </div>
-        </div>
+        <NoteOwn
+          fieldIds={{ title: titleId, text: textId, page: pageId }}
+          note={note}
+          aiTitle={point?.aiTitle === true}
+          autoFocus={ids === null}
+        />
         <aside className="passage-note__aside" aria-live="polite">
-          {draft === null ? (
-            <>
-              <button
-                type="button"
-                className="button"
-                disabled={!ready || working || busy}
-                onClick={() => void ask("draft")}
-              >
-                {t.passages.desk.askDraft}
-              </button>
-              {working && asked === "draft" ? (
-                <p className="passage-note__working">{t.passages.desk.drafting}</p>
-              ) : null}
-            </>
-          ) : (
-            <AiText scope="paragraphs" count={paragraphCount(draft)} note={t.passages.desk.draft}>
-              <div className="passage-note__draft">
-                {draft.split(/\n[ \t]*\n/).map((paragraph) => (
-                  <p key={paragraph}>{paragraph}</p>
-                ))}
-                <div className="button-row">
-                  <button
-                    type="button"
-                    className="button button--small"
-                    onClick={() => {
-                      setText(draft);
-                      setAiText(true);
-                    }}
-                  >
-                    {t.passages.desk.takeIn}
-                  </button>
-                  <button
-                    type="button"
-                    className="button button--quiet button--small"
-                    disabled={!ready || working || busy}
-                    onClick={() => void ask("draft")}
-                  >
-                    {t.passages.desk.askDraft}
-                  </button>
-                </div>
-              </div>
-            </AiText>
-          )}
-          {needsTitle ? <p className="field__hint">{t.passages.desk.needsTitle}</p> : null}
+          <NoteDraft
+            note={note}
+            draft={point?.draft ?? null}
+            working={session?.working === true}
+            blocked={blocked}
+            onAsk={() => void act.ask("draft")}
+          />
+          {note.needsTitle ? <p className="field__hint">{t.passages.desk.needsTitle}</p> : null}
           {ready ? null : <p className="field__hint">{t.passages.desk.needsChatGpt}</p>}
         </aside>
       </div>
-      <div className="passage-note__links">
-        <div className="button-row">
-          <button
-            type="button"
-            className="button button--small"
-            disabled={!ready || working || busy}
-            onClick={() => void ask("links")}
-          >
-            <Link2 className="button__icon" aria-hidden="true" />
-            {t.passages.desk.findLinks}
-          </button>
-          <span className="field__hint">
-            {working && asked === "links" ? t.passages.desk.finding : t.passages.desk.linkHand}
-          </span>
-        </div>
-        {links.length === 0 ? null : (
-          <ul className="links">
-            {links.map((link) => (
-              <li key={link.note}>
-                <span className="links__note">
-                  <span className="wikilink">{link.note}</span>
-                  <span className="links__why">{link.why}</span>
-                </span>
-                <span className="links__act">
-                  {isAdded(link.note) ? (
-                    <>
-                      <span className="links__added">
-                        <Check className="point__icon" aria-hidden="true" />
-                        {t.extraction.linkAdded}
-                      </span>
-                      <button
-                        type="button"
-                        className="button button--quiet button--small"
-                        onClick={() =>
-                          setAdded(added.filter((name) => linkKey(name) !== linkKey(link.note)))
-                        }
-                      >
-                        {t.extraction.undo}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        className="button button--small"
-                        onClick={() => setAdded([...added, link.note])}
-                      >
-                        {t.extraction.addLink}
-                      </button>
-                      <button
-                        type="button"
-                        className="button button--quiet button--small"
-                        onClick={() => setDropped([...dropped, link.note])}
-                      >
-                        {t.extraction.dropLink}
-                      </button>
-                    </>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      <PassageNoteLinks
+        chosen={note}
+        point={point}
+        finding={session?.working === true && note.asked === "links"}
+        blocked={blocked}
+        onAsk={() => void act.ask("links")}
+      />
       {session === null ? null : <SessionProblem session={session} />}
-      {problem === null ? null : (
+      {note.problem === null ? null : (
         <Notice tone="error">
           <p>
-            {problem.kind === "taken"
-              ? t.extraction.nameTaken(problem.name)
+            {note.problem.kind === "taken"
+              ? t.extraction.nameTaken(note.problem.name)
               : t.extraction.saveFailed}
           </p>
         </Notice>
       )}
-      <div className="passage-note__foot">
-        {discarding ? (
-          <>
-            <span className="passage-note__ask">{t.passages.desk.discard}</span>
-            <button type="button" className="button" onClick={close}>
-              {t.passages.desk.discardYes}
-            </button>
-            <button
-              type="button"
-              className="button button--quiet"
-              onClick={() => setDiscarding(false)}
-            >
-              {t.passages.desk.discardNo}
-            </button>
-          </>
-        ) : (
-          <>
-            <button type="submit" className="button button--primary" disabled={!canSave}>
-              {busy ? t.passages.desk.saving : t.passages.desk.save}
-            </button>
-            {onClose === undefined ? null : (
-              <button type="button" className="button button--quiet" onClick={close}>
-                {closeLabel ?? t.passages.cancel}
-              </button>
-            )}
-          </>
-        )}
-      </div>
+      <NoteFoot
+        note={note}
+        onClose={props.onClose}
+        closeLabel={props.closeLabel}
+        close={act.close}
+      />
     </form>
+  );
+}
+
+function NoteOwn({
+  fieldIds,
+  note,
+  aiTitle,
+  autoFocus,
+}: {
+  readonly fieldIds: { readonly title: string; readonly text: string; readonly page: string };
+  readonly note: NoteState;
+  readonly aiTitle: boolean;
+  readonly autoFocus: boolean;
+}) {
+  const t = useT();
+  return (
+    <div className="passage-note__own">
+      <label className="sr-only" htmlFor={fieldIds.title}>
+        {t.passages.desk.titleLabel}
+      </label>
+      {aiTitle ? <AiText scope="title">{null}</AiText> : null}
+      <input
+        id={fieldIds.title}
+        className="write__title passage-note__title"
+        placeholder={t.passages.desk.titlePlaceholder}
+        value={note.title}
+        autoFocus={autoFocus}
+        onChange={(event) => {
+          note.setTitle(event.target.value);
+          note.setNeedsTitle(false);
+        }}
+        spellCheck
+      />
+      <label className="field__label" htmlFor={fieldIds.text}>
+        {t.passages.desk.text}
+      </label>
+      <AiText
+        scope="paragraphs"
+        count={paragraphCount(note.text)}
+        marked={note.aiText}
+        note={t.extraction.draftMarked}
+        action={
+          <button
+            type="button"
+            className="button button--quiet button--small"
+            title={t.extraction.rewroteHint}
+            onClick={() => note.setAiText(false)}
+          >
+            {t.extraction.rewrote}
+          </button>
+        }
+      >
+        <textarea
+          id={fieldIds.text}
+          className="textarea write__text passage-note__text"
+          placeholder={t.passages.desk.textPlaceholder}
+          value={note.text}
+          onChange={(event) => {
+            note.setText(event.target.value);
+            if (event.target.value.trim() === "") note.setAiText(false);
+          }}
+          spellCheck
+        />
+      </AiText>
+      <NotePageRow id={fieldIds.page} note={note} />
+    </div>
+  );
+}
+
+function NotePageRow({ id, note }: { readonly id: string; readonly note: NoteState }) {
+  const t = useT();
+  return (
+    <div className="write__row">
+      <label className="write__page" htmlFor={id}>
+        {t.passages.desk.page}
+        <input
+          id={id}
+          className="input"
+          value={note.page}
+          onChange={(event) => note.setPage(event.target.value)}
+        />
+      </label>
+      <span className="write__words">{t.steps.words(wordCount(note.text))}</span>
+    </div>
+  );
+}
+
+function NoteDraft({
+  note,
+  draft,
+  working,
+  blocked,
+  onAsk,
+}: {
+  readonly note: NoteState;
+  readonly draft: string | null;
+  readonly working: boolean;
+  readonly blocked: boolean;
+  readonly onAsk: () => void;
+}) {
+  const t = useT();
+  if (draft === null) {
+    return (
+      <>
+        <button type="button" className="button" disabled={blocked} onClick={onAsk}>
+          {t.passages.desk.askDraft}
+        </button>
+        {working && note.asked === "draft" ? (
+          <p className="passage-note__working">{t.passages.desk.drafting}</p>
+        ) : null}
+      </>
+    );
+  }
+  return (
+    <AiText scope="paragraphs" count={paragraphCount(draft)} note={t.passages.desk.draft}>
+      <div className="passage-note__draft">
+        {draft.split(/\n[ \t]*\n/).map((paragraph) => (
+          <p key={paragraph}>{paragraph}</p>
+        ))}
+        <div className="button-row">
+          <button
+            type="button"
+            className="button button--small"
+            onClick={() => {
+              note.setText(draft);
+              note.setAiText(true);
+            }}
+          >
+            {t.passages.desk.takeIn}
+          </button>
+          <button
+            type="button"
+            className="button button--quiet button--small"
+            disabled={blocked}
+            onClick={onAsk}
+          >
+            {t.passages.desk.askDraft}
+          </button>
+        </div>
+      </div>
+    </AiText>
+  );
+}
+
+function NoteFoot({
+  note,
+  onClose,
+  closeLabel,
+  close,
+}: {
+  readonly note: NoteState;
+  readonly onClose: (() => void) | undefined;
+  readonly closeLabel: string | undefined;
+  readonly close: () => void;
+}) {
+  const t = useT();
+  return (
+    <div className="passage-note__foot">
+      {note.discarding ? (
+        <>
+          <span className="passage-note__ask">{t.passages.desk.discard}</span>
+          <button type="button" className="button" onClick={close}>
+            {t.passages.desk.discardYes}
+          </button>
+          <button
+            type="button"
+            className="button button--quiet"
+            onClick={() => note.setDiscarding(false)}
+          >
+            {t.passages.desk.discardNo}
+          </button>
+        </>
+      ) : (
+        <>
+          <button type="submit" className="button button--primary" disabled={!canSaveNote(note)}>
+            {note.busy ? t.passages.desk.saving : t.passages.desk.save}
+          </button>
+          {onClose === undefined ? null : (
+            <button type="button" className="button button--quiet" onClick={close}>
+              {closeLabel ?? t.passages.cancel}
+            </button>
+          )}
+        </>
+      )}
+    </div>
   );
 }

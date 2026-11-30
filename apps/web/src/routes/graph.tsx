@@ -2,33 +2,32 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { type GraphView, type Source } from "@glose/contracts";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { Plus, Search } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { Plus } from "lucide-react";
+import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
-import { NewNote } from "../components/NewNote.tsx";
-import { Research } from "../components/Research.tsx";
-import { NodePanel } from "../components/GraphNodePanel.tsx";
-import { GraphStage } from "../components/GraphStage.tsx";
-import { AiKey, SourceList } from "../components/GraphLists.tsx";
-import { Page, Panel, SkeletonPanel, StorageProblem } from "../components/ui.tsx";
-import type { GraphCanvas, GraphCanvasEvents } from "../graph/GraphCanvas.ts";
 import {
-  findNodes,
-  indexGraph,
-  holdsAiText,
-  labelOf,
-  narrowToAiText,
-} from "../graph/graphIndex.ts";
-import { DRAFT_NODE, newDraftId, proposedLinksOf, withDraft } from "../graph/newNote.ts";
+  countsOf,
+  GraphActions,
+  GraphSide,
+  GraphWork,
+  lookOf,
+  NO_LINKS,
+  useFraming,
+  useGraphState,
+  useResearchSession,
+} from "../components/GraphPageParts.tsx";
+import { Page, Panel, SkeletonPanel, StorageProblem } from "../components/ui.tsx";
+import type { GraphCanvasEvents } from "../graph/GraphCanvas.ts";
+import type { GraphIndex } from "../graph/graphIndex.ts";
+import { DRAFT_NODE, newDraftId } from "../graph/newNote.ts";
 import { useT } from "../i18n/I18n.tsx";
 import { graphAtom, sourcesAtom } from "../state/vault.ts";
-import { noSessionAtom, sessionAtom } from "../state/sessions.ts";
 
 export const Route = createFileRoute("/graph")({
   component: GraphSection,
   validateSearch: (search: Record<string, unknown>): { readonly node?: string } =>
-    typeof search.node === "string" ? { node: search.node } : {},
+    typeof search["node"] === "string" ? { node: search["node"] } : {},
 });
 
 function GraphSection() {
@@ -118,260 +117,144 @@ function GraphProblem({ onRetry }: { readonly onRetry: () => void }) {
     </Page>
   );
 }
-
-type Desk = { readonly kind: "new"; readonly draft: string };
-
-const NO_LINKS: ReadonlySet<string> = new Set();
-
-function GraphPage({
-  view,
-  sources,
-  startNew,
-  onEmpty,
-}: {
+type GraphPageProps = {
   readonly view: GraphView;
   readonly sources: ReadonlyArray<Source>;
   readonly startNew: boolean;
   readonly onEmpty: () => void;
-}) {
-  const t = useT();
+};
+
+type Navigate = ReturnType<typeof useNavigate>;
+
+const graphEvents = (
+  index: GraphIndex,
+  navigate: Navigate,
+  select: (id: string | null) => unknown,
+): GraphCanvasEvents => ({
+  onSelect: (id) => {
+    if (id !== DRAFT_NODE) void select(id);
+  },
+  onOpen: (id) => {
+    if (id === DRAFT_NODE) return;
+    if (index.byId.get(id)?.kind === "source") {
+      void navigate({ to: "/sources/$sourceId", params: { sourceId: id } });
+      return;
+    }
+    void navigate({ to: "/notes/$noteId", params: { noteId: id } });
+  },
+});
+
+function useGraphPage({ view, sources, startNew, onEmpty }: GraphPageProps) {
   const navigate = useNavigate();
   const { node: selectedId } = Route.useSearch();
-  const [canvas, setCanvas] = useState<GraphCanvas | null>(null);
-  const [query, setQuery] = useState("");
-  const [desk, setDesk] = useState<Desk | null>(() =>
-    startNew ? { kind: "new", draft: newDraftId() } : null,
-  );
-  const [aiOnly, setAiOnly] = useState(false);
-  const [newTitle, setNewTitle] = useState("");
-  const [newText, setNewText] = useState("");
-  const [linked, setLinked] = useState<ReadonlySet<string>>(NO_LINKS);
-  const [leafWidth, setLeafWidth] = useState(0);
-  const [research, setResearch] = useState<ReadonlyMap<string, string>>(new Map());
+  const state = useGraphState(startNew);
+  const { canvas, desk, fields } = state;
   const newOpener = useRef<HTMLButtonElement>(null);
   const findId = useId();
-
-  const researchId = desk?.kind === "new" ? (research.get(desk.draft) ?? null) : null;
-  const researchSession = AsyncResult.getOrElse(
-    useAtomValue(researchId === null ? noSessionAtom : sessionAtom(researchId)),
-    () => null,
-  );
-  const proposed =
-    researchSession === null
-      ? []
-      : proposedLinksOf(researchSession.entries).map((link) => link.note);
-
-  const index = indexGraph(view, sources);
-  const labels = new Map(view.nodes.map((node) => [node.id, labelOf(node, index)]));
-  const selected = selectedId === undefined ? undefined : index.byId.get(selectedId);
-  const drafting = desk;
-  const stageView = drafting === null ? view : withDraft(view);
-  const stageLabels =
-    drafting === null
-      ? labels
-      : new Map([
-          ...labels,
-          [DRAFT_NODE, { text: newTitle.trim() || t.newNote.draftNode, call: null }],
-        ]);
-
-  const found = findNodes(view, labels, query);
-  const unwritten = view.nodes.filter(holdsAiText);
-  if (aiOnly && unwritten.length === 0) setAiOnly(false);
-  const showAi = aiOnly && unwritten.length > 0;
-  const shown = narrowToAiText(found, unwritten, showAi);
-  const matches = shown === null ? null : new Set(shown.map((node) => node.id));
-  const findings = found === null ? null : shown;
+  const { session, proposed } = useResearchSession(desk, fields.research);
+  const look = lookOf(view, sources, { selectedId, query: state.query, aiOnly: state.aiOnly });
+  if (state.aiOnly && look.unwritten.length === 0) state.setAiOnly(false);
 
   const select = (id: string | null) =>
     navigate({ to: "/graph", search: id === null ? {} : { node: id } });
   const startNewNote = () => {
     if (desk !== null) return;
-    setNewTitle("");
-    setNewText("");
-    setLinked(NO_LINKS);
-    setDesk({ kind: "new", draft: newDraftId() });
+    fields.setNewTitle("");
+    fields.setNewText("");
+    fields.setLinked(NO_LINKS);
+    state.setDesk({ kind: "new", draft: newDraftId() });
   };
-  const openNote = (id: string) => void navigate({ to: "/notes/$noteId", params: { noteId: id } });
   const closeDesk = () => {
-    flushSync(() => setDesk(null));
+    flushSync(() => state.setDesk(null));
     if (view.nodes.length === 0) onEmpty();
     else newOpener.current?.focus();
   };
   const show = (id: string) => canvas?.centerOn(id);
-  const events: GraphCanvasEvents = {
-    onSelect: (id) => {
-      if (id !== DRAFT_NODE) void select(id);
-    },
-    onOpen: (id) => {
-      if (id === DRAFT_NODE) return;
-      if (index.byId.get(id)?.kind === "source") {
-        void navigate({ to: "/sources/$sourceId", params: { sourceId: id } });
-        return;
-      }
-      openNote(id);
-    },
+  const find = (id: string) => {
+    void select(id);
+    show(id);
+  };
+  const saved = async (id: string) => {
+    state.setDesk(null);
+    await select(id);
+    requestAnimationFrame(() => {
+      canvas?.centerOn(id);
+      canvas?.focus();
+    });
   };
 
-  const framing = drafting === null || leafWidth === 0 ? "" : [DRAFT_NODE, ...proposed].join("\n");
-  // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- the canvas is imperative: it frames the new Note, and the Notes the AI proposes to link, once they are drawn.
-  useEffect(() => {
-    if (canvas === null || framing === "") return;
-    const ids = framing.split("\n");
-    const frame = requestAnimationFrame(() =>
-      ids.length === 1 ? canvas.centerOn(ids[0]!) : canvas.frame(ids),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [canvas, framing]);
+  useFraming(
+    canvas,
+    desk === null || fields.leafWidth === 0 ? "" : [DRAFT_NODE, ...proposed].join("\n"),
+  );
+  const events = graphEvents(look.index, navigate, select);
+  const unselect = () => void select(null);
+  return {
+    state,
+    look,
+    newOpener,
+    findId,
+    session,
+    proposed,
+    events,
+    startNewNote,
+    closeDesk,
+    show,
+    find,
+    saved,
+    unselect,
+  };
+}
 
-  const notes = view.nodes.filter((node) => node.kind === "note").length;
-  const sourceCount = view.nodes.filter((node) => node.kind === "source").length;
-  const people = view.nodes.length - notes - sourceCount;
+function GraphPage(props: GraphPageProps) {
+  const t = useT();
+  const { view } = props;
+  const page = useGraphPage(props);
+  const { state, look } = page;
+  const counts = countsOf(view);
   return (
     <Page
       title={t.graph.title}
-      sub={t.graph.counts(notes, sourceCount, view.links.length, people)}
+      sub={t.graph.counts({
+        notes: counts.notes,
+        sources: counts.sources,
+        links: view.links.length,
+        people: counts.people,
+      })}
       fill
       actions={
-        <>
-          <form
-            className="graph-find"
-            role="search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const first = findings?.[0];
-              if (first === undefined) return;
-              void select(first.id);
-              show(first.id);
-            }}
-          >
-            <label htmlFor={findId} className="sr-only">
-              {t.graph.findLabel}
-            </label>
-            <Search className="graph-find__icon" aria-hidden="true" />
-            <input
-              id={findId}
-              className="input graph-find__input"
-              type="search"
-              value={query}
-              placeholder={t.graph.findPlaceholder}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <span className="graph-find__count" aria-live="polite">
-              {findings === null ? "" : t.graph.found(findings.length)}
-            </span>
-          </form>
-          <button
-            ref={newOpener}
-            type="button"
-            className="button button--primary"
-            aria-keyshortcuts="N"
-            onClick={startNewNote}
-          >
-            <Plus size={16} aria-hidden="true" />
-            {t.newNote.open}
-            <kbd className="key" aria-hidden="true">
-              {t.newNote.key}
-            </kbd>
-          </button>
-        </>
+        <GraphActions
+          findId={page.findId}
+          query={state.query}
+          onQuery={state.setQuery}
+          findings={look.findings}
+          onFind={page.find}
+          opener={page.newOpener}
+          onNew={page.startNewNote}
+        />
       }
     >
       <div className="graph">
-        <div
-          className={drafting === null ? "graph__work" : "graph__work graph__work--leaf"}
-          onKeyDown={(event) => {
-            if (
-              event.key.toLowerCase() === "n" &&
-              !event.metaKey &&
-              !event.ctrlKey &&
-              !event.altKey &&
-              event.target instanceof HTMLCanvasElement
-            ) {
-              event.preventDefault();
-              startNewNote();
-            }
-          }}
-        >
-          <GraphStage
-            view={stageView}
-            labels={stageLabels}
-            selectedId={drafting === null ? (selected?.id ?? null) : (selected?.id ?? DRAFT_NODE)}
-            matches={matches}
-            events={events}
-            canvas={canvas}
-            onCanvas={setCanvas}
-            covered={false}
-            draft={drafting === null ? null : { id: DRAFT_NODE, targets: proposed, linked }}
-            insetLeft={drafting === null ? 0 : leafWidth}
-            label={t.graph.canvasLabel(view.nodes.length, view.links.length, unwritten.length)}
-          >
-            <AiKey
-              count={unwritten.length}
-              notes={notes + people}
-              pressed={showAi}
-              onPress={() => setAiOnly(!showAi)}
-            />
-          </GraphStage>
-          {drafting === null ? null : (
-            <div
-              className="graph__desk graph__desk--leaf"
-              ref={(desk) => {
-                if (desk === null) return;
-                const observer = new ResizeObserver(() => setLeafWidth(desk.offsetWidth));
-                observer.observe(desk);
-                return () => observer.disconnect();
-              }}
-            >
-              <NewNote
-                key={drafting.draft}
-                title={newTitle}
-                onTitle={setNewTitle}
-                text={newText}
-                onText={setNewText}
-                checked={linked}
-                onCheck={(note, on) =>
-                  setLinked((now) => {
-                    const next = new Set(now);
-                    if (on) next.add(note);
-                    else next.delete(note);
-                    return next;
-                  })
-                }
-                session={researchSession}
-                onClose={closeDesk}
-                onSaved={async (id) => {
-                  setDesk(null);
-                  await select(id);
-                  requestAnimationFrame(() => {
-                    canvas?.centerOn(id);
-                    canvas?.focus();
-                  });
-                }}
-              />
-            </div>
-          )}
-        </div>
+        <GraphWork
+          view={view}
+          look={look}
+          state={state}
+          session={page.session}
+          proposed={page.proposed}
+          events={page.events}
+          onNew={page.startNewNote}
+          onClose={page.closeDesk}
+          onSaved={page.saved}
+        />
         <aside className="graph__side">
-          {drafting !== null ? (
-            <Research
-              draft={drafting.draft}
-              session={researchSession}
-              title={newTitle}
-              text={newText}
-              notes={view.nodes.filter((node) => node.kind !== "source").map((node) => node.id)}
-              onStarted={(draft, id) => setResearch((now) => new Map(now).set(draft, id))}
-            />
-          ) : selected === undefined ? (
-            <SourceList index={index} view={view} unwritten={unwritten} onShow={show} />
-          ) : (
-            <NodePanel
-              key={selected.id}
-              node={selected}
-              index={index}
-              onShow={show}
-              onClose={() => void select(null)}
-            />
-          )}
+          <GraphSide
+            state={state}
+            session={page.session}
+            view={view}
+            look={look}
+            onShow={page.show}
+            onClose={page.unselect}
+          />
         </aside>
       </div>
     </Page>

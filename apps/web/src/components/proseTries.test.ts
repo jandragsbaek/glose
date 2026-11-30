@@ -19,7 +19,7 @@ describe("Tries in the text", () => {
     const id = openTriesAt(editor);
     assert.isNotNull(id);
     assert.deepStrictEqual(groups()[0]?.tries, ["better"]);
-    addTry(editor, id ?? "", " sharper ");
+    addTry(editor, id ?? "", { raw: " sharper " });
     assert.strictEqual(text(), TEXT.replace("better", "sharper"));
     closeTries(editor);
     assert.deepStrictEqual(toSaved(groups()), [
@@ -42,7 +42,7 @@ describe("Tries in the text", () => {
   it("edits the Try that shows when the writer types in it, and keeps edges outside", () => {
     const live = desk(TEXT, AT + 1);
     const id = openTriesAt(live.editor) ?? "";
-    addTry(live.editor, id, "sharper");
+    addTry(live.editor, id, { raw: "sharper" });
     flipTry(live.editor, id, 0);
     live.type(AT + "better".length, "!");
     live.type(AT, "the ");
@@ -59,7 +59,7 @@ describe("Tries in the text", () => {
   it("drops the AI mark from a Try the writer edits, and merges a Try typed into another", () => {
     const live = desk(TEXT, AT + 1);
     const id = openTriesAt(live.editor) ?? "";
-    addTry(live.editor, id, "livelier", true);
+    addTry(live.editor, id, { raw: "livelier", fromAi: true });
     assert.deepStrictEqual(live.groups()[0]?.ai, ["livelier"]);
     live.type(AT + "livelie".length, "s");
     assert.deepStrictEqual(live.groups()[0]?.tries, ["better", "liveliesr"]);
@@ -73,8 +73,8 @@ describe("Tries in the text", () => {
   it("removes a Try; removing the one that shows shows the next", () => {
     const live = desk(TEXT, AT + 1);
     const id = openTriesAt(live.editor) ?? "";
-    addTry(live.editor, id, "sharper");
-    addTry(live.editor, id, "truer");
+    addTry(live.editor, id, { raw: "sharper" });
+    addTry(live.editor, id, { raw: "truer" });
     flipTry(live.editor, id, 1);
     removeTry(live.editor, id, 1);
     assert.strictEqual(live.text(), TEXT.replace("better", "truer"));
@@ -87,7 +87,7 @@ describe("Tries in the text", () => {
   it("flips around the ends and moves a caret inside to the end of the new Try", () => {
     const live = desk(TEXT, AT + 1);
     const id = openTriesAt(live.editor) ?? "";
-    addTry(live.editor, id, "sharper");
+    addTry(live.editor, id, { raw: "sharper" });
     live.editor.dispatch({ selection: EditorSelection.cursor(AT + 2) });
     flipTry(live.editor, id, 2);
     assert.strictEqual(live.text(), TEXT);

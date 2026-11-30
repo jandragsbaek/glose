@@ -19,8 +19,14 @@ export const courseMessages = {
     weekCount: (added: number, all: number) => `${numbers.format(added)} of ${numbers.format(all)}`,
     day: (day: number) => `Day ${numbers.format(day)}`,
     dayName,
-    spineLabel: (part: string, title: string, video: boolean, read: boolean) =>
-      `${dayName(part)}: ${title}${video ? ", with its video" : ""}${read ? ", read" : ""}`,
+    spineLabel: (
+      part: string,
+      {
+        title,
+        video,
+        read,
+      }: { readonly title: string; readonly video: boolean; readonly read: boolean },
+    ) => `${dayName(part)}: ${title}${video ? ", with its video" : ""}${read ? ", read" : ""}`,
     emptyLabel: (part: string, next: boolean) =>
       next ? `${dayName(part)}, the next day to add` : `${dayName(part)}, not added`,
     textPiece: "Text",

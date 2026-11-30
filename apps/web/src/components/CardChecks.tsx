@@ -35,11 +35,14 @@ function AiTag() {
   );
 }
 
+const failsFirst = (a: Check, b: Check) => {
+  if (a.verdict === b.verdict) return 0;
+  return a.verdict === "fail" ? -1 : 1;
+};
+
 function CheckCallouts({ checks }: { readonly checks: ReadonlyArray<Check> }) {
   const t = useT();
-  const faults = checks
-    .filter((check) => check.verdict !== "pass")
-    .toSorted((a, b) => (a.verdict === b.verdict ? 0 : a.verdict === "fail" ? -1 : 1));
+  const faults = checks.filter((check) => check.verdict !== "pass").toSorted(failsFirst);
   if (faults.length === 0) return null;
   return (
     <ul className="notice-list">
@@ -143,7 +146,8 @@ export function useJudgeShown(cards: ReadonlyArray<ScoredCard>) {
   );
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- starts work on the server (the AI Checks) for what is on screen; no React state depends on it.
   useEffect(() => {
-    const fresh = (JSON.parse(waiting) as Array<[string, string, string]>)
+    const wordings: Array<[string, string, string]> = JSON.parse(waiting);
+    const fresh = wordings
       .map((wording) => ({ file: wording[0], key: JSON.stringify(wording) }))
       .filter(({ key }) => !running.current.has(key));
     if (fresh.length === 0) return;

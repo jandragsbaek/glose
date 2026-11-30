@@ -44,7 +44,12 @@ export function WholeProbe({ session }: { readonly session: Session }) {
         </Notice>
       ) : null}
       <div className="button-row">
-        <button type="button" className="button button--primary" disabled={busy} onClick={start}>
+        <button
+          type="button"
+          className="button button--primary"
+          disabled={busy}
+          onClick={() => void start()}
+        >
           {t.reader.probe.wholeStart}
         </button>
       </div>

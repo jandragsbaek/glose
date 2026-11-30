@@ -12,21 +12,52 @@ import { setSiteFolderAtom } from "../state/writing.ts";
 import { SheetFoot } from "./Backup.tsx";
 import { Sheet } from "./ui.tsx";
 
-export function SiteFolderSheet({
-  initial,
-  onDone,
-  onClose,
+type SiteFolderError = SiteFolderUnavailable["reason"] | "storage";
+
+function SiteFolderField({
+  ids,
+  folder,
+  error,
+  onFolder,
 }: {
-  readonly initial: string;
-  readonly onDone: () => void;
-  readonly onClose: () => void;
+  readonly ids: { readonly inputId: string; readonly hintId: string; readonly errorId: string };
+  readonly folder: string;
+  readonly error: SiteFolderError | null;
+  readonly onFolder: (folder: string) => void;
 }) {
   const t = useT();
-  const inputId = useId();
-  const hintId = useId();
-  const errorId = useId();
-  const [folder, setFolder] = useState(initial);
-  const [error, setError] = useState<SiteFolderUnavailable["reason"] | "storage" | null>(null);
+  const { inputId, hintId, errorId } = ids;
+  return (
+    <div className="field">
+      <label className="field__label" htmlFor={inputId}>
+        {t.writing.siteLabel}
+      </label>
+      <input
+        id={inputId}
+        className="input"
+        spellCheck={false}
+        autoComplete="off"
+        data-autofocus
+        aria-invalid={error === null ? undefined : true}
+        aria-describedby={error === null ? hintId : `${hintId} ${errorId}`}
+        value={folder}
+        onChange={(event) => onFolder(event.target.value)}
+      />
+      <p className="field__hint" id={hintId}>
+        {t.writing.siteHint}
+      </p>
+      {error === null ? null : (
+        <p className="field__error" id={errorId}>
+          <CircleAlert className="call__icon" aria-hidden="true" />
+          {error === "storage" ? t.errors.storage : t.writing.siteErrors[error]}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const useSiteFolderSave = (folder: string, onDone: () => void) => {
+  const [error, setError] = useState<SiteFolderError | null>(null);
   const [saving, setSaving] = useState(false);
   const setSiteFolder = useAtomSet(setSiteFolderAtom, { mode: "promiseExit" });
 
@@ -49,6 +80,25 @@ export function SiteFolderSheet({
     );
   };
 
+  return { error, setError, saving, save };
+};
+
+export function SiteFolderSheet({
+  initial,
+  onDone,
+  onClose,
+}: {
+  readonly initial: string;
+  readonly onDone: () => void;
+  readonly onClose: () => void;
+}) {
+  const t = useT();
+  const inputId = useId();
+  const hintId = useId();
+  const errorId = useId();
+  const [folder, setFolder] = useState(initial);
+  const { error, setError, saving, save } = useSiteFolderSave(folder, onDone);
+
   return (
     <Sheet title={t.writing.siteTitle} onClose={onClose}>
       <form
@@ -59,34 +109,15 @@ export function SiteFolderSheet({
         }}
       >
         <p>{t.writing.siteBody}</p>
-        <div className="field">
-          <label className="field__label" htmlFor={inputId}>
-            {t.writing.siteLabel}
-          </label>
-          <input
-            id={inputId}
-            className="input"
-            spellCheck={false}
-            autoComplete="off"
-            data-autofocus
-            aria-invalid={error === null ? undefined : true}
-            aria-describedby={error === null ? hintId : `${hintId} ${errorId}`}
-            value={folder}
-            onChange={(event) => {
-              setFolder(event.target.value);
-              setError(null);
-            }}
-          />
-          <p className="field__hint" id={hintId}>
-            {t.writing.siteHint}
-          </p>
-          {error === null ? null : (
-            <p className="field__error" id={errorId}>
-              <CircleAlert className="call__icon" aria-hidden="true" />
-              {error === "storage" ? t.errors.storage : t.writing.siteErrors[error]}
-            </p>
-          )}
-        </div>
+        <SiteFolderField
+          ids={{ inputId, hintId, errorId }}
+          folder={folder}
+          error={error}
+          onFolder={(next) => {
+            setFolder(next);
+            setError(null);
+          }}
+        />
         <SheetFoot>
           <button
             type="submit"

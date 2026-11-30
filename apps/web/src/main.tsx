@@ -7,7 +7,7 @@ import { router } from "./router.ts";
 import "./theme/appearance.ts";
 
 const root = document.getElementById("root");
-if (!root) throw new Error("Missing #root element.");
+if (root === null) throw new Error("Missing #root element.");
 
 createRoot(root).render(
   <StrictMode>

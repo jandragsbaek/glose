@@ -30,8 +30,13 @@ export function PassageEntry({
   const [failed, setFailed] = useState(false);
   const remove = useAtomSet(deletePassageAtom, { mode: "promiseExit" });
   const used = passage.usedBy.length > 0;
-  const location = passage.page === null ? null : t.passages.page(passage.page);
   const desked = onDesk !== null && onDesk >= 0;
+
+  const removePassage = async () => {
+    const exit = await remove({ source, payload: { id: passage.id } });
+    setFailed(Exit.isFailure(exit));
+    setAsking(false);
+  };
 
   if (editing) {
     return (
@@ -50,14 +55,51 @@ export function PassageEntry({
       data-used={used ? "" : undefined}
       tabIndex={0}
     >
+      <PassageWords
+        passage={passage}
+        checked={selected || desked}
+        fixed={onDesk !== null}
+        onToggle={onToggle}
+      />
+      <PassageBecame passage={passage} onDesk={desked ? onDesk : null} />
+      {onDesk === null ? (
+        <div className="book-passage__actions">
+          <PassageActions
+            asking={asking}
+            used={used}
+            onAsk={setAsking}
+            onEdit={() => setEditing(true)}
+            onRemove={() => void removePassage()}
+          />
+        </div>
+      ) : null}
+      {failed ? (
+        <Notice tone="error">
+          <p>{t.passages.failed}</p>
+        </Notice>
+      ) : null}
+    </li>
+  );
+}
+
+function PassageWords({
+  passage,
+  checked,
+  fixed,
+  onToggle,
+}: {
+  readonly passage: BookPassage;
+  readonly checked: boolean;
+  readonly fixed: boolean;
+  readonly onToggle: () => void;
+}) {
+  const t = useT();
+  const location = passage.page === null ? null : t.passages.page(passage.page);
+  return (
+    <>
       <span className="book-passage__loc">{location}</span>
       <label className="book-passage__choose">
-        <input
-          type="checkbox"
-          checked={selected || desked}
-          disabled={onDesk !== null}
-          onChange={onToggle}
-        />
+        <input type="checkbox" checked={checked} disabled={fixed} onChange={onToggle} />
         <span className="sr-only">
           {location === null ? t.passages.chooseNoPage : t.passages.choose(location)}
         </span>
@@ -72,92 +114,92 @@ export function PassageEntry({
           {t.passages.noPage}
         </p>
       ) : null}
-      {desked ? (
-        <p className="book-passage__became book-passage__became--desk">
-          {t.passages.onDesk(onDesk + 1)}
-        </p>
-      ) : used ? (
-        <p className="book-passage__became">
-          <Check className="book-passage__icon" aria-hidden="true" />
-          {t.passages.inNotes(passage.usedBy.length)}{" "}
-          {passage.usedBy.map((note, index) => (
-            <span key={note}>
-              {index === 0 ? null : ", "}
-              <Link to="/graph" search={{ node: note }} className="book-passage__note">
-                {note}
-              </Link>
-            </span>
-          ))}
-        </p>
-      ) : null}
-      {onDesk === null ? (
-        <div className="book-passage__actions">
-          {asking ? (
-            <>
-              <span className="book-passage__ask">{t.passages.removeAsk}</span>
-              <button
-                type="button"
-                className="button button--small"
-                onClick={async () => {
-                  const exit = await remove({
-                    source,
-                    payload: { id: passage.id },
-                  });
-                  setFailed(Exit.isFailure(exit));
-                  setAsking(false);
-                }}
-              >
-                {t.passages.remove}
-              </button>
-              <button
-                type="button"
-                className="button button--quiet button--small"
-                onClick={() => setAsking(false)}
-              >
-                {t.passages.keepIt}
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="button button--quiet button--small"
-                onClick={() => setEditing(true)}
-              >
-                {t.passages.edit}
-              </button>
-              <button
-                type="button"
-                className="button button--quiet button--small"
-                disabled={used}
-                title={used ? t.passages.removeUsed : undefined}
-                onClick={() => setAsking(true)}
-              >
-                {t.passages.remove}
-              </button>
-            </>
-          )}
-        </div>
-      ) : null}
-      {failed ? (
-        <Notice tone="error">
-          <p>{t.passages.failed}</p>
-        </Notice>
-      ) : null}
-    </li>
+    </>
   );
 }
 
-function PassageEdit({
-  source,
+function PassageBecame({
   passage,
-  onDone,
+  onDesk,
 }: {
-  readonly source: string;
   readonly passage: BookPassage;
-  readonly onDone: () => void;
+  readonly onDesk: number | null;
 }) {
   const t = useT();
+  if (onDesk !== null) {
+    return (
+      <p className="book-passage__became book-passage__became--desk">
+        {t.passages.onDesk(onDesk + 1)}
+      </p>
+    );
+  }
+  if (passage.usedBy.length === 0) return null;
+  return (
+    <p className="book-passage__became">
+      <Check className="book-passage__icon" aria-hidden="true" />
+      {t.passages.inNotes(passage.usedBy.length)}{" "}
+      {passage.usedBy.map((note, index) => (
+        <span key={note}>
+          {index === 0 ? null : ", "}
+          <Link to="/graph" search={{ node: note }} className="book-passage__note">
+            {note}
+          </Link>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function PassageActions({
+  asking,
+  used,
+  onAsk,
+  onEdit,
+  onRemove,
+}: {
+  readonly asking: boolean;
+  readonly used: boolean;
+  readonly onAsk: (asking: boolean) => void;
+  readonly onEdit: () => void;
+  readonly onRemove: () => void;
+}) {
+  const t = useT();
+  if (asking) {
+    return (
+      <>
+        <span className="book-passage__ask">{t.passages.removeAsk}</span>
+        <button type="button" className="button button--small" onClick={onRemove}>
+          {t.passages.remove}
+        </button>
+        <button
+          type="button"
+          className="button button--quiet button--small"
+          onClick={() => onAsk(false)}
+        >
+          {t.passages.keepIt}
+        </button>
+      </>
+    );
+  }
+  return (
+    <>
+      <button type="button" className="button button--quiet button--small" onClick={onEdit}>
+        {t.passages.edit}
+      </button>
+      <button
+        type="button"
+        className="button button--quiet button--small"
+        disabled={used}
+        title={used ? t.passages.removeUsed : undefined}
+        onClick={() => onAsk(true)}
+      >
+        {t.passages.remove}
+      </button>
+    </>
+  );
+}
+
+function usePassageEdit(source: string, passage: BookPassage, onDone: () => void) {
   const pageId = useId();
   const wordsId = useId();
   const mineId = useId();
@@ -186,8 +228,36 @@ function PassageEdit({
     else setFailed(true);
   };
 
+  return {
+    pageId,
+    wordsId,
+    mineId,
+    page,
+    setPage,
+    words,
+    setWords,
+    mine,
+    setMine,
+    busy,
+    failed,
+    save,
+  };
+}
+
+function PassageEdit({
+  source,
+  passage,
+  onDone,
+}: {
+  readonly source: string;
+  readonly passage: BookPassage;
+  readonly onDone: () => void;
+}) {
+  const t = useT();
+  const edit = usePassageEdit(source, passage, onDone);
+  const { pageId, wordsId, mineId, page, setPage, words, setWords, mine, setMine } = edit;
   return (
-    <form className="passage-edit" onSubmit={save}>
+    <form className="passage-edit" onSubmit={(event) => void edit.save(event)}>
       <label className="field__label" htmlFor={pageId}>
         {t.passages.capture.page}
       </label>
@@ -221,7 +291,7 @@ function PassageEdit({
       {passage.usedBy.length === 0 ? null : (
         <p className="field__hint">{t.passages.usedBy(passage.usedBy.length)}</p>
       )}
-      {failed ? (
+      {edit.failed ? (
         <Notice tone="error">
           <p>{t.passages.failed}</p>
         </Notice>
@@ -230,7 +300,7 @@ function PassageEdit({
         <button
           type="submit"
           className="button button--primary"
-          disabled={busy || words.trim() === ""}
+          disabled={edit.busy || words.trim() === ""}
         >
           {t.passages.save}
         </button>

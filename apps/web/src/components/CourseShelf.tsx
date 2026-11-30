@@ -77,6 +77,36 @@ export function CourseShelf({
   );
 }
 
+const spineState = (lesson: Slot["lesson"], next: boolean) => {
+  if (lesson === null) return next ? "next" : "empty";
+  return lesson.readingStep === "done" ? "read" : "added";
+};
+
+function SpinePieces({ empty, video }: { readonly empty: boolean; readonly video: boolean }) {
+  const t = useT();
+  const title = video ? `${t.course.textPiece} · ${t.course.videoPiece}` : t.course.textPiece;
+  return (
+    <span className="day-spine__pieces" aria-hidden="true" title={empty ? undefined : title}>
+      {empty ? null : (
+        <>
+          <FileText className="day-spine__piece" data-has="" />
+          <SquarePlay className="day-spine__piece" data-has={video ? "" : undefined} />
+        </>
+      )}
+    </span>
+  );
+}
+
+const spineLabelOf = (t: ReturnType<typeof useT>, slot: Slot, next: boolean) => {
+  const { lesson } = slot;
+  if (lesson === null) return t.course.emptyLabel(slot.part, next);
+  return t.course.spineLabel(slot.part, {
+    title: lesson.title,
+    video: lesson.videoLink !== null || lesson.videoFile !== null,
+    read: lesson.readingStep === "done",
+  });
+};
+
 function DaySpine({
   slot,
   chosen,
@@ -100,16 +130,10 @@ function DaySpine({
       <button
         type="button"
         className="day-spine"
-        data-state={
-          empty ? (next ? "next" : "empty") : lesson.readingStep === "done" ? "read" : "added"
-        }
+        data-state={spineState(lesson, next)}
         data-over={over ? "" : undefined}
         aria-current={chosen ? "true" : undefined}
-        aria-label={
-          empty
-            ? t.course.emptyLabel(slot.part, next)
-            : t.course.spineLabel(slot.part, lesson.title, video, lesson.readingStep === "done")
-        }
+        aria-label={spineLabelOf(t, slot, next)}
         title={empty ? undefined : lesson.title}
         onClick={() => onChoose(slot.part)}
         {...(empty
@@ -141,24 +165,7 @@ function DaySpine({
           </>
         )}
       </button>
-      <span
-        className="day-spine__pieces"
-        aria-hidden="true"
-        title={
-          empty
-            ? undefined
-            : video
-              ? `${t.course.textPiece} · ${t.course.videoPiece}`
-              : t.course.textPiece
-        }
-      >
-        {empty ? null : (
-          <>
-            <FileText className="day-spine__piece" data-has="" />
-            <SquarePlay className="day-spine__piece" data-has={video ? "" : undefined} />
-          </>
-        )}
-      </span>
+      <SpinePieces empty={empty} video={video} />
       <span className="day-spine__day" aria-hidden="true">
         {t.course.day(slot.day)}
       </span>

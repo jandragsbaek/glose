@@ -10,11 +10,15 @@ export interface Box {
 export const overlaps = (a: Box, b: Box) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
+export interface LabelSpan {
+  readonly sx: number;
+  readonly width: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
 export const labelCenter = (
-  sx: number,
-  width: number,
-  top: number,
-  bottom: number,
+  { sx, width, top, bottom }: LabelSpan,
   keepClear: ReadonlyArray<Box>,
   canvasWidth: number,
 ): number => {
@@ -27,7 +31,10 @@ export const labelCenter = (
   return Math.min(canvasWidth - width / 2 - 4, Math.max(width / 2 + 4, cx));
 };
 
-export const stopBox = (cx: number, nodeTop: number, width: number, height: number): Box => {
+export const stopBox = (
+  { cx, nodeTop, width }: { readonly cx: number; readonly nodeTop: number; readonly width: number },
+  height: number,
+): Box => {
   const left = Math.round(cx - width / 2) + 0.5;
   const top = Math.round(nodeTop - 12 - height) + 0.5;
   return { left, top, right: left + Math.round(width), bottom: top + height + 3 };
@@ -68,8 +75,7 @@ export const frameTarget = (
     readonly y?: number | undefined;
     readonly radius: number;
   }>,
-  width: number,
-  height: number,
+  { width, height }: { readonly width: number; readonly height: number },
   framing: Framing,
 ): ZoomTransform => {
   let minX = Infinity;

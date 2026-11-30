@@ -7,6 +7,11 @@ import {
 
 import { useT } from "../i18n/I18n.tsx";
 
+const dotStateOf = (index: number, at: number) => {
+  if (index < at) return "done";
+  return index === at ? "current" : "later";
+};
+
 export function ReadingMarks({
   step,
   start,
@@ -28,11 +33,7 @@ export function ReadingMarks({
       {...(labelled ? { role: "img", "aria-label": label, title: label } : { "aria-hidden": true })}
     >
       {steps.map((step, index) => (
-        <span
-          key={step}
-          className="marks__dot"
-          data-state={index < at ? "done" : index === at ? "current" : "later"}
-        />
+        <span key={step} className="marks__dot" data-state={dotStateOf(index, at)} />
       ))}
     </span>
   );

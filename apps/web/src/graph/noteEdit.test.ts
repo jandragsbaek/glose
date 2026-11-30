@@ -85,9 +85,9 @@ describe("noteSegments and composeBody", () => {
     ].join("\n");
     const [segment] = noteSegments(body, false);
     assert.isDefined(segment);
-    const edit = { ...startEdit(segment!), corrected: segment!.kind === "ai" ? segment!.text : "" };
+    const edit = { ...startEdit(segment), corrected: segment.kind === "ai" ? segment.text : "" };
 
-    assert.strictEqual(composeBody([segment!], [edit]).body, body);
+    assert.strictEqual(composeBody([segment], [edit]).body, body);
   });
 
   it("keeps the indent of the user's first line, which makes it a code block", () => {

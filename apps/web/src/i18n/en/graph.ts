@@ -2,6 +2,13 @@ import { numbers, count, dayDate, list } from "./format.ts";
 
 import type { ArticleType, Growth, PageProblem, ResearchAsk, Stance } from "@glose/contracts";
 
+export type GraphCounts = {
+  readonly notes: number;
+  readonly sources: number;
+  readonly links: number;
+  readonly people: number;
+};
+
 const dayOf = (day: string) => {
   const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
   return new Date(year, month - 1, date);
@@ -12,7 +19,7 @@ export const graphMessages = {
     title: "Graph",
     empty:
       "The Graph holds your Notes and the Links between them. Extraction makes Notes from a Source, or start one yourself with New Note.",
-    counts: (notes: number, sources: number, links: number, people = 0) =>
+    counts: ({ notes, sources, links, people }: GraphCounts) =>
       [
         count(notes, "Note", "Notes"),
         count(sources, "Source", "Sources"),

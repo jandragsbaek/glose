@@ -1,5 +1,13 @@
 import { ChevronRight, CircleAlert } from "lucide-react";
-import { type DragEvent, type ReactNode, type RefObject, useId, useState } from "react";
+import {
+  type DragEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type RefObject,
+  type TextareaHTMLAttributes,
+  useId,
+  useState,
+} from "react";
 
 import { useT } from "../i18n/I18n.tsx";
 
@@ -60,33 +68,50 @@ export interface TextFile {
 export const readFiles = async (files: ReadonlyArray<File>): Promise<ReadonlyArray<TextFile>> =>
   Promise.all(files.map(async (file) => ({ name: file.name, markdown: await file.text() })));
 
+const isFileEntry = (entry: FileSystemEntry): entry is FileSystemFileEntry => entry.isFile;
+
+const isDirectoryEntry = (entry: FileSystemEntry): entry is FileSystemDirectoryEntry =>
+  entry.isDirectory;
+
+const fileOf = (entry: FileSystemFileEntry) =>
+  new Promise<File>((resolve, reject) => entry.file(resolve, reject));
+
+const batchOf = (reader: FileSystemDirectoryReader) =>
+  new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
+
+const inOrder = <A, B>(
+  items: ReadonlyArray<A>,
+  each: (item: A) => Promise<ReadonlyArray<B>>,
+): Promise<ReadonlyArray<B>> =>
+  items.reduce<Promise<ReadonlyArray<B>>>(
+    async (done, item) => [...(await done), ...(await each(item))],
+    Promise.resolve([]),
+  );
+
+async function walkReader(reader: FileSystemDirectoryReader): Promise<ReadonlyArray<File>> {
+  const batch = await batchOf(reader);
+  if (batch.length === 0) return [];
+  const files = await inOrder(batch, walkEntry);
+  return [...files, ...(await walkReader(reader))];
+}
+
+async function walkEntry(entry: FileSystemEntry): Promise<ReadonlyArray<File>> {
+  if (isFileEntry(entry)) {
+    const file = await fileOf(entry);
+    Object.defineProperty(file, "webkitRelativePath", { value: entry.fullPath.slice(1) });
+    return [file];
+  }
+  if (isDirectoryEntry(entry)) return walkReader(entry.createReader());
+  return [];
+}
+
 export const droppedFiles = async (event: DragEvent): Promise<ReadonlyArray<File>> => {
   const items = [...event.dataTransfer.items];
   const entries = items
     .map((item) => item.webkitGetAsEntry?.())
     .filter((entry): entry is FileSystemEntry => entry != null);
   if (entries.length === 0) return [...event.dataTransfer.files];
-  const out: File[] = [];
-  const walk = async (entry: FileSystemEntry): Promise<void> => {
-    if (entry.isFile) {
-      const file = await new Promise<File>((resolve, reject) =>
-        (entry as FileSystemFileEntry).file(resolve, reject),
-      );
-      Object.defineProperty(file, "webkitRelativePath", { value: entry.fullPath.slice(1) });
-      out.push(file);
-    } else if (entry.isDirectory) {
-      const reader = (entry as FileSystemDirectoryEntry).createReader();
-      for (;;) {
-        const batch = await new Promise<FileSystemEntry[]>((resolve, reject) =>
-          reader.readEntries(resolve, reject),
-        );
-        if (batch.length === 0) break;
-        for (const child of batch) await walk(child);
-      }
-    }
-  };
-  for (const entry of entries) await walk(entry);
-  return out;
+  return inOrder(entries, walkEntry);
 };
 
 export function DropZone({
@@ -174,24 +199,72 @@ export function TextField({
         {required ? <span className="field__need"> {t.common.required}</span> : null}
       </label>
       <div className="field__control" data-filled={filledFrom === undefined ? undefined : ""}>
-        {multiline ? (
-          <textarea
-            {...props}
-            className="input field__lines"
-            rows={2}
-            onChange={(event) => onChange(event.target.value)}
-          />
-        ) : (
-          <input
-            {...props}
-            ref={inputRef}
-            className="input"
-            inputMode={inputMode}
-            autoComplete="off"
-            onChange={(event) => onChange(event.target.value)}
-          />
-        )}
+        <FieldControl
+          props={props}
+          multiline={multiline}
+          inputMode={inputMode}
+          inputRef={inputRef}
+          onChange={onChange}
+        />
       </div>
+      <FieldNotes id={id} notes={{ filledFrom, hint, error }} />
+    </div>
+  );
+}
+
+type ControlProps = Pick<
+  InputHTMLAttributes<HTMLInputElement> & TextareaHTMLAttributes<HTMLTextAreaElement>,
+  "id" | "name" | "value" | "aria-describedby" | "aria-invalid" | "required" | "disabled"
+>;
+
+function FieldControl({
+  props,
+  multiline,
+  inputMode,
+  inputRef,
+  onChange,
+}: {
+  readonly props: ControlProps;
+  readonly multiline: boolean;
+  readonly inputMode: "numeric" | "url" | undefined;
+  readonly inputRef: RefObject<HTMLInputElement | null> | undefined;
+  readonly onChange: (value: string) => void;
+}) {
+  if (multiline) {
+    return (
+      <textarea
+        {...props}
+        className="input field__lines"
+        rows={2}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    );
+  }
+  return (
+    <input
+      {...props}
+      ref={inputRef}
+      className="input"
+      inputMode={inputMode}
+      autoComplete="off"
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
+function FieldNotes({
+  id,
+  notes: { filledFrom, hint, error },
+}: {
+  readonly id: string;
+  readonly notes: {
+    readonly filledFrom: string | undefined;
+    readonly hint: string | undefined;
+    readonly error: string | undefined;
+  };
+}) {
+  return (
+    <>
       {filledFrom === undefined ? null : (
         <span className="sr-only" id={`${id}-filled`}>
           {filledFrom}
@@ -208,7 +281,7 @@ export function TextField({
           {error}
         </p>
       )}
-    </div>
+    </>
   );
 }
 

@@ -27,6 +27,7 @@ import {
 import { authorOf, peopleIn, personOfSource } from "../domain/person.ts";
 import { asksWhereToStart, missingDetails, wordCount } from "../domain/source.ts";
 import { videoIdOf, youtubeAt } from "../domain/video.ts";
+import type { Messages } from "../i18n/en.ts";
 import { useT } from "../i18n/I18n.tsx";
 import { graphAtom, saveFreeTextAtom, sourceAtom, useSourcePageRefresh } from "../state/vault.ts";
 
@@ -41,14 +42,14 @@ interface SourceSearch {
 export const Route = createFileRoute("/sources/$sourceId")({
   component: ReadingStage,
   validateSearch: (search: Record<string, unknown>): SourceSearch => {
-    const p = Number(search.p);
-    const at = Number(search.t);
+    const p = Number(search["p"]);
+    const at = Number(search["t"]);
     return {
-      ...(search.text === 1 || search.text === "1" ? { text: 1 as const } : {}),
+      ...(search["text"] === 1 || search["text"] === "1" ? { text: 1 as const } : {}),
       ...(Number.isInteger(p) && p > 0 ? { p } : {}),
-      ...(search.watch === 1 || search.watch === "1" ? { watch: 1 as const } : {}),
-      ...(search.passages === 1 || search.passages === "1" ? { passages: 1 as const } : {}),
-      ...(search.t !== undefined && Number.isInteger(at) && at >= 0 ? { t: at } : {}),
+      ...(search["watch"] === 1 || search["watch"] === "1" ? { watch: 1 as const } : {}),
+      ...(search["passages"] === 1 || search["passages"] === "1" ? { passages: 1 as const } : {}),
+      ...(search["t"] !== undefined && Number.isInteger(at) && at >= 0 ? { t: at } : {}),
     };
   },
 });
@@ -93,53 +94,67 @@ function ReadingStage() {
   });
 }
 
-function SourceView({ source }: { readonly source: Source }) {
-  const t = useT();
-  const search = Route.useSearch();
-  const author = [source.givenName, source.familyName].filter(Boolean).join(" ");
-  const where =
-    source.kind === "lesson"
-      ? [source.container, source.part === null ? null : t.lessonPart(source.part)]
-          .filter(Boolean)
-          .join(", ")
-      : source.kind === "article"
-        ? (source.container ?? t.kinds.one.article)
-        : source.kind === "video"
-          ? (source.container ?? t.kinds.one.video)
-          : null;
-  const sub = (
-    <span className="button-row">
-      <AuthorName source={source} name={author} />
-      {source.kind === "lesson" && source.container !== null ? (
-        <span className="page-head__where">
-          <Link
-            to="/courses/$courseName"
-            params={{ courseName: source.container }}
-            search={source.part === null ? {} : { day: source.part }}
-            className="page-head__crumb"
-          >
-            {source.container}
-          </Link>
-          {source.part === null ? null : `, ${t.lessonPart(source.part)}`}
-        </span>
-      ) : where === null || where === "" ? null : (
-        <span className="page-head__where">{where}</span>
-      )}
-      <CallNumber source={source} />
-    </span>
-  );
-  if (source.hasText && (source.readingStep === "read" || search.text === 1)) {
-    return <Reader source={source} sub={sub} focus={search.p ?? null} />;
+const whereOf = (source: Source, t: Messages): string | null => {
+  if (source.kind === "lesson") {
+    return [source.container, source.part === null ? null : t.lessonPart(source.part)]
+      .filter(Boolean)
+      .join(", ");
   }
-  if (source.kind === "book" && (source.readingStep === "passages" || search.passages === 1)) {
-    return <PassagesStage source={source} sub={sub} />;
+  if (source.kind === "article") return source.container ?? t.kinds.one.article;
+  if (source.kind === "video") return source.container ?? t.kinds.one.video;
+  return null;
+};
+
+const whereNode = (source: Source, t: Messages): ReactNode => {
+  if (source.kind === "lesson" && source.container !== null) {
+    return (
+      <span className="page-head__where">
+        <Link
+          to="/courses/$courseName"
+          params={{ courseName: source.container }}
+          search={source.part === null ? {} : { day: source.part }}
+          className="page-head__crumb"
+        >
+          {source.container}
+        </Link>
+        {source.part === null ? null : `, ${t.lessonPart(source.part)}`}
+      </span>
+    );
   }
-  if (
-    source.kind === "video" &&
-    (source.readingStep === "free-text" || search.watch === 1 || search.t !== undefined)
-  ) {
-    return <Watch source={source} sub={sub} start={search.t ?? 0} />;
+  const where = whereOf(source, t);
+  return where === null || where === "" ? null : <span className="page-head__where">{where}</span>;
+};
+
+const extractionActions = (source: Source, t: Messages): ReactNode => {
+  if (source.hasText) {
+    return (
+      <Link
+        to="/sources/$sourceId"
+        params={{ sourceId: source.id }}
+        search={{ text: 1 }}
+        className="button button--quiet"
+      >
+        {t.reader.readText}
+      </Link>
+    );
   }
+  if (source.kind === "video") {
+    return (
+      <Link
+        to="/sources/$sourceId"
+        params={{ sourceId: source.id }}
+        search={{ watch: 1 }}
+        className="button button--quiet"
+      >
+        {t.watch.watchVideo}
+      </Link>
+    );
+  }
+  if (source.kind === "book") return <PassagesLink source={source} />;
+  return undefined;
+};
+
+const stepStage = (source: Source, sub: ReactNode, t: Messages): ReactNode => {
   const sourcePanels = (
     <div className="columns">
       {source.kind === "video" ? <VideoNotes source={source} /> : <FreeText source={source} />}
@@ -151,35 +166,7 @@ function SourceView({ source }: { readonly source: Source }) {
   }
   if (source.readingStep !== "free-text") {
     return (
-      <Page
-        title={source.title}
-        sub={sub}
-        fill
-        flush
-        actions={
-          source.hasText ? (
-            <Link
-              to="/sources/$sourceId"
-              params={{ sourceId: source.id }}
-              search={{ text: 1 }}
-              className="button button--quiet"
-            >
-              {t.reader.readText}
-            </Link>
-          ) : source.kind === "video" ? (
-            <Link
-              to="/sources/$sourceId"
-              params={{ sourceId: source.id }}
-              search={{ watch: 1 }}
-              className="button button--quiet"
-            >
-              {t.watch.watchVideo}
-            </Link>
-          ) : source.kind === "book" ? (
-            <PassagesLink source={source} />
-          ) : undefined
-        }
-      >
+      <Page title={source.title} sub={sub} fill flush actions={extractionActions(source, t)}>
         <Extraction source={source} sourcePanels={sourcePanels} />
       </Page>
     );
@@ -211,6 +198,32 @@ function SourceView({ source }: { readonly source: Source }) {
       </div>
     </Page>
   );
+};
+
+function SourceView({ source }: { readonly source: Source }) {
+  const t = useT();
+  const search = Route.useSearch();
+  const author = [source.givenName, source.familyName].filter(Boolean).join(" ");
+  const sub = (
+    <span className="button-row">
+      <AuthorName source={source} name={author} />
+      {whereNode(source, t)}
+      <CallNumber source={source} />
+    </span>
+  );
+  if (source.hasText && (source.readingStep === "read" || search.text === 1)) {
+    return <Reader source={source} sub={sub} focus={search.p ?? null} />;
+  }
+  if (source.kind === "book" && (source.readingStep === "passages" || search.passages === 1)) {
+    return <PassagesStage source={source} sub={sub} />;
+  }
+  if (
+    source.kind === "video" &&
+    (source.readingStep === "free-text" || search.watch === 1 || search.t !== undefined)
+  ) {
+    return <Watch source={source} sub={sub} start={search.t ?? 0} />;
+  }
+  return stepStage(source, sub, t);
 }
 
 type SaveState = "idle" | "saving" | "saved" | "failed";
@@ -239,6 +252,20 @@ function AuthorName({ source, name }: { readonly source: Source; readonly name: 
   );
 }
 
+const freeTextHint = (source: Source, inFreeText: boolean, t: Messages): string => {
+  if (inFreeText) return t.reading.freeTextHint;
+  return source.readingStart === "probe" || source.readingStart === "catch-up"
+    ? t.reading.anytime
+    : t.reading.finished;
+};
+
+const saveStatus = (state: SaveState, dirty: boolean, t: Messages): string | null => {
+  if (state === "saving") return t.reading.saving;
+  if (dirty) return t.reading.unsaved;
+  if (state === "saved") return t.reading.saved;
+  return null;
+};
+
 function FreeText({ source }: { readonly source: Source }) {
   const t = useT();
   const textId = useId();
@@ -255,22 +282,11 @@ function FreeText({ source }: { readonly source: Source }) {
     setState(Exit.isSuccess(exit) ? "saved" : "failed");
   };
 
-  const status = () => {
-    if (state === "saving") return t.reading.saving;
-    if (dirty) return t.reading.unsaved;
-    if (state === "saved") return t.reading.saved;
-    return null;
-  };
-
   return (
     <Panel title={t.reading.freeText} initial="rubric" meta={t.steps.words(wordCount(text))}>
       <div className="panel__body field">
         <p className="field__hint" id={hintId}>
-          {inFreeText
-            ? t.reading.freeTextHint
-            : source.readingStart === "probe" || source.readingStart === "catch-up"
-              ? t.reading.anytime
-              : t.reading.finished}
+          {freeTextHint(source, inFreeText, t)}
         </p>
         <label className="sr-only" htmlFor={textId}>
           {t.reading.freeTextLabel}
@@ -298,7 +314,7 @@ function FreeText({ source }: { readonly source: Source }) {
               type="button"
               className="button button--primary"
               disabled={state === "saving"}
-              onClick={() => save(true)}
+              onClick={() => void save(true)}
             >
               {text.trim() === "" ? t.reading.skip : t.reading.finish}
             </button>
@@ -307,12 +323,12 @@ function FreeText({ source }: { readonly source: Source }) {
             type="button"
             className="button"
             disabled={!dirty || state === "saving"}
-            onClick={() => save(false)}
+            onClick={() => void save(false)}
           >
             {t.reading.save}
           </button>
           <span className="status" role="status">
-            {status()}
+            {saveStatus(state, dirty, t)}
           </span>
         </div>
       </div>
@@ -320,46 +336,50 @@ function FreeText({ source }: { readonly source: Source }) {
   );
 }
 
+const detailRows = (source: Source, t: Messages): ReadonlyArray<readonly [string, ReactNode]> => {
+  const author = [source.familyName, source.givenName].filter(Boolean).join(", ");
+  if (source.kind !== "video") {
+    return [
+      [t.source.fields.author, author],
+      [t.source.fields.title, source.title],
+      [t.source.fields.firstPublished, source.firstPublished],
+      [t.source.fields.publisher, source.publisher],
+      [t.source.fields.edition, source.edition],
+      [t.source.fields.editionYear, source.editionYear],
+      [t.source.fields.translator, source.translator],
+      [t.source.fields.file, t.source.fileName(source.id)],
+    ];
+  }
+  const videoId = videoIdOf(source.url);
+  return [
+    [t.source.fields.speaker, author],
+    [t.source.fields.title, source.title],
+    [t.addVideo.year, source.firstPublished],
+    [t.source.fields.channel, source.container],
+    [
+      t.source.fields.address,
+      videoId === null ? (
+        source.url
+      ) : (
+        <a
+          key="address"
+          href={youtubeAt(videoId)}
+          target="_blank"
+          rel="noreferrer"
+          className="details__link"
+        >
+          {youtubeAt(videoId)}
+        </a>
+      ),
+    ],
+    [t.source.fields.file, t.source.fileName(source.id)],
+  ];
+};
+
 function Details({ source }: { readonly source: Source }) {
   const t = useT();
   const missing = missingDetails(source);
-  const author = [source.familyName, source.givenName].filter(Boolean).join(", ");
-  const videoId = videoIdOf(source.url);
-  const rows: ReadonlyArray<readonly [string, ReactNode]> =
-    source.kind === "video"
-      ? [
-          [t.source.fields.speaker, author],
-          [t.source.fields.title, source.title],
-          [t.addVideo.year, source.firstPublished],
-          [t.source.fields.channel, source.container],
-          [
-            t.source.fields.address,
-            videoId === null ? (
-              source.url
-            ) : (
-              <a
-                key="address"
-                href={youtubeAt(videoId)}
-                target="_blank"
-                rel="noreferrer"
-                className="details__link"
-              >
-                {youtubeAt(videoId)}
-              </a>
-            ),
-          ],
-          [t.source.fields.file, t.source.fileName(source.id)],
-        ]
-      : [
-          [t.source.fields.author, author],
-          [t.source.fields.title, source.title],
-          [t.source.fields.firstPublished, source.firstPublished],
-          [t.source.fields.publisher, source.publisher],
-          [t.source.fields.edition, source.edition],
-          [t.source.fields.editionYear, source.editionYear],
-          [t.source.fields.translator, source.translator],
-          [t.source.fields.file, t.source.fileName(source.id)],
-        ];
+  const rows = detailRows(source, t);
   return (
     <Panel title={t.source.details} initial="accent">
       <div className="panel__body">

@@ -110,20 +110,36 @@ const groupKey = (record: SourceRecord, order: RegisterOrder): RegisterGroupKey 
 const keyId = (key: RegisterGroupKey) =>
   key.kind === "month" ? `${key.year}-${key.month}` : key.letter;
 
+const tied = (order: number) => order === 0 || Number.isNaN(order);
+
+const nameOrder =
+  (collator: Intl.Collator) =>
+  (a: SourceRecord, b: SourceRecord): number => {
+    const family = collator.compare(a.source.familyName, b.source.familyName);
+    if (!tied(family)) return family;
+    const given = collator.compare(a.source.givenName ?? "", b.source.givenName ?? "");
+    if (!tied(given)) return given;
+    const year = (a.source.firstPublished ?? 0) - (b.source.firstPublished ?? 0);
+    if (!tied(year)) return year;
+    return collator.compare(a.source.title, b.source.title);
+  };
+
 export const groupRecords = (
   records: ReadonlyArray<SourceRecord>,
   order: RegisterOrder,
   locale: string,
 ): ReadonlyArray<RegisterGroup> => {
   const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
-  const byName = (a: SourceRecord, b: SourceRecord) =>
-    collator.compare(a.source.familyName, b.source.familyName) ||
-    collator.compare(a.source.givenName ?? "", b.source.givenName ?? "") ||
-    (a.source.firstPublished ?? 0) - (b.source.firstPublished ?? 0) ||
-    collator.compare(a.source.title, b.source.title);
+  const byName = nameOrder(collator);
   const sorted = records.toSorted((a, b) => {
-    if (order === "added") return b.source.added - a.source.added || byName(a, b);
-    if (order === "call") return collator.compare(a.call, b.call) || byName(a, b);
+    if (order === "added") {
+      const added = b.source.added - a.source.added;
+      return tied(added) ? byName(a, b) : added;
+    }
+    if (order === "call") {
+      const call = collator.compare(a.call, b.call);
+      return tied(call) ? byName(a, b) : call;
+    }
     return byName(a, b);
   });
   const groups: Array<{ id: string; key: RegisterGroupKey; records: Array<SourceRecord> }> = [];

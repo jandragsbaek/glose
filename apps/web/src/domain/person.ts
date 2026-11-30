@@ -1,4 +1,5 @@
 import {
+  type GraphLink,
   type GraphNode,
   type GraphView,
   linkKey,
@@ -39,9 +40,11 @@ export interface Work {
   readonly notes: ReadonlyArray<GraphNode>;
 }
 
-const byYear = (a: Source, b: Source) =>
-  (a.firstPublished ?? Number.POSITIVE_INFINITY) - (b.firstPublished ?? Number.POSITIVE_INFINITY) ||
-  a.title.localeCompare(b.title);
+const byYear = (a: Source, b: Source) => {
+  const years =
+    (a.firstPublished ?? Number.POSITIVE_INFINITY) - (b.firstPublished ?? Number.POSITIVE_INFINITY);
+  return years === 0 || Number.isNaN(years) ? a.title.localeCompare(b.title) : years;
+};
 
 const byTitle = (a: GraphNode, b: GraphNode) => a.title.localeCompare(b.title);
 
@@ -140,25 +143,42 @@ const sourcesByPerson = (
   });
 };
 
-export const linkedPeople = (
+interface Owner {
+  readonly other: Other;
+  readonly their: string;
+}
+
+interface Meet {
+  readonly work: string;
+  readonly id: string;
+  readonly their: string;
+}
+
+interface Owners {
+  readonly mine: ReadonlyMap<string, string>;
+  readonly owners: ReadonlyMap<string, ReadonlyArray<Owner>>;
+  readonly byId: ReadonlyMap<string, ReadonlyArray<Other>>;
+}
+
+const othersOf = (
   person: GraphNode,
-  works: ReadonlyArray<Work>,
   sources: ReadonlyArray<Source>,
   view: GraphView,
-): ReadonlyArray<LinkedPerson> => {
-  const mine = ownerOf(works);
-  const titles = new Map(sources.map((source) => [source.id, source.title]));
+): ReadonlyArray<Other> => {
   const people = peopleIn(view).filter((other) => other.id !== person.id);
   const theirSources = sourcesByPerson(people, sources);
   const notes = notesBySource(view, new Set(theirSources.flat().map((source) => source.id)));
-  const others = people.map((node, at): Other => ({
+  return people.map((node, at): Other => ({
     node,
     works: worksIn(theirSources[at] ?? [], notes),
     direct: false,
     meet: new Map(),
     naming: new Map(),
   }));
-  const owners = new Map<string, Array<{ readonly other: Other; readonly their: string }>>();
+};
+
+const ownersOf = (works: ReadonlyArray<Work>, others: ReadonlyArray<Other>): Owners => {
+  const owners = new Map<string, Array<Owner>>();
   const byId = new Map<string, Array<Other>>();
   for (const other of others) {
     byId.set(other.node.id, [...(byId.get(other.node.id) ?? []), other]);
@@ -168,44 +188,76 @@ export const linkedPeople = (
       else list.push({ other, their });
     }
   }
-  const count = (other: Other, work: string, id: string, their: string) => {
-    const counts = other.meet.get(work) ?? new Map<string, number>();
-    if (their === SELF) other.naming.set(work, (other.naming.get(work) ?? new Set()).add(id));
-    else counts.set(their, (counts.get(their) ?? 0) + 1);
-    other.meet.set(work, counts);
-  };
-  for (const link of view.links) {
-    if (link.from === person.id) for (const other of byId.get(link.to) ?? []) other.direct = true;
-    if (link.to === person.id) for (const other of byId.get(link.from) ?? []) other.direct = true;
-    const fromWork = mine.get(link.from);
-    if (fromWork !== undefined) {
-      for (const { other, their } of owners.get(link.to) ?? []) {
-        count(other, fromWork, link.from, their);
-      }
-    }
-    const toWork = mine.get(link.to);
-    if (toWork !== undefined) {
-      for (const { other, their } of owners.get(link.from) ?? []) {
-        if (their !== SELF) count(other, toWork, link.to, their);
-      }
+  return { mine: ownerOf(works), owners, byId };
+};
+
+const count = (other: Other, meet: Meet) => {
+  const counts = other.meet.get(meet.work) ?? new Map<string, number>();
+  if (meet.their === SELF) {
+    other.naming.set(meet.work, (other.naming.get(meet.work) ?? new Set()).add(meet.id));
+  } else counts.set(meet.their, (counts.get(meet.their) ?? 0) + 1);
+  other.meet.set(meet.work, counts);
+};
+
+const countLink = (person: GraphNode, link: GraphLink, index: Owners) => {
+  if (link.from === person.id) {
+    for (const other of index.byId.get(link.to) ?? []) other.direct = true;
+  }
+  if (link.to === person.id) {
+    for (const other of index.byId.get(link.from) ?? []) other.direct = true;
+  }
+  const fromWork = index.mine.get(link.from);
+  if (fromWork !== undefined) {
+    for (const { other, their } of index.owners.get(link.to) ?? []) {
+      count(other, { work: fromWork, id: link.from, their });
     }
   }
+  const toWork = index.mine.get(link.to);
+  if (toWork !== undefined) {
+    for (const { other, their } of index.owners.get(link.from) ?? []) {
+      if (their !== SELF) count(other, { work: toWork, id: link.to, their });
+    }
+  }
+};
+
+const meetingsOf = (
+  other: Other,
+  works: ReadonlyArray<Work>,
+  titles: ReadonlyMap<string, string>,
+): ReadonlyArray<Meeting> =>
+  works.flatMap((work): ReadonlyArray<Meeting> => {
+    const counts = other.meet.get(work.source.id);
+    if (counts === undefined) return [];
+    const toWorks = Array.from(counts);
+    return [
+      {
+        work: work.source.id,
+        theirs: toWorks.map(([id]) => titles.get(id) ?? id),
+        links: toWorks.reduce((sum, [, n]) => sum + n, 0),
+        named: other.naming.get(work.source.id)?.size ?? 0,
+      },
+    ];
+  });
+
+export const linkedPeople = (
+  person: GraphNode,
+  {
+    works,
+    sources,
+    view,
+  }: {
+    readonly works: ReadonlyArray<Work>;
+    readonly sources: ReadonlyArray<Source>;
+    readonly view: GraphView;
+  },
+): ReadonlyArray<LinkedPerson> => {
+  const titles = new Map(sources.map((source) => [source.id, source.title]));
+  const others = othersOf(person, sources, view);
+  const index = ownersOf(works, others);
+  for (const link of view.links) countLink(person, link, index);
   return others
     .flatMap((other): ReadonlyArray<LinkedPerson> => {
       if (!other.direct && other.meet.size === 0) return [];
-      const meetings = works.flatMap((work): ReadonlyArray<Meeting> => {
-        const counts = other.meet.get(work.source.id);
-        if (counts === undefined) return [];
-        const toWorks = Array.from(counts);
-        return [
-          {
-            work: work.source.id,
-            theirs: toWorks.map(([id]) => titles.get(id) ?? id),
-            links: toWorks.reduce((sum, [, n]) => sum + n, 0),
-            named: other.naming.get(work.source.id)?.size ?? 0,
-          },
-        ];
-      });
       return [
         {
           node: other.node,
@@ -213,7 +265,7 @@ export const linkedPeople = (
             sentenceLinking(person.body, other.node.id) ??
             sentenceLinking(other.node.body, person.id),
           works: other.works.map((work) => work.source),
-          meetings,
+          meetings: meetingsOf(other, works, titles),
         },
       ];
     })

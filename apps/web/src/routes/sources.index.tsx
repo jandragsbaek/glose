@@ -24,8 +24,8 @@ import {
   sourceRecords,
 } from "../domain/register.ts";
 import { coursesOf, shelfOf } from "../domain/course.ts";
-import { wordCount, onDesk } from "../domain/source.ts";
-import { cuesOf, videoIdOf } from "../domain/video.ts";
+import { onDesk } from "../domain/source.ts";
+import { authorOf, Desk } from "../components/Desk.tsx";
 import { ReadingMarks } from "../components/ReadingMarks.tsx";
 import { useLanguage, useT } from "../i18n/I18n.tsx";
 import { courseFilesAtom } from "../state/courses.ts";
@@ -34,7 +34,7 @@ import { graphAtom, sourcesAtom } from "../state/vault.ts";
 export const Route = createFileRoute("/sources/")({
   component: SourcesPage,
   validateSearch: (search: Record<string, unknown>): { readonly source?: string } =>
-    typeof search.source === "string" ? { source: search.source } : {},
+    typeof search["source"] === "string" ? { source: search["source"] } : {},
 });
 
 const ORDERS: ReadonlyArray<RegisterOrder> = ["added", "call", "author"];
@@ -143,102 +143,28 @@ function Courses({ sources }: { readonly sources: ReadonlyArray<Source> }) {
   );
 }
 
-const authorOf = (record: SourceRecord) =>
-  [record.source.givenName, record.source.familyName].filter(Boolean).join(" ");
+const useRegisterFilters = () => {
+  const [text, setText] = useState("");
+  const [order, setOrder] = useState<RegisterOrder>("added");
+  const [reading, setReading] = useState<ReadingFilter>("all");
+  const [citation, setCitation] = useState<CitationFilter>("all");
+  const clear = () => {
+    setText("");
+    setReading("all");
+    setCitation("all");
+  };
+  return { text, setText, order, setOrder, reading, setReading, citation, setCitation, clear };
+};
 
-function Desk({
-  records,
-  empty,
-}: {
-  readonly records: ReadonlyArray<SourceRecord>;
-  readonly empty: boolean;
-}) {
-  const t = useT();
-  return (
-    <Panel
-      title={t.sources.desk}
-      initial="rubric"
-      meta={records.length === 0 ? undefined : t.sources.deskCount(records.length)}
-    >
-      <div className="panel__body">
-        {empty ? (
-          <>
-            <p className="empty empty--lead">{t.today.noSourceTitle}</p>
-            <p className="empty">{t.today.noSourceBody}</p>
-          </>
-        ) : records.length === 0 ? (
-          <p className="empty">{t.sources.deskEmpty}</p>
-        ) : (
-          <ul className="desk">
-            {records.map((record) => (
-              <DeskItem key={record.source.id} record={record} />
-            ))}
-          </ul>
-        )}
-      </div>
-    </Panel>
-  );
-}
-
-function DeskItem({ record }: { readonly record: SourceRecord }) {
-  const t = useT();
-  const { source } = record;
-  if (source.readingStep === "done") return null;
-  const params = { sourceId: source.id };
-  return (
-    <li className="desk__item">
-      <Spine source={source} />
-      <div className="desk__text">
-        <h3 className="desk__title">
-          <Link to="/sources/$sourceId" params={params}>
-            {source.title}
-          </Link>
-        </h3>
-        <p className="desk__author">{authorOf(record)}</p>
-        <p className="desk__state">
-          <ReadingMarks
-            step={source.readingStep}
-            start={source.readingStart}
-            kind={source.kind}
-            labelled={false}
-          />
-          {source.kind === "video" && source.readingStep === "free-text"
-            ? t.watch.deskState(cuesOf(source.freeText, videoIdOf(source.url)).length)
-            : t.sources.state(source.readingStep, wordCount(source.freeText), record.notes)}
-        </p>
-        {record.missing.length === 0 ? null : (
-          <p className="inline-warning desk__missing">
-            <TriangleAlert className="notice__icon" aria-hidden="true" />
-            <span>
-              {t.source.missingLine(record.missing.map((detail) => t.source.missingInline[detail]))}
-            </span>
-          </p>
-        )}
-        <p className="desk__action">
-          <Link
-            to="/sources/$sourceId"
-            params={params}
-            className="button button--primary button--small"
-          >
-            {source.readingStep === "read" && source.readingPlace === null
-              ? t.today.startReading
-              : t.today.continue[source.readingStep]}
-          </Link>
-        </p>
-      </div>
-    </li>
-  );
-}
+type RegisterFilterState = ReturnType<typeof useRegisterFilters>;
 
 function Register({ records }: { readonly records: ReadonlyArray<SourceRecord> }) {
   const t = useT();
   const navigate = useNavigate();
   const { source: selectedId } = Route.useSearch();
   const ids = { find: useId(), order: useId(), reading: useId(), citation: useId() };
-  const [text, setText] = useState("");
-  const [order, setOrder] = useState<RegisterOrder>("added");
-  const [reading, setReading] = useState<ReadingFilter>("all");
-  const [citation, setCitation] = useState<CitationFilter>("all");
+  const filters = useRegisterFilters();
+  const { text, order, reading, citation } = filters;
 
   const locale = useLanguage();
   const matching = filterRecords(records, { text, reading, citation }, locale);
@@ -246,15 +172,6 @@ function Register({ records }: { readonly records: ReadonlyArray<SourceRecord> }
   const selected = records.find((record) => record.source.id === selectedId);
   const select = (id: string | null) =>
     void navigate({ to: "/sources", search: id === null ? {} : { source: id }, replace: true });
-  const clearFilters = () => {
-    setText("");
-    setReading("all");
-    setCitation("all");
-  };
-  const groupLabel = (key: RegisterGroupKey, n: number) =>
-    key.kind === "month"
-      ? t.sources.monthGroup(key.year, key.month, n)
-      : t.sources.letterGroup(key.letter, n);
 
   return (
     <Panel
@@ -278,7 +195,7 @@ function Register({ records }: { readonly records: ReadonlyArray<SourceRecord> }
             type="search"
             value={text}
             placeholder={t.sources.findPlaceholder}
-            onChange={(event) => setText(event.target.value)}
+            onChange={(event) => filters.setText(event.target.value)}
           />
         </span>
         <fieldset className="segmented">
@@ -290,119 +207,171 @@ function Register({ records }: { readonly records: ReadonlyArray<SourceRecord> }
                 name={ids.order}
                 value={option}
                 checked={order === option}
-                onChange={() => setOrder(option)}
+                onChange={() => filters.setOrder(option)}
               />
               <span>{t.sources.orders[option]}</span>
             </label>
           ))}
         </fieldset>
-        <div className="register-tools__filters">
-          <label className="sr-only" htmlFor={ids.reading}>
-            {t.sources.reading}
-          </label>
-          <span className="select">
-            <select
-              id={ids.reading}
-              className="input"
-              value={reading}
-              onChange={(event) =>
-                setReading(READING_FILTERS.find((option) => option === event.target.value) ?? "all")
-              }
-            >
-              {READING_FILTERS.map((option) => (
-                <option key={option} value={option}>
-                  {t.sources.readingFilters[option]}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="select__icon" aria-hidden="true" />
-          </span>
-          <label className="sr-only" htmlFor={ids.citation}>
-            {t.sources.citation}
-          </label>
-          <span className="select">
-            <select
-              id={ids.citation}
-              className="input"
-              value={citation}
-              onChange={(event) =>
-                setCitation(
-                  CITATION_FILTERS.find((option) => option === event.target.value) ?? "all",
-                )
-              }
-            >
-              {CITATION_FILTERS.map((option) => (
-                <option key={option} value={option}>
-                  {t.sources.citationFilters[option]}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="select__icon" aria-hidden="true" />
-          </span>
-        </div>
-        <p className="register-tools__hint" role="status">
-          {selected === undefined ? (
-            t.sources.hint
-          ) : (
-            <>
-              <span className="register-tools__edge" aria-hidden="true" />
-              <span>{t.sources.hintSelected(selected.source.title, selected.linked.size)}</span>
-              <button type="button" className="link-button" onClick={() => select(null)}>
-                {t.sources.clearSelection}
-              </button>
-            </>
-          )}
-        </p>
+        <RegisterFilters ids={ids} filters={filters} />
+        <SelectionHint selected={selected} onClear={() => select(null)} />
       </form>
-      {groups.length === 0 ? (
-        <div className="panel__body">
-          <p className="empty">{t.sources.nothingFound}</p>
-          <p style={{ marginTop: 10 }}>
-            <button type="button" className="link-button" onClick={clearFilters}>
-              {t.sources.clearFilters}
-            </button>
-          </p>
-        </div>
-      ) : (
-        <div className="register-scroll">
-          <table className="register">
-            <caption className="sr-only">{t.sources.register}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t.sources.columns.call}</th>
-                <th scope="col">{t.sources.columns.title}</th>
-                <th scope="col">{t.sources.columns.reading}</th>
-                <th scope="col" className="register__num">
-                  {t.sources.columns.notes}
-                </th>
-                <th scope="col" className="register__num">
-                  {t.sources.columns.located}
-                </th>
-                <th scope="col">{t.sources.columns.links}</th>
-                <th scope="col">{t.sources.columns.citation}</th>
-              </tr>
-            </thead>
-            {groups.map((group) => (
-              <tbody key={group.id}>
-                <tr className="register__group">
-                  <th scope="rowgroup" colSpan={7}>
-                    {groupLabel(group.key, group.records.length)}
-                  </th>
-                </tr>
-                {group.records.map((record) => (
-                  <RegisterRow
-                    key={record.source.id}
-                    record={record}
-                    selected={selected}
-                    onSelect={select}
-                  />
-                ))}
-              </tbody>
-            ))}
-          </table>
-        </div>
-      )}
+      <RegisterGroups
+        groups={groups}
+        selected={selected}
+        onSelect={select}
+        onClearFilters={filters.clear}
+      />
     </Panel>
+  );
+}
+
+function RegisterFilters({
+  ids,
+  filters,
+}: {
+  readonly ids: { readonly reading: string; readonly citation: string };
+  readonly filters: RegisterFilterState;
+}) {
+  const t = useT();
+  const { reading, setReading, citation, setCitation } = filters;
+  return (
+    <div className="register-tools__filters">
+      <label className="sr-only" htmlFor={ids.reading}>
+        {t.sources.reading}
+      </label>
+      <span className="select">
+        <select
+          id={ids.reading}
+          className="input"
+          value={reading}
+          onChange={(event) =>
+            setReading(READING_FILTERS.find((option) => option === event.target.value) ?? "all")
+          }
+        >
+          {READING_FILTERS.map((option) => (
+            <option key={option} value={option}>
+              {t.sources.readingFilters[option]}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="select__icon" aria-hidden="true" />
+      </span>
+      <label className="sr-only" htmlFor={ids.citation}>
+        {t.sources.citation}
+      </label>
+      <span className="select">
+        <select
+          id={ids.citation}
+          className="input"
+          value={citation}
+          onChange={(event) =>
+            setCitation(CITATION_FILTERS.find((option) => option === event.target.value) ?? "all")
+          }
+        >
+          {CITATION_FILTERS.map((option) => (
+            <option key={option} value={option}>
+              {t.sources.citationFilters[option]}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="select__icon" aria-hidden="true" />
+      </span>
+    </div>
+  );
+}
+
+function SelectionHint({
+  selected,
+  onClear,
+}: {
+  readonly selected: SourceRecord | undefined;
+  readonly onClear: () => void;
+}) {
+  const t = useT();
+  return (
+    <p className="register-tools__hint" role="status">
+      {selected === undefined ? (
+        t.sources.hint
+      ) : (
+        <>
+          <span className="register-tools__edge" aria-hidden="true" />
+          <span>{t.sources.hintSelected(selected.source.title, selected.linked.size)}</span>
+          <button type="button" className="link-button" onClick={onClear}>
+            {t.sources.clearSelection}
+          </button>
+        </>
+      )}
+    </p>
+  );
+}
+
+function RegisterGroups({
+  groups,
+  selected,
+  onSelect,
+  onClearFilters,
+}: {
+  readonly groups: ReturnType<typeof groupRecords>;
+  readonly selected: SourceRecord | undefined;
+  readonly onSelect: (id: string | null) => void;
+  readonly onClearFilters: () => void;
+}) {
+  const t = useT();
+  const groupLabel = (key: RegisterGroupKey, n: number) =>
+    key.kind === "month"
+      ? t.sources.monthGroup(key.year, key.month, n)
+      : t.sources.letterGroup(key.letter, n);
+  if (groups.length === 0) {
+    return (
+      <div className="panel__body">
+        <p className="empty">{t.sources.nothingFound}</p>
+        <p style={{ marginTop: 10 }}>
+          <button type="button" className="link-button" onClick={onClearFilters}>
+            {t.sources.clearFilters}
+          </button>
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="register-scroll">
+      <table className="register">
+        <caption className="sr-only">{t.sources.register}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{t.sources.columns.call}</th>
+            <th scope="col">{t.sources.columns.title}</th>
+            <th scope="col">{t.sources.columns.reading}</th>
+            <th scope="col" className="register__num">
+              {t.sources.columns.notes}
+            </th>
+            <th scope="col" className="register__num">
+              {t.sources.columns.located}
+            </th>
+            <th scope="col">{t.sources.columns.links}</th>
+            <th scope="col">{t.sources.columns.citation}</th>
+          </tr>
+        </thead>
+        {groups.map((group) => (
+          <tbody key={group.id}>
+            <tr className="register__group">
+              <th scope="rowgroup" colSpan={7}>
+                {groupLabel(group.key, group.records.length)}
+              </th>
+            </tr>
+            {group.records.map((record) => (
+              <RegisterRow
+                key={record.source.id}
+                record={record}
+                selected={selected}
+                onSelect={onSelect}
+              />
+            ))}
+          </tbody>
+        ))}
+      </table>
+    </div>
   );
 }
 
@@ -453,32 +422,13 @@ function RegisterRow({
           t.sources.located(record.located, record.notes)
         )}
       </td>
-      <td>
-        {record.linked.size === 0 ? (
-          <span className="register__none">{t.sources.standsAlone}</span>
-        ) : (
-          <button
-            type="button"
-            className="register__links"
-            aria-pressed={isSelected}
-            onClick={() => onSelect(isSelected ? null : source.id)}
-          >
-            {shared === undefined || selected === undefined ? (
-              <>
-                {t.sources.linkedSources(record.linked.size)}
-                <span className="sr-only"> {t.sources.showLinks(source.title)}</span>
-              </>
-            ) : (
-              <>
-                <span aria-hidden="true">{t.sources.shared(shared)}</span>
-                <span className="sr-only">
-                  {t.sources.sharedWith(shared, selected.source.title)}
-                </span>
-              </>
-            )}
-          </button>
-        )}
-      </td>
+      <LinksCell
+        record={record}
+        selected={selected}
+        isSelected={isSelected}
+        shared={shared}
+        onToggle={() => onSelect(isSelected ? null : source.id)}
+      />
       <td>
         {record.missing.length === 0 ? (
           <span className="register__ready">
@@ -493,5 +443,48 @@ function RegisterRow({
         )}
       </td>
     </tr>
+  );
+}
+
+function LinksCell({
+  record,
+  selected,
+  isSelected,
+  shared,
+  onToggle,
+}: {
+  readonly record: SourceRecord;
+  readonly selected: SourceRecord | undefined;
+  readonly isSelected: boolean;
+  readonly shared: number | undefined;
+  readonly onToggle: () => void;
+}) {
+  const t = useT();
+  const { source } = record;
+  return (
+    <td>
+      {record.linked.size === 0 ? (
+        <span className="register__none">{t.sources.standsAlone}</span>
+      ) : (
+        <button
+          type="button"
+          className="register__links"
+          aria-pressed={isSelected}
+          onClick={onToggle}
+        >
+          {shared === undefined || selected === undefined ? (
+            <>
+              {t.sources.linkedSources(record.linked.size)}
+              <span className="sr-only"> {t.sources.showLinks(source.title)}</span>
+            </>
+          ) : (
+            <>
+              <span aria-hidden="true">{t.sources.shared(shared)}</span>
+              <span className="sr-only">{t.sources.sharedWith(shared, selected.source.title)}</span>
+            </>
+          )}
+        </button>
+      )}
+    </td>
   );
 }

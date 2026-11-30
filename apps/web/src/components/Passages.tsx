@@ -89,14 +89,20 @@ export function PassagesLink({ source }: { readonly source: Source }) {
 const typing = (target: EventTarget) =>
   target instanceof HTMLElement && target.closest("input, textarea, button, a, select") !== null;
 
-function PassagesDesk({
-  source,
-  passages,
-}: {
-  readonly source: Source;
-  readonly passages: ReadonlyArray<BookPassage>;
-}) {
-  const t = useT();
+const nextAfter = (
+  passages: ReadonlyArray<BookPassage>,
+  ids: ReadonlyArray<string>,
+): string | null => {
+  const lastIndex = Math.max(...ids.map((id) => passages.findIndex((p) => p.id === id)));
+  return passages.slice(lastIndex + 1).find((passage) => passage.usedBy.length === 0)?.id ?? null;
+};
+
+const keyedChoice = (selected: ReadonlyArray<string>, id: string | null) => {
+  if (selected.length > 0) return selected;
+  return id === null ? [] : [id];
+};
+
+function usePassagesDesk(source: Source, passages: ReadonlyArray<BookPassage>) {
   const [selected, setSelected] = useState<ReadonlyArray<string>>([]);
   const [desk, setDesk] = useState<ReadonlyArray<string> | null>(null);
   const [deskIds, setDeskIds] = useState<PointIds | null>(null);
@@ -104,14 +110,6 @@ function PassagesDesk({
   const [band, setBand] = useState<string | null>(null);
   const addPoint = useAtomSet(addBookPassagesPointAtom, { mode: "promiseExit" });
   const { session, point } = useDeskSession(deskIds);
-
-  const shown = unusedOnly
-    ? passages.filter((passage) => passage.usedBy.length === 0 || desk?.includes(passage.id))
-    : passages;
-  const bands = bandsOf(shown);
-  const onDesk = (desk ?? []).flatMap((id) => passages.filter((passage) => passage.id === id));
-  const last = furthestPage(passages);
-  const used = passages.filter((passage) => passage.usedBy.length > 0).length;
 
   const toggle = (id: string) =>
     setSelected((now) => (now.includes(id) ? now.filter((other) => other !== id) : [...now, id]));
@@ -130,11 +128,6 @@ function PassagesDesk({
     }
   };
 
-  const nextAfter = (ids: ReadonlyArray<string>): string | null => {
-    const lastIndex = Math.max(...ids.map((id) => passages.findIndex((p) => p.id === id)));
-    return passages.slice(lastIndex + 1).find((passage) => passage.usedBy.length === 0)?.id ?? null;
-  };
-
   const ensure = async (title: string): Promise<PointIds | null> => {
     if (deskIds !== null) return deskIds;
     if (desk === null) return null;
@@ -147,32 +140,56 @@ function PassagesDesk({
     return exit.value;
   };
 
-  const onKeys = (event: KeyboardEvent<HTMLElement>) => {
-    if (typing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
-    const entry =
-      event.target instanceof HTMLElement ? event.target.closest("[data-passage]") : null;
-    const id = entry?.getAttribute("data-passage") ?? null;
-    if (event.key === "x" || event.key === "X") {
-      if (id === null || desk !== null) return;
-      event.preventDefault();
-      toggle(id);
-    }
-    if (event.key === "w" || event.key === "W") {
-      event.preventDefault();
-      openDesk(selected.length > 0 ? selected : id === null ? [] : [id]);
-    }
+  return {
+    selected,
+    desk,
+    deskIds,
+    unusedOnly,
+    setUnusedOnly,
+    band,
+    setBand,
+    session,
+    point,
+    toggle,
+    openDesk,
+    closeDesk,
+    ensure,
   };
+}
 
-  const jump = (target: PageBand) => {
-    setBand(target.key);
-    const first = target.passages[0];
-    if (first !== undefined) {
-      document.getElementById(passageElement(first.id))?.scrollIntoView({ block: "start" });
-    }
-  };
+type PassagesDeskState = ReturnType<typeof usePassagesDesk>;
 
-  const bandName = (target: PageBand) =>
-    target.pages === null ? t.passages.otherBand : t.passages.band(...target.pages);
+const deskKeys = (event: KeyboardEvent<HTMLElement>, state: PassagesDeskState) => {
+  if (typing(event.target) || event.ctrlKey || event.metaKey || event.altKey) return;
+  const entry = event.target instanceof HTMLElement ? event.target.closest("[data-passage]") : null;
+  const id = entry?.getAttribute("data-passage") ?? null;
+  if (event.key === "x" || event.key === "X") {
+    if (id === null || state.desk !== null) return;
+    event.preventDefault();
+    state.toggle(id);
+  }
+  if (event.key === "w" || event.key === "W") {
+    event.preventDefault();
+    state.openDesk(keyedChoice(state.selected, id));
+  }
+};
+
+function PassagesDesk({
+  source,
+  passages,
+}: {
+  readonly source: Source;
+  readonly passages: ReadonlyArray<BookPassage>;
+}) {
+  const t = useT();
+  const state = usePassagesDesk(source, passages);
+  const { desk } = state;
+  const shown = state.unusedOnly
+    ? passages.filter(
+        (passage) => passage.usedBy.length === 0 || desk?.includes(passage.id) === true,
+      )
+    : passages;
+  const last = furthestPage(passages);
 
   return (
     <div className="reader passages" data-desk={desk === null ? undefined : ""}>
@@ -188,32 +205,7 @@ function PassagesDesk({
       </div>
       <div className="reader__desk passages__desk">
         {desk === null ? (
-          <nav className="reader__contents" aria-label={t.passages.pages}>
-            <h2 className="contents__title">{t.passages.pages}</h2>
-            <ol className="contents__list">
-              {bands.map((target) => (
-                <li key={target.key}>
-                  <button
-                    type="button"
-                    className="contents__item passages__band"
-                    aria-current={band === target.key ? "location" : undefined}
-                    onClick={() => jump(target)}
-                  >
-                    <span className="contents__name">{bandName(target)}</span>
-                    <span className="contents__count">{target.passages.length}</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-            <label className="passages__unused">
-              <input
-                type="checkbox"
-                checked={unusedOnly}
-                onChange={(event) => setUnusedOnly(event.target.checked)}
-              />
-              {t.passages.unusedOnly}
-            </label>
-          </nav>
+          <BandNav state={state} shown={shown} />
         ) : (
           <p className="passages__fold" aria-hidden="true">
             {t.passages.pages}
@@ -221,81 +213,174 @@ function PassagesDesk({
         )}
         <div className="reader__column">
           <div className="reader__scroll">
-            <article className="reader__leaf passages__leaf" onKeyDown={onKeys}>
-              {shown.length === 0 ? (
-                <p className="empty">
-                  {unusedOnly && passages.length > 0 ? t.passages.emptyUnused : t.passages.empty}
-                </p>
-              ) : (
-                <ol className="passages__list">
-                  {shown.map((passage) => (
-                    <PassageEntry
-                      key={passage.id}
-                      source={source.id}
-                      passage={passage}
-                      selected={selected.includes(passage.id)}
-                      onDesk={desk === null ? null : desk.indexOf(passage.id)}
-                      onToggle={() => toggle(passage.id)}
-                    />
-                  ))}
-                </ol>
-              )}
-              {source.readingStep === "passages" ? (
-                <DonePassages
-                  source={source}
-                  passages={passages.length}
-                  used={used}
-                  words={wordCount(source.freeText)}
-                />
-              ) : null}
+            <article
+              className="reader__leaf passages__leaf"
+              onKeyDown={(event) => deskKeys(event, state)}
+            >
+              <PassageList state={state} source={source} passages={passages} shown={shown} />
             </article>
           </div>
           <div className="reader__foot">
-            {selected.length > 0 && desk === null ? (
-              <div className="passages__chosen" role="status">
-                <span>{t.passages.desk.meta(selected.length)}</span>
-                <button
-                  type="button"
-                  className="button button--primary button--small"
-                  aria-keyshortcuts="W"
-                  onClick={() => openDesk(selected)}
-                >
-                  {t.passages.desk.title}
-                  <kbd className="key" aria-hidden="true">
-                    {t.passages.writeKey}
-                  </kbd>
-                </button>
-              </div>
-            ) : null}
+            {state.selected.length > 0 && desk === null ? <ChosenBar state={state} /> : null}
             <PassageCapture source={source} passages={passages} />
           </div>
         </div>
         <aside className="reader__margin passages__margin">
-          {desk === null ? (
-            <Notebook
-              source={source}
-              passages={passages.length}
-              pendingNotes={null}
-              title={t.reading.freeText}
-              hint={t.passages.freeTextHint}
-              foot={t.passages.marginRule}
-            />
-          ) : (
-            <DeskPanel count={onDesk.length}>
-              <PassageNote
-                cites={onDesk.map(({ id, page, words }) => ({ id, page, words }))}
-                ids={deskIds}
-                session={session}
-                point={point}
-                ensure={ensure}
-                onSaved={() => closeDesk(nextAfter(desk))}
-                onClose={() => closeDesk(null)}
-              />
-            </DeskPanel>
-          )}
+          <DeskMargin state={state} source={source} passages={passages} />
         </aside>
       </div>
     </div>
+  );
+}
+
+function BandNav({
+  state,
+  shown,
+}: {
+  readonly state: PassagesDeskState;
+  readonly shown: ReadonlyArray<BookPassage>;
+}) {
+  const t = useT();
+  const jump = (target: PageBand) => {
+    state.setBand(target.key);
+    const first = target.passages[0];
+    if (first !== undefined) {
+      document.getElementById(passageElement(first.id))?.scrollIntoView({ block: "start" });
+    }
+  };
+  const bandName = (target: PageBand) =>
+    target.pages === null ? t.passages.otherBand : t.passages.band(...target.pages);
+  return (
+    <nav className="reader__contents" aria-label={t.passages.pages}>
+      <h2 className="contents__title">{t.passages.pages}</h2>
+      <ol className="contents__list">
+        {bandsOf(shown).map((target) => (
+          <li key={target.key}>
+            <button
+              type="button"
+              className="contents__item passages__band"
+              aria-current={state.band === target.key ? "location" : undefined}
+              onClick={() => jump(target)}
+            >
+              <span className="contents__name">{bandName(target)}</span>
+              <span className="contents__count">{target.passages.length}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <label className="passages__unused">
+        <input
+          type="checkbox"
+          checked={state.unusedOnly}
+          onChange={(event) => state.setUnusedOnly(event.target.checked)}
+        />
+        {t.passages.unusedOnly}
+      </label>
+    </nav>
+  );
+}
+
+function PassageList({
+  state,
+  source,
+  passages,
+  shown,
+}: {
+  readonly state: PassagesDeskState;
+  readonly source: Source;
+  readonly passages: ReadonlyArray<BookPassage>;
+  readonly shown: ReadonlyArray<BookPassage>;
+}) {
+  const t = useT();
+  const { desk } = state;
+  return (
+    <>
+      {shown.length === 0 ? (
+        <p className="empty">
+          {state.unusedOnly && passages.length > 0 ? t.passages.emptyUnused : t.passages.empty}
+        </p>
+      ) : (
+        <ol className="passages__list">
+          {shown.map((passage) => (
+            <PassageEntry
+              key={passage.id}
+              source={source.id}
+              passage={passage}
+              selected={state.selected.includes(passage.id)}
+              onDesk={desk === null ? null : desk.indexOf(passage.id)}
+              onToggle={() => state.toggle(passage.id)}
+            />
+          ))}
+        </ol>
+      )}
+      {source.readingStep === "passages" ? (
+        <DonePassages
+          source={source}
+          passages={passages.length}
+          used={passages.filter((passage) => passage.usedBy.length > 0).length}
+          words={wordCount(source.freeText)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function ChosenBar({ state }: { readonly state: PassagesDeskState }) {
+  const t = useT();
+  return (
+    <div className="passages__chosen" role="status">
+      <span>{t.passages.desk.meta(state.selected.length)}</span>
+      <button
+        type="button"
+        className="button button--primary button--small"
+        aria-keyshortcuts="W"
+        onClick={() => state.openDesk(state.selected)}
+      >
+        {t.passages.desk.title}
+        <kbd className="key" aria-hidden="true">
+          {t.passages.writeKey}
+        </kbd>
+      </button>
+    </div>
+  );
+}
+
+function DeskMargin({
+  state,
+  source,
+  passages,
+}: {
+  readonly state: PassagesDeskState;
+  readonly source: Source;
+  readonly passages: ReadonlyArray<BookPassage>;
+}) {
+  const t = useT();
+  const { desk } = state;
+  if (desk === null) {
+    return (
+      <Notebook
+        source={source}
+        passages={passages.length}
+        pendingNotes={null}
+        title={t.reading.freeText}
+        hint={t.passages.freeTextHint}
+        foot={t.passages.marginRule}
+      />
+    );
+  }
+  const onDesk = desk.flatMap((id) => passages.filter((passage) => passage.id === id));
+  return (
+    <DeskPanel count={onDesk.length}>
+      <PassageNote
+        cites={onDesk.map(({ id, page, words }) => ({ id, page, words }))}
+        ids={state.deskIds}
+        session={state.session}
+        point={state.point}
+        ensure={state.ensure}
+        onSaved={() => state.closeDesk(nextAfter(passages, desk))}
+        onClose={() => state.closeDesk(null)}
+      />
+    </DeskPanel>
   );
 }
 

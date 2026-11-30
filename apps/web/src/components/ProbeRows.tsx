@@ -51,9 +51,9 @@ export const rowsOf = (entries: ReadonlyArray<SessionEntry>): ReadonlyArray<Row>
   for (const entry of entries) {
     const last = rows.at(-1);
     if (entry._tag === "ToolUse") {
-      if (last?.kind === "tools")
+      if (last?.kind === "tools") {
         rows[rows.length - 1] = { kind: "tools", uses: [...last.uses, entry] };
-      else rows.push({ kind: "tools", uses: [entry] });
+      } else rows.push({ kind: "tools", uses: [entry] });
     } else if (entry._tag === "ProbeAnswer") {
       rows.push({
         kind: "answer",
@@ -86,51 +86,205 @@ export function ProbeRow({
   const { session, onDispute } = context;
   const dispute = (question: number) =>
     onDispute === null || session.working ? undefined : () => onDispute(question);
-  switch (row.kind) {
-    case "tools":
-      return (
-        <li className="probe__row" ref={follow}>
-          <div className="probe__main">
-            <ToolUses uses={row.uses} />
-          </div>
-        </li>
-      );
-    case "answer":
-      return (
-        <li className="probe__row" ref={follow}>
-          <div className="probe__main">
-            <AnswerView
-              answer={row.answer}
-              question={questionOf(session.entries, row.answer.question)}
-              quote={row.judgment?.quote ?? null}
-            />
-          </div>
-          {row.judgment === undefined ? null : (
-            <Judgment
-              judgment={row.judgment}
-              answer={row.answer}
-              onDispute={dispute(row.answer.question)}
-            />
-          )}
-        </li>
-      );
-    case "judged-again":
-      return (
-        <li className="probe__row" ref={follow}>
-          <div className="probe__main">
-            <p className="probe__again">{t.probe.judgedAgainOf(row.judgment.question)}</p>
-          </div>
+  if (row.kind === "tools") {
+    return (
+      <li className="probe__row" ref={follow}>
+        <div className="probe__main">
+          <ToolUses uses={row.uses} />
+        </div>
+      </li>
+    );
+  }
+  if (row.kind === "answer") {
+    return (
+      <li className="probe__row" ref={follow}>
+        <div className="probe__main">
+          <AnswerView
+            answer={row.answer}
+            question={questionOf(session.entries, row.answer.question)}
+            quote={row.judgment?.quote ?? null}
+          />
+        </div>
+        {row.judgment === undefined ? null : (
           <Judgment
             judgment={row.judgment}
-            answer={answerOf(session.entries, row.judgment.question)}
-            again
-            onDispute={dispute(row.judgment.question)}
+            answer={row.answer}
+            onDispute={dispute(row.answer.question)}
           />
-        </li>
-      );
-    case "entry":
-      return <EntryRow entry={row.entry} context={context} follow={follow} />;
+        )}
+      </li>
+    );
   }
+  if (row.kind === "judged-again") {
+    return (
+      <li className="probe__row" ref={follow}>
+        <div className="probe__main">
+          <p className="probe__again">{t.probe.judgedAgainOf(row.judgment.question)}</p>
+        </div>
+        <Judgment
+          judgment={row.judgment}
+          answer={answerOf(session.entries, row.judgment.question)}
+          again
+          onDispute={dispute(row.judgment.question)}
+        />
+      </li>
+    );
+  }
+  return <EntryRow entry={row.entry} context={context} follow={follow} />;
+}
+
+interface Shown<T extends SessionEntry["_tag"]> {
+  readonly entry: Entry<T>;
+  readonly context: RowContext;
+  readonly follow: Follow;
+}
+
+function QuestionRow({ entry, context, follow }: Shown<"ProbeQuestion">) {
+  const t = useT();
+  const { session, draft, open } = context;
+  return (
+    <li className="probe__row" ref={follow}>
+      <div className="probe__main probe__question">
+        <p className="probe__who">
+          {t.session.ai} <span className="probe__qn">{t.probe.question(entry.number)}</span>
+          <span className="probe__topic">
+            {entry.topic}
+            {entry.again === null ? null : ` · ${t.probe.again(entry.again)}`}
+            {entry.paragraph === undefined
+              ? null
+              : ` · ${t.reader.probe.onParagraph(entry.paragraph)}`}
+          </span>
+        </p>
+        <p className="probe__ask">
+          <span className="sr-only">{t.probe.questionLabel(entry.number)}: </span>
+          {entry.text}
+        </p>
+        <ChoiceOptions
+          question={entry}
+          answer={answerOf(session.entries, entry.number)}
+          draft={open?.number === entry.number ? draft : null}
+          disabled={session.working || draft.talk !== null}
+        />
+      </div>
+    </li>
+  );
+}
+
+function HintRow({ entry, follow }: Shown<"ProbeHint">) {
+  const t = useT();
+  return (
+    <li className="probe__row" ref={follow}>
+      <div
+        className="probe__main ai-text probe__hint"
+        data-scope="paragraphs"
+        role="group"
+        aria-label={t.probe.hintGloss(entry.question)}
+      >
+        <p className="ai-text__gloss">{t.probe.hintGloss(entry.question)}</p>
+        <MessageText text={entry.text} points={[]} onPoint={undefined} />
+      </div>
+    </li>
+  );
+}
+
+function LineRow({
+  className,
+  text,
+  follow,
+}: {
+  readonly className: string;
+  readonly text: string;
+  readonly follow: Follow;
+}) {
+  return (
+    <li className="probe__row" ref={follow}>
+      <div className="probe__main">
+        <p className={className}>{text}</p>
+      </div>
+    </li>
+  );
+}
+
+function PlanRow({ entry, follow }: Shown<"ProbePlan">) {
+  const t = useT();
+  return (
+    <li className="probe__row" ref={follow}>
+      <div className="probe__main">
+        <p className="probe__planned">
+          <span className="probe__part">{t.probe.planned}</span>
+          <span>{entry.topics.join(" · ")}</span>
+        </p>
+      </div>
+    </li>
+  );
+}
+
+function TaughtRow({ entry, context, follow }: Shown<"ProbeTaught">) {
+  const t = useT();
+  return (
+    <li className="probe__row" ref={follow}>
+      <div
+        className="probe__main ai-text probe__taught"
+        data-scope="part"
+        role="group"
+        aria-label={entry.kind === "gap" ? t.probe.taught(entry.question) : t.probe.intro}
+      >
+        <p className="ai-text__gloss">
+          {entry.kind === "gap" ? t.probe.taught(entry.question) : t.probe.intro}
+          <span className="probe__taught-topic"> · {entry.topic}</span>
+        </p>
+        <MessageText text={entry.text} points={[]} onPoint={undefined} />
+        <p className="probe__check">
+          <BookOpen className="probe__icon" aria-hidden="true" />
+          {entry.paragraph === undefined ? (
+            t.probe.checkCopy
+          ) : (
+            <Link
+              to="/sources/$sourceId"
+              params={{ sourceId: context.session.subject }}
+              search={{ text: 1, p: entry.paragraph }}
+            >
+              {t.reader.margin.fromText(entry.paragraph)}
+            </Link>
+          )}
+        </p>
+      </div>
+    </li>
+  );
+}
+
+function FocusRow({ entry, context, follow }: Shown<"ProbeFocus">) {
+  const t = useT();
+  return (
+    <li className="probe__row" ref={follow}>
+      <div className="probe__main you probe__focus">
+        <p className="you__who">{t.reader.probe.focus(entry.paragraph)}</p>
+        <blockquote className="probe__focus-quote">
+          <Link
+            to="/sources/$sourceId"
+            params={{ sourceId: context.session.subject }}
+            search={{ text: 1, p: entry.paragraph }}
+          >
+            {entry.text}
+          </Link>
+        </blockquote>
+      </div>
+    </li>
+  );
+}
+
+function UserRow({ entry, follow }: Shown<"UserMessage">) {
+  const t = useT();
+  return (
+    <li className="probe__row" ref={follow}>
+      <div className="probe__main you">
+        <p className="you__who">
+          {t.probe.you(entry.question === undefined ? null : t.probe.question(entry.question))}
+        </p>
+        <p className="you__text">{entry.text}</p>
+      </div>
+    </li>
+  );
 }
 
 function EntryRow({
@@ -143,152 +297,52 @@ function EntryRow({
   readonly follow: Follow;
 }) {
   const t = useT();
-  const { session, draft, open } = context;
   switch (entry._tag) {
     case "ProbeQuestion":
-      return (
-        <li className="probe__row" ref={follow}>
-          <div className="probe__main probe__question">
-            <p className="probe__who">
-              {t.session.ai} <span className="probe__qn">{t.probe.question(entry.number)}</span>
-              <span className="probe__topic">
-                {entry.topic}
-                {entry.again === null ? null : ` · ${t.probe.again(entry.again)}`}
-                {entry.paragraph === undefined
-                  ? null
-                  : ` · ${t.reader.probe.onParagraph(entry.paragraph)}`}
-              </span>
-            </p>
-            <p className="probe__ask">
-              <span className="sr-only">{t.probe.questionLabel(entry.number)}: </span>
-              {entry.text}
-            </p>
-            <ChoiceOptions
-              question={entry}
-              answer={answerOf(session.entries, entry.number)}
-              draft={open?.number === entry.number ? draft : null}
-              disabled={session.working || draft.talk !== null}
-            />
-          </div>
-        </li>
-      );
+      return <QuestionRow entry={entry} context={context} follow={follow} />;
     case "ProbeHint":
-      return (
-        <li className="probe__row" ref={follow}>
-          <div
-            className="probe__main ai-text probe__hint"
-            data-scope="paragraphs"
-            role="group"
-            aria-label={t.probe.hintGloss(entry.question)}
-          >
-            <p className="ai-text__gloss">{t.probe.hintGloss(entry.question)}</p>
-            <MessageText text={entry.text} points={[]} onPoint={undefined} />
-          </div>
-        </li>
-      );
+      return <HintRow entry={entry} context={context} follow={follow} />;
     case "ProbeHintAsked":
-      return (
-        <li className="probe__row" ref={follow}>
-          <div className="probe__main">
-            <p className="probe__teach-me">{t.probe.hintAsked}</p>
-          </div>
-        </li>
-      );
+      return <LineRow className="probe__teach-me" text={t.probe.hintAsked} follow={follow} />;
     case "ProbePlan":
-      return (
-        <li className="probe__row" ref={follow}>
-          <div className="probe__main">
-            <p className="probe__planned">
-              <span className="probe__part">{t.probe.planned}</span>
-              <span>{entry.topics.join(" · ")}</span>
-            </p>
-          </div>
-        </li>
-      );
+      return <PlanRow entry={entry} context={context} follow={follow} />;
     case "ProbeTaught":
-      return (
-        <li className="probe__row" ref={follow}>
-          <div
-            className="probe__main ai-text probe__taught"
-            data-scope="part"
-            role="group"
-            aria-label={entry.kind === "gap" ? t.probe.taught(entry.question) : t.probe.intro}
-          >
-            <p className="ai-text__gloss">
-              {entry.kind === "gap" ? t.probe.taught(entry.question) : t.probe.intro}
-              <span className="probe__taught-topic"> · {entry.topic}</span>
-            </p>
-            <MessageText text={entry.text} points={[]} onPoint={undefined} />
-            <p className="probe__check">
-              <BookOpen className="probe__icon" aria-hidden="true" />
-              {entry.paragraph === undefined ? (
-                t.probe.checkCopy
-              ) : (
-                <Link
-                  to="/sources/$sourceId"
-                  params={{ sourceId: session.subject }}
-                  search={{ text: 1, p: entry.paragraph }}
-                >
-                  {t.reader.margin.fromText(entry.paragraph)}
-                </Link>
-              )}
-            </p>
-          </div>
-        </li>
-      );
+      return <TaughtRow entry={entry} context={context} follow={follow} />;
     case "ProbeFocus":
-      return (
-        <li className="probe__row" ref={follow}>
-          <div className="probe__main you probe__focus">
-            <p className="you__who">{t.reader.probe.focus(entry.paragraph)}</p>
-            <blockquote className="probe__focus-quote">
-              <Link
-                to="/sources/$sourceId"
-                params={{ sourceId: session.subject }}
-                search={{ text: 1, p: entry.paragraph }}
-              >
-                {entry.text}
-              </Link>
-            </blockquote>
-          </div>
-        </li>
-      );
+      return <FocusRow entry={entry} context={context} follow={follow} />;
     case "ProbeFocusDone":
       return entry.paragraph === 0 ? null : (
-        <li className="probe__row" ref={follow}>
-          <div className="probe__main">
-            <p className="probe__covered">{t.reader.probe.focusDone(entry.paragraph)}</p>
-          </div>
-        </li>
+        <LineRow
+          className="probe__covered"
+          text={t.reader.probe.focusDone(entry.paragraph)}
+          follow={follow}
+        />
       );
     case "ProbeCovered":
-      return (
-        <li className="probe__row" ref={follow}>
-          <div className="probe__main">
-            <p className="probe__covered">{t.probe.covered}</p>
-          </div>
-        </li>
-      );
+      return <LineRow className="probe__covered" text={t.probe.covered} follow={follow} />;
     case "AiMessage":
     case "Thinking":
       return (
         <li className="probe__row" ref={follow}>
           <div className="probe__main probe__say">
-            <AiStep entry={entry} session={session} points={[]} onPoint={undefined} />
+            <AiStep entry={entry} session={context.session} points={[]} onPoint={undefined} />
           </div>
         </li>
       );
     case "UserMessage":
-      return (
-        <li className="probe__row" ref={follow}>
-          <div className="probe__main you">
-            <p className="you__who">
-              {t.probe.you(entry.question === undefined ? null : t.probe.question(entry.question))}
-            </p>
-            <p className="you__text">{entry.text}</p>
-          </div>
-        </li>
-      );
+      return <UserRow entry={entry} context={context} follow={follow} />;
+    case "CardProposals":
+    case "FoundPages":
+    case "Passage":
+    case "Points":
+    case "ProbeAnswer":
+    case "ProbeFinished":
+    case "ProbeJudgment":
+    case "ReadingListStart":
+    case "ResearchLinks":
+    case "ResearchStart":
+    case "ToolUse":
+    case "WebSearchOff":
     default:
       return null;
   }
@@ -357,19 +411,17 @@ export function AnswerView({
   );
 }
 
-const reasoningTone = (verdict: ReasoningVerdict) =>
-  verdict === "sound" ? "good" : verdict === "none" ? "none" : "gap";
+const reasoningTone = (verdict: ReasoningVerdict): "good" | "none" | "gap" => {
+  if (verdict === "sound") return "good";
+  return verdict === "none" ? "none" : "gap";
+};
 const resultTone = (verdict: ResultVerdict) => (verdict === "right" ? "good" : "gap");
 
+const VERDICT_ICONS = { good: Check, gap: TriangleAlert, none: Minus } as const;
+
 export function VerdictIcon({ tone }: { readonly tone: "good" | "gap" | "none" }) {
-  switch (tone) {
-    case "good":
-      return <Check className="verdict__icon" aria-hidden="true" />;
-    case "gap":
-      return <TriangleAlert className="verdict__icon" aria-hidden="true" />;
-    case "none":
-      return <Minus className="verdict__icon" aria-hidden="true" />;
-  }
+  const Icon = VERDICT_ICONS[tone];
+  return <Icon className="verdict__icon" aria-hidden="true" />;
 }
 
 export function Judgment({

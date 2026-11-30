@@ -58,54 +58,88 @@ export function VideoFields({
         inputRef={linkRef}
         wide
       />
-      <div className="field field--wide">
-        <span className="field__label">{t.course.videoFile}</span>
-        <input
-          ref={fileRef}
-          type="file"
-          className="sr-only"
-          tabIndex={-1}
-          aria-hidden="true"
-          accept={ACCEPT}
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0] ?? null;
-            event.currentTarget.value = "";
-            if (file !== null) onChange({ ...draft, file, keepFile: false });
-          }}
-        />
-        <div className="video-fields__file">
-          <Film className="video-fields__icon" aria-hidden="true" />
-          <span className="video-fields__name">{shownFile ?? t.course.noVideoFile}</span>
+      <VideoFileField
+        draft={draft}
+        shownFile={shownFile}
+        fileError={fileError}
+        disabled={disabled}
+        parts={{ fileRef, hintId, errorId }}
+        onChange={onChange}
+      />
+    </div>
+  );
+}
+
+interface VideoFileFieldProps {
+  readonly draft: VideoDraft;
+  readonly shownFile: string | null;
+  readonly fileError: boolean;
+  readonly disabled: boolean;
+  readonly parts: {
+    readonly fileRef: RefObject<HTMLInputElement | null>;
+    readonly hintId: string;
+    readonly errorId: string;
+  };
+  readonly onChange: (draft: VideoDraft) => void;
+}
+
+function VideoFileField({
+  draft,
+  shownFile,
+  fileError,
+  disabled,
+  parts: { fileRef, hintId, errorId },
+  onChange,
+}: VideoFileFieldProps) {
+  const t = useT();
+  return (
+    <div className="field field--wide">
+      <span className="field__label">{t.course.videoFile}</span>
+      <input
+        ref={fileRef}
+        type="file"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        accept={ACCEPT}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0] ?? null;
+          event.currentTarget.value = "";
+          if (file !== null) onChange({ ...draft, file, keepFile: false });
+        }}
+      />
+      <div className="video-fields__file">
+        <Film className="video-fields__icon" aria-hidden="true" />
+        <span className="video-fields__name">{shownFile ?? t.course.noVideoFile}</span>
+        <button
+          type="button"
+          className="button button--small"
+          disabled={disabled}
+          aria-describedby={`${hintId}${fileError ? ` ${errorId}` : ""}`}
+          onClick={() => fileRef.current?.click()}
+        >
+          {t.course.chooseVideo}
+        </button>
+        {shownFile === null ? null : (
           <button
             type="button"
-            className="button button--small"
+            className="button button--small button--quiet"
             disabled={disabled}
-            aria-describedby={`${hintId}${fileError ? ` ${errorId}` : ""}`}
-            onClick={() => fileRef.current?.click()}
+            onClick={() => onChange({ ...draft, file: null, keepFile: false })}
           >
-            {t.course.chooseVideo}
+            {t.course.removeVideoFile}
           </button>
-          {shownFile === null ? null : (
-            <button
-              type="button"
-              className="button button--small button--quiet"
-              disabled={disabled}
-              onClick={() => onChange({ ...draft, file: null, keepFile: false })}
-            >
-              {t.course.removeVideoFile}
-            </button>
-          )}
-        </div>
-        <p className="field__hint" id={hintId}>
-          {t.course.videoFileHint}
-        </p>
-        {fileError ? (
-          <p className="field__error" id={errorId}>
-            <CircleAlert className="field__error-icon" aria-hidden="true" />
-            {t.course.videoFileBad}
-          </p>
-        ) : null}
+        )}
       </div>
+      <p className="field__hint" id={hintId}>
+        {t.course.videoFileHint}
+      </p>
+      {fileError ? (
+        <p className="field__error" id={errorId}>
+          <CircleAlert className="field__error-icon" aria-hidden="true" />
+          {t.course.videoFileBad}
+        </p>
+      ) : null}
     </div>
   );
 }

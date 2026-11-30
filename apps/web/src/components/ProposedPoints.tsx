@@ -8,6 +8,22 @@ import { dropPointAtom, keepPointAtom } from "../state/sessions.ts";
 import { PointRow } from "./PointRow.tsx";
 import { Notice } from "./ui.tsx";
 
+function usePointDecisions(session: Session) {
+  const [failed, setFailed] = useState(false);
+  const keep = useAtomSet(keepPointAtom, { mode: "promiseExit" });
+  const drop = useAtomSet(dropPointAtom, { mode: "promiseExit" });
+  const decide = async (run: () => Promise<Exit.Exit<unknown, unknown>>, then?: () => void) => {
+    const exit = await run();
+    setFailed(Exit.isFailure(exit));
+    if (Exit.isSuccess(exit)) then?.();
+  };
+  const keepPoint = (point: Point, then: () => void) =>
+    decide(() => keep({ payload: { id: session.id, point: point.id, title: point.title } }), then);
+  const dropPoint = (point: Point) =>
+    decide(() => drop({ payload: { id: session.id, point: point.id } }));
+  return { failed, keepPoint, dropPoint };
+}
+
 export function ProposedPoints({
   session,
   points,
@@ -25,14 +41,7 @@ export function ProposedPoints({
 }) {
   const t = useT();
   const glossId = useId();
-  const [failed, setFailed] = useState(false);
-  const keep = useAtomSet(keepPointAtom, { mode: "promiseExit" });
-  const drop = useAtomSet(dropPointAtom, { mode: "promiseExit" });
-  const decide = async (run: () => Promise<Exit.Exit<unknown, unknown>>, then?: () => void) => {
-    const exit = await run();
-    setFailed(Exit.isFailure(exit));
-    if (Exit.isSuccess(exit)) then?.();
-  };
+  const { failed, keepPoint, dropPoint } = usePointDecisions(session);
   return (
     <div className="points__group">
       <div className="ai-text" data-scope="paragraphs" role="group" aria-labelledby={glossId}>
@@ -45,13 +54,7 @@ export function ProposedPoints({
               <button
                 type="button"
                 className="button button--small"
-                onClick={() =>
-                  decide(
-                    () =>
-                      keep({ payload: { id: session.id, point: point.id, title: point.title } }),
-                    () => onKept(point.id),
-                  )
-                }
+                onClick={() => void keepPoint(point, () => onKept(point.id))}
               >
                 {t.extraction.keep}
               </button>
@@ -65,7 +68,7 @@ export function ProposedPoints({
               <button
                 type="button"
                 className="button button--quiet button--small"
-                onClick={() => decide(() => drop({ payload: { id: session.id, point: point.id } }))}
+                onClick={() => void dropPoint(point)}
               >
                 {t.extraction.drop}
               </button>

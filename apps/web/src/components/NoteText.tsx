@@ -21,54 +21,62 @@ export function NoteText({
   readonly renderLink: (part: WikilinkPart) => ReactNode;
 }) {
   const inline = (parts: ReadonlyArray<Inline>) =>
-    parts.map((part) =>
-      part.kind === "text" ? (
-        part.text
-      ) : part.kind === "note" ? (
-        <sup key={part.at} className="note-ref">
-          {part.label}
-        </sup>
-      ) : part.kind === "code" ? (
-        <code key={part.at} className="note-code">
-          {part.text}
-        </code>
-      ) : (
-        renderLink(part)
-      ),
-    );
+    parts.map((part) => inlinePart(part, renderLink));
   const render = (block: Block): ReactNode => {
-    switch (block.kind) {
-      case "paragraph":
-        return <p key={block.at}>{inline(block.inlines)}</p>;
-      case "list":
-        return (
-          <ul key={block.at}>
-            {block.items.map((item) => (
-              <li key={item.at}>{inline(item.inlines)}</li>
-            ))}
-          </ul>
-        );
-      case "heading": {
-        const Tag = block.level === 1 ? "h4" : block.level === 2 ? "h5" : "h6";
-        return (
-          <Tag key={block.at} className="graph__heading">
-            {inline(block.inlines)}
-          </Tag>
-        );
-      }
-      case "code":
-        return <CodeBlock key={block.at} lang={block.lang} text={block.text} />;
-      case "ai":
-        return (
-          <AiText key={block.at} scope={block.scope} count={block.blocks.length}>
-            {block.heading === null ? null : render(block.heading)}
-            {block.blocks.map(render)}
-          </AiText>
-        );
+    if (block.kind === "paragraph") return <p key={block.at}>{inline(block.inlines)}</p>;
+    if (block.kind === "list") {
+      return (
+        <ul key={block.at}>
+          {block.items.map((item) => (
+            <li key={item.at}>{inline(item.inlines)}</li>
+          ))}
+        </ul>
+      );
     }
+    if (block.kind === "heading") {
+      const Tag = headingTag(block.level);
+      return (
+        <Tag key={block.at} className="graph__heading">
+          {inline(block.inlines)}
+        </Tag>
+      );
+    }
+    if (block.kind === "code") {
+      return <CodeBlock key={block.at} lang={block.lang} text={block.text} />;
+    }
+    return (
+      <AiText key={block.at} scope={block.scope} count={block.blocks.length}>
+        {block.heading === null ? null : render(block.heading)}
+        {block.blocks.map(render)}
+      </AiText>
+    );
   };
   return <div className="graph__text">{parseNoteText(markdown, aiText).map(render)}</div>;
 }
+
+const inlinePart = (part: Inline, renderLink: (part: WikilinkPart) => ReactNode): ReactNode => {
+  if (part.kind === "text") return part.text;
+  if (part.kind === "note") {
+    return (
+      <sup key={part.at} className="note-ref">
+        {part.label}
+      </sup>
+    );
+  }
+  if (part.kind === "code") {
+    return (
+      <code key={part.at} className="note-code">
+        {part.text}
+      </code>
+    );
+  }
+  return renderLink(part);
+};
+
+const headingTag = (level: number) => {
+  if (level === 1) return "h4";
+  return level === 2 ? "h5" : "h6";
+};
 
 export function AiText({
   scope,
@@ -93,6 +101,15 @@ export function AiText({
       {note === undefined ? null : ` · ${note}`}
     </p>
   );
+  const head =
+    action === undefined ? (
+      gloss
+    ) : (
+      <div className="ai-text__head">
+        {gloss}
+        {action}
+      </div>
+    );
   return (
     <div
       className={marked ? "ai-text" : undefined}
@@ -100,16 +117,7 @@ export function AiText({
       role={marked ? "group" : undefined}
       aria-labelledby={marked ? glossId : undefined}
     >
-      {marked ? (
-        action === undefined ? (
-          gloss
-        ) : (
-          <div className="ai-text__head">
-            {gloss}
-            {action}
-          </div>
-        )
-      ) : null}
+      {marked ? head : null}
       {children}
     </div>
   );

@@ -27,7 +27,7 @@ function PlanNoticeDialog() {
       className="dialog"
       aria-labelledby={titleId}
       ref={(node) => {
-        if (node && !node.open) node.showModal();
+        if (node !== null && !node.open) node.showModal();
       }}
       onCancel={() => dismiss({ payload: undefined })}
     >

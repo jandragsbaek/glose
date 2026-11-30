@@ -25,7 +25,7 @@ export const readFrontmatter = (markdown: string): Frontmatter => {
     }
     const pair = /^([A-Za-z][\w -]*?):\s*(.*)$/.exec(line);
     if (pair === null) continue;
-    const key = pair[1]!.trim().toLowerCase();
+    const key = (pair[1] ?? "").trim().toLowerCase();
     const value = (pair[2] ?? "").trim();
     if (value === "") {
       out[key] = [];
@@ -68,10 +68,11 @@ const all = (data: Frontmatter, keys: ReadonlyArray<string>): ReadonlyArray<stri
 export const splitName = (name: string): { readonly family: string; readonly given: string } => {
   const clean = name.replace(/\s+/g, " ").trim();
   const comma = /^([^,]+),\s*(.+)$/.exec(clean);
-  if (comma !== null) return { family: comma[1]!.trim(), given: comma[2]!.trim() };
+  if (comma !== null) return { family: (comma[1] ?? "").trim(), given: (comma[2] ?? "").trim() };
   const words = clean.split(" ");
-  if (words.length === 1) return { family: clean, given: "" };
-  return { family: words.at(-1)!, given: words.slice(0, -1).join(" ") };
+  const family = words.at(-1);
+  if (words.length === 1 || family === undefined) return { family: clean, given: "" };
+  return { family, given: words.slice(0, -1).join(" ") };
 };
 
 export interface FoundDetails {

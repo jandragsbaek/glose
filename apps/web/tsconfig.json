@@ -1,5 +1,5 @@
 {
-  "extends": "../../tsconfig.base.json",
+  "extends": "../../tsconfig.tiger-style.json",
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "Bundler",

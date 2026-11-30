@@ -4,6 +4,7 @@ import {
   probeFindings,
   type Session,
   type Source,
+  type TopicFinding,
   type TopicState,
 } from "@glose/contracts";
 import * as Exit from "effect/Exit";
@@ -25,12 +26,32 @@ const STATE_ORDER: ReadonlyArray<TopicState> = [
   "not-asked",
 ];
 
-const toneOf = (state: TopicState) =>
-  state === "known" || state === "known-after-teaching"
-    ? "good"
-    : state === "asking" || state === "not-asked" || state === "unconfirmed"
-      ? "none"
-      : "gap";
+const toneOf = (state: TopicState): "good" | "none" | "gap" => {
+  if (state === "known" || state === "known-after-teaching") return "good";
+  return state === "asking" || state === "not-asked" || state === "unconfirmed" ? "none" : "gap";
+};
+
+function FindingsList({ findings }: { readonly findings: ReadonlyArray<TopicFinding> }) {
+  const t = useT();
+  return (
+    <dl className="probe__found-list">
+      {STATE_ORDER.map((state) => {
+        const topics = findings.filter((finding) => finding.state === state);
+        if (topics.length === 0) return null;
+        const tone = toneOf(state);
+        return (
+          <div key={state} className="verdict" data-tone={tone}>
+            <VerdictIcon tone={tone} />
+            <div>
+              <dt className="verdict__name">{t.probe.states[state]}</dt>
+              <dd className="verdict__why">{topics.map((finding) => finding.topic).join(" · ")}</dd>
+            </div>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
 
 export function Findings({
   session,
@@ -73,24 +94,7 @@ export function Findings({
       {findings.length === 0 ? (
         <p className="empty">{t.probe.foundEmpty}</p>
       ) : (
-        <dl className="probe__found-list">
-          {STATE_ORDER.map((state) => {
-            const topics = findings.filter((finding) => finding.state === state);
-            if (topics.length === 0) return null;
-            const tone = toneOf(state);
-            return (
-              <div key={state} className="verdict" data-tone={tone}>
-                <VerdictIcon tone={tone} />
-                <div>
-                  <dt className="verdict__name">{t.probe.states[state]}</dt>
-                  <dd className="verdict__why">
-                    {topics.map((finding) => finding.topic).join(" · ")}
-                  </dd>
-                </div>
-              </div>
-            );
-          })}
-        </dl>
+        <FindingsList findings={findings} />
       )}
       <p className="field__hint">{t.probe.keptIn(`Probes/${source.id}.md`)}</p>
       {source.readingStep === "probe" ? (
@@ -101,7 +105,12 @@ export function Findings({
             </Notice>
           ) : null}
           <div className="button-row">
-            <button type="button" className="button button--primary" disabled={busy} onClick={go}>
+            <button
+              type="button"
+              className="button button--primary"
+              disabled={busy}
+              onClick={() => void go()}
+            >
               {next === "extraction" ? t.probe.continueExtraction : t.probe.doneRead(source.title)}
             </button>
             <span className="status">

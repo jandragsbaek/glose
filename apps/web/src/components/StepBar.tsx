@@ -56,7 +56,7 @@ export function StepBar({
           <li
             key={step}
             className="step"
-            data-state={done ? "done" : index === position ? "current" : "next"}
+            data-state={stateOf(index, position)}
             aria-current={index === position ? "step" : undefined}
           >
             <span className="step__name">
@@ -79,4 +79,10 @@ export function StepBar({
       })}
     </ol>
   );
+}
+
+function stateOf(index: number, position: number) {
+  if (index < position) return "done";
+  if (index === position) return "current";
+  return "next";
 }
