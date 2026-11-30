@@ -155,7 +155,7 @@ const setUpOn = Effect.fn("testkit.setUpOn")(function* (webPages: Layer.Layer<We
   const bodies = () =>
     fake.requests
       .filter((request) => request.url === RESPONSES && !isChecks(request.body))
-      .map((request) => JSON.parse(request.body) as Body);
+      .map((request): Body => JSON.parse(request.body));
   return { fake, layer, vaultFolder, sourceId, bodies };
 });
 

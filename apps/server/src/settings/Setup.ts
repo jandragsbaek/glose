@@ -53,7 +53,7 @@ export const make = Effect.gen(function* () {
   const clone = Effect.fn("Setup.clone")(function* (url: string, folder: string) {
     if (url === "") return yield* new VaultRemoteUnavailable({ reason: "unreachable" });
     const made = yield* vaultFolders.prepareEmpty(folder);
-    yield* git
+    return yield* git
       .run(homeDir, ["clone", "--quiet", "--", url, folder], yield* network(CLONE_TIMEOUT_MS))
       .pipe(
         Effect.tapError((error) => Effect.logWarning("Glose could not copy the Vault", error)),
@@ -63,13 +63,15 @@ export const make = Effect.gen(function* () {
             ? fs.remove(folder, { recursive: true, force: true }).pipe(Effect.ignore)
             : Effect.void,
         ),
+        Effect.asVoid,
       );
   });
 
   return Setup.of({
     complete: Effect.fn("Setup.complete")(function* ({ language, vaultFolder, action, remote }) {
-      if (action !== "clone")
+      if (action !== "clone") {
         return yield* settings.completeSetup({ language, vaultFolder, action });
+      }
       const folder = vaultFolder.trim();
       yield* clone(remote?.trim() ?? "", folder);
       return yield* settings.completeSetup({ language, vaultFolder: folder, action: "open" });

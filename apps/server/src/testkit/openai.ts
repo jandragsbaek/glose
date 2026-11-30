@@ -53,6 +53,25 @@ const IdClaims = Schema.Struct({
 export const sse = (events: ReadonlyArray<unknown>) =>
   events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
 
+const eventsOf = (body: unknown): ReadonlyArray<unknown> => {
+  if (!Array.isArray(body)) throw new Error("an SSE answer's body is a list of events");
+  return body;
+};
+
+const responseOf = (answer: Answer) => {
+  if (answer.sse === true) {
+    const text = sse(eventsOf(answer.body));
+    return new Response(answer.open === true ? openStream(text) : text, {
+      status: answer.status,
+      headers: { "content-type": "text/event-stream" },
+    });
+  }
+  return new Response(JSON.stringify(answer.body), {
+    status: answer.status,
+    headers: { "content-type": "application/json" },
+  });
+};
+
 const bodyText = (request: HttpClientRequest.HttpClientRequest) =>
   request.body._tag === "Uint8Array" ? new TextDecoder().decode(request.body.body) : "";
 
@@ -79,21 +98,7 @@ export const makeFakeOpenAi = Effect.gen(function* () {
       const lane = lanes.find((other) => other.url === target && other.match(body));
       const queue = lane === undefined ? queues.get(target) : lane.answers;
       const answer = queue?.shift() ?? { status: 404, body: { detail: "no answer" } };
-      const response = answer.sse
-        ? new Response(
-            answer.open
-              ? openStream(sse(answer.body as ReadonlyArray<unknown>))
-              : sse(answer.body as ReadonlyArray<unknown>),
-            {
-              status: answer.status,
-              headers: { "content-type": "text/event-stream" },
-            },
-          )
-        : new Response(JSON.stringify(answer.body), {
-            status: answer.status,
-            headers: { "content-type": "application/json" },
-          });
-      return HttpClientResponse.fromWeb(request, response);
+      return HttpClientResponse.fromWeb(request, responseOf(answer));
     }),
   );
 

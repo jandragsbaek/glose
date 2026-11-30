@@ -36,19 +36,27 @@ const withoutLinksTo = (body: string, key: string) =>
 const withoutLinks = (body: string) =>
   body.replace(WIKILINK, "").replace(/^(Related|Se også):.*$/gim, "");
 
+const otherEnd = (link: (typeof view.links)[number], id: string): Array<string> => {
+  if (link.from === id) return [link.to];
+  if (link.to === id) return [link.from];
+  return [];
+};
+
 const neighbours = (id: string) =>
   new Set(
     view.links
-      .flatMap((link) => (link.from === id ? [link.to] : link.to === id ? [link.from] : []))
+      .flatMap((link) => otherEnd(link, id))
       .filter((other) => kindOf.get(other) === "note"),
   );
 
+/* oxlint-disable eslint/no-bitwise -- mulberry32 mixes bits, so one seed always picks the same sample */
 const seededRandom = (state: number) => () => {
   state = (state + 0x6d2b79f5) | 0;
   let t = Math.imul(state ^ (state >>> 15), 1 | state);
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
+/* oxlint-enable eslint/no-bitwise */
 
 const linkedNotes = view.nodes.filter(
   (node) => node.kind === "note" && neighbours(node.id).size > 0,
@@ -59,7 +67,10 @@ const picked = (() => {
   const order = [...linkedNotes];
   for (let index = order.length - 1; index > 0; index -= 1) {
     const other = Math.floor(next() * (index + 1));
-    [order[index], order[other]] = [order[other]!, order[index]!];
+    const here = order[index];
+    const there = order[other];
+    if (here === undefined || there === undefined) throw new Error("the shuffle left the list");
+    [order[index], order[other]] = [there, here];
   }
   return order.slice(0, sample);
 })();

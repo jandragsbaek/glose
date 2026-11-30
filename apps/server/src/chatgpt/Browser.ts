@@ -3,14 +3,9 @@ import * as Effect from "effect/Effect";
 import * as NodeChildProcess from "node:child_process";
 
 const opener = (url: string): readonly [string, ReadonlyArray<string>] => {
-  switch (process.platform) {
-    case "darwin":
-      return ["open", [url]];
-    case "win32":
-      return ["explorer.exe", [url]];
-    default:
-      return ["xdg-open", [url]];
-  }
+  if (process.platform === "darwin") return ["open", [url]];
+  if (process.platform === "win32") return ["explorer.exe", [url]];
+  return ["xdg-open", [url]];
 };
 
 export const Browser = Context.Reference<{ readonly open: (url: string) => Effect.Effect<void> }>(

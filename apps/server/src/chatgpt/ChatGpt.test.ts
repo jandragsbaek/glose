@@ -18,6 +18,12 @@ import { ChatGpt } from "./ChatGpt.ts";
 
 type FakeOpenAi = Effect.Success<typeof makeFakeOpenAi>;
 
+const requestTo = (fake: FakeOpenAi, url: string) => {
+  const request = fake.requests.find((candidate) => candidate.url === url);
+  assert.isDefined(request);
+  return request;
+};
+
 const browserUser = (
   fake: FakeOpenAi,
   user: { readonly sub: string; readonly email: string; readonly decline?: boolean },
@@ -47,9 +53,9 @@ const browserUser = (
       });
       const back = new URL(query.get("redirect_uri") ?? "");
       back.searchParams.set("state", query.get("state") ?? "");
-      if (user.decline) back.searchParams.set("error", "access_denied");
+      if (user.decline === true) back.searchParams.set("error", "access_denied");
       else back.searchParams.set("code", "code-1");
-      if (issued) back.searchParams.set("client_id", issued);
+      if (issued !== null) back.searchParams.set("client_id", issued);
       yield* Effect.forkDetach(Effect.promise(() => fetch(back)));
     }).pipe(Effect.orDie);
   return { opened, layer: Layer.succeed(Browser, { open }) };
@@ -107,7 +113,8 @@ it.layer(NodeServices.layer)("ChatGpt", (it) => {
       const file = path.join(dirs.dataDir, "chatgpt.json");
       const saved = JSON.parse(yield* fs.readFileString(file));
       const [authorize] = user.opened;
-      const query = authorize!.searchParams;
+      assert.isDefined(authorize);
+      const query = authorize.searchParams;
       assert.strictEqual(query.get("client_id"), "dynamic_agent_client");
       assert.strictEqual(query.get("agent_name_hint"), "Glose");
       assert.strictEqual(query.get("ext_agent_host_id"), saved.hostId);
@@ -116,9 +123,7 @@ it.layer(NodeServices.layer)("ChatGpt", (it) => {
       assert.include(query.get("scope") ?? "", "chatgpt.tokens.use.direct");
       assert.strictEqual(saved.accounts[0].clientId, "oaiapp_issued");
 
-      const exchange = new URLSearchParams(
-        fake.requests.find((request) => request.url === FAKE_OPENAI.tokenUrl)!.body,
-      );
+      const exchange = new URLSearchParams(requestTo(fake, FAKE_OPENAI.tokenUrl).body);
       assert.strictEqual(exchange.get("client_id"), "oaiapp_issued");
       assert.strictEqual(exchange.get("redirect_uri"), query.get("redirect_uri"));
       assert.strictEqual(
@@ -128,6 +133,7 @@ it.layer(NodeServices.layer)("ChatGpt", (it) => {
         query.get("code_challenge"),
       );
       if (process.platform !== "win32") {
+        // oxlint-disable-next-line eslint/no-bitwise -- the mask keeps the file's permission bits
         assert.strictEqual((yield* fs.stat(file)).mode & 0o777, 0o600);
       }
     }).pipe(Effect.scoped),
@@ -166,13 +172,13 @@ it.layer(NodeServices.layer)("ChatGpt", (it) => {
       }).pipe(onComputer(dirs, Layer.mergeAll(fake.layer, user.layer)));
 
       assert.isTrue(revoked);
-      const revocation = new URLSearchParams(
-        fake.requests.find((request) => request.url === FAKE_OPENAI.revokeUrl)!.body,
-      );
+      const revocation = new URLSearchParams(requestTo(fake, FAKE_OPENAI.revokeUrl).body);
       assert.strictEqual(revocation.get("token"), "old-refresh");
       assert.strictEqual(revocation.get("client_id"), "oaiapp_saved");
 
-      const query = user.opened[0]!.searchParams;
+      const [authorize] = user.opened;
+      assert.isDefined(authorize);
+      const query = authorize.searchParams;
       assert.strictEqual(query.get("client_id"), "oaiapp_saved");
       assert.strictEqual(query.get("ext_agent_host_id"), "urn:uuid:host-1");
       assert.strictEqual(query.get("login_hint"), "reader@example.com");
@@ -212,7 +218,9 @@ it.layer(NodeServices.layer)("ChatGpt", (it) => {
         onComputer(dirs, fake.layer),
       );
       assert.strictEqual(Redacted.value(token), "access-2");
-      const refresh = new URLSearchParams(fake.requests[0]!.body);
+      const [request] = fake.requests;
+      assert.isDefined(request);
+      const refresh = new URLSearchParams(request.body);
       assert.strictEqual(refresh.get("grant_type"), "refresh_token");
       assert.strictEqual(refresh.get("client_id"), "oaiapp_saved");
       assert.strictEqual(refresh.get("refresh_token"), "refresh-1");

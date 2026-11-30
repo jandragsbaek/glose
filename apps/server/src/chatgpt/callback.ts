@@ -1,15 +1,52 @@
-import type { Language } from "@glose/contracts";
+import type { ChatGptProblem, Language } from "@glose/contracts";
 import * as Data from "effect/Data";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import type * as NodeNet from "node:net";
 import * as NodeHttp from "node:http";
 
-import { CALLBACK_PATH } from "./OpenAi.ts";
+import type { Account } from "./Credentials.ts";
+import { CALLBACK_PATH, REGISTRATION_CLIENT_ID } from "./OpenAi.ts";
 
 export class PortBusy extends Data.TaggedError("PortBusy")<{ readonly port: number }> {}
 
 export class ListenFailed extends Data.TaggedError("ListenFailed")<{ readonly cause: unknown }> {}
+
+export class ConnectFailed extends Data.TaggedError("ConnectFailed")<{
+  readonly problem: ChatGptProblem;
+  readonly detail: string;
+}> {}
+
+export const failed = (detail: string) => new ConnectFailed({ problem: "failed", detail });
+
+export const codeOf = (callback: URLSearchParams) => {
+  const error = callback.get("error");
+  if (error !== null) {
+    return Effect.fail(
+      new ConnectFailed({
+        problem: error === "access_denied" ? "declined" : "failed",
+        detail: `callback error ${error}`,
+      }),
+    );
+  }
+  const code = callback.get("code");
+  if (code === null) return Effect.fail(failed("callback without code"));
+  return Effect.succeed(code);
+};
+
+export const clientIdOf = (callback: URLSearchParams, saved: Account | undefined) => {
+  const returnedClientId = callback.get("client_id");
+  const clientId = saved?.clientId ?? returnedClientId;
+  if (clientId === null || clientId === REGISTRATION_CLIENT_ID) {
+    return Effect.fail(failed("registration returned no client ID"));
+  }
+  if (returnedClientId !== null && returnedClientId !== clientId) {
+    return Effect.fail(
+      new ConnectFailed({ problem: "other-account", detail: "client ID changed" }),
+    );
+  }
+  return Effect.succeed(clientId);
+};
 
 const PAGES: Record<Language, { readonly title: string; readonly body: string }> = {
   en: {
@@ -32,6 +69,14 @@ export interface Listener {
   readonly callback: Effect.Effect<URLSearchParams>;
 }
 
+const portOf = (server: NodeNet.Server) => {
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    return Effect.fail(new ListenFailed({ cause: address }));
+  }
+  return Effect.succeed(address.port);
+};
+
 export const listen = (port: number, state: string, language: Language) =>
   Effect.acquireRelease(
     Effect.callback<NodeHttp.Server, PortBusy | ListenFailed>((resume) => {
@@ -51,7 +96,7 @@ export const listen = (port: number, state: string, language: Language) =>
         server.close(() => resume(Effect.void));
       }),
   ).pipe(
-    Effect.map((server): Listener => {
+    Effect.flatMap((server) => {
       const received = Deferred.makeUnsafe<URLSearchParams>();
       server.on("request", (request, response) => {
         const url = new URL(request.url ?? "/", "http://127.0.0.1");
@@ -62,9 +107,9 @@ export const listen = (port: number, state: string, language: Language) =>
         response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(page(language));
         Deferred.doneUnsafe(received, Effect.succeed(url.searchParams));
       });
-      return {
-        port: (server.address() as NodeNet.AddressInfo).port,
+      return Effect.map(portOf(server), (port): Listener => ({
+        port,
         callback: Deferred.await(received),
-      };
+      }));
     }),
   );

@@ -33,6 +33,14 @@ interface Recorded {
   readonly body: string;
 }
 
+interface Answer {
+  readonly status: number;
+  readonly body: unknown;
+}
+
+const isAnswer = (body: unknown): body is Answer =>
+  typeof body === "object" && body !== null && "status" in body && typeof body.status === "number";
+
 const withGitHub = <A, E>(
   test: (github: {
     readonly service: GitHub["Service"];
@@ -49,7 +57,7 @@ const withGitHub = <A, E>(
     const dirs = yield* makeDirs;
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const queues = new Map<string, Array<{ status: number; body: unknown }>>();
+    const queues = new Map<string, Array<Answer>>();
     const requests: Array<Recorded> = [];
     const opened: Array<string> = [];
     const client = HttpClient.make((request: HttpClientRequest.HttpClientRequest, url) =>
@@ -90,11 +98,7 @@ const withGitHub = <A, E>(
       answer: (method, url, ...answers) =>
         queues.set(`${method} ${url}`, [
           ...(queues.get(`${method} ${url}`) ?? []),
-          ...answers.map((body) =>
-            typeof body === "object" && body !== null && "status" in body
-              ? (body as { status: number; body: unknown })
-              : { status: 200, body },
-          ),
+          ...answers.map((body) => (isAnswer(body) ? body : { status: 200, body })),
         ]),
       requests,
       opened,
@@ -161,7 +165,10 @@ it.layer(NodeServices.layer)("GitHub", (it) => {
         assert.deepStrictEqual(yield* ended(service), { _tag: "Connected", login: "jan" });
         const fs = yield* FileSystem.FileSystem;
         const info = yield* fs.stat(savedFile);
-        if (process.platform !== "win32") assert.strictEqual(info.mode & 0o777, 0o600);
+        if (process.platform !== "win32") {
+          // oxlint-disable-next-line eslint/no-bitwise -- the mask keeps the file's permission bits
+          assert.strictEqual(info.mode & 0o777, 0o600);
+        }
         assert.deepStrictEqual(yield* service.gitConfig, {
           "http.https://github.test/.extraHeader": `Authorization: Basic ${Buffer.from(
             "jan:gho_token",

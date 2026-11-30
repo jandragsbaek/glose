@@ -19,5 +19,5 @@ export const make = (version: string) =>
 
 export const layer = Layer.succeed(
   ServerInfo,
-  make(process.env.GLOSE_VERSION ?? packageJson.version),
+  make(process.env["GLOSE_VERSION"] ?? packageJson.version),
 );

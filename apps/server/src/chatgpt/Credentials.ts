@@ -9,7 +9,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as NodeCrypto from "node:crypto";
 
 import * as ServerConfig from "../config.ts";
-import { writeFileAtomic } from "../storage.ts";
+import { writePrivateFileAtomic } from "../storage.ts";
 
 export const Tokens = Schema.Struct({
   idToken: Schema.String,
@@ -69,7 +69,7 @@ export const make = Effect.gen(function* () {
 
   const write = Effect.fn("Credentials.write")(function* (data: CredentialsData) {
     yield* fs.makeDirectory(dataDir, { recursive: true });
-    yield* writeFileAtomic(fs, file, yield* encode(data), { mode: 0o600 });
+    yield* writePrivateFileAtomic(fs, file, yield* encode(data));
   }, Effect.mapError(storageError));
 
   const read = Effect.gen(function* () {

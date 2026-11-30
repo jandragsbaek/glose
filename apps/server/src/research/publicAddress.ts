@@ -34,6 +34,7 @@ const ipv6Bytes = (address: string): ReadonlyArray<number> | null => {
       ? head
       : [...head, ...Array<number>(8 - head.length - tail.length).fill(0), ...tail];
   if (all.length !== 8 || all.some((group) => !(group >= 0 && group <= 0xffff))) return null;
+  // oxlint-disable-next-line eslint/no-bitwise -- an IPv6 group is two bytes: the high byte by shift, the low byte by mask
   const bytes = all.flatMap((group) => [group >> 8, group & 0xff]);
   if (dotted !== undefined) bytes.splice(12, 4, ...dotted.split(".").map(Number));
   return bytes;
@@ -56,6 +57,7 @@ const ipv6Public = (address: string): boolean => {
     return zeros(bytes, 4, 12) && ipv4Public(v4At(bytes, 12));
   }
   if (b0 === 0x20 && b1 === 0x02) return ipv4Public(v4At(bytes, 2));
+  // oxlint-disable-next-line eslint/no-bitwise -- global unicast is the 2000::/3 prefix, the top three bits of the first byte
   if ((b0 & 0xe0) !== 0x20) return false;
   if (b0 === 0x20 && b1 === 0x01 && b2 === 0x0d && b3 === 0xb8) return false;
   return !(b0 === 0x20 && b1 === 0x01 && b2 === 0x00 && b3 < 0x20);
@@ -63,7 +65,9 @@ const ipv6Public = (address: string): boolean => {
 
 export const isPublicAddress = (address: string): boolean => {
   const kind = NodeNet.isIP(address);
-  return kind === 4 ? ipv4Public(address) : kind === 6 ? ipv6Public(address) : false;
+  if (kind === 4) return ipv4Public(address);
+  if (kind === 6) return ipv6Public(address);
+  return false;
 };
 
 export class AddressRefused extends Error {
@@ -80,11 +84,12 @@ export const publicLookup: NodeNet.LookupFunction = (hostname, options, callback
       ({ family }) =>
         options.family === undefined || options.family === 0 || family === options.family,
     );
-    if (wanted.length === 0 || addresses.some(({ address }) => !isPublicAddress(address))) {
+    const [first] = wanted;
+    if (first === undefined || addresses.some(({ address }) => !isPublicAddress(address))) {
       callback(new AddressRefused(hostname), "");
       return;
     }
     if (options.all === true) callback(null, [...wanted]);
-    else callback(null, wanted[0]!.address, wanted[0]!.family);
+    else callback(null, first.address, first.family);
   });
 };
