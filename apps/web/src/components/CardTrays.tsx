@@ -1,14 +1,11 @@
-import { useAtomRefresh, useAtomSet } from "@effect/atom-react";
-import type { Check, Grade, ScoredCard } from "@glose/contracts";
-import * as Exit from "effect/Exit";
-import { CircleAlert, Search, TriangleAlert } from "lucide-react";
+import type { Grade, ScoredCard } from "@glose/contracts";
+import { Search } from "lucide-react";
 import { type CSSProperties, type ReactNode, useId, useState } from "react";
 
 import { useT } from "../i18n/I18n.tsx";
-import { cardsAtom, clearAiMarkAtom } from "../state/cards.ts";
 import { AiChecksOff, useJudgeShown } from "./CardChecks.tsx";
 import { CardItem } from "./CardItem.tsx";
-import { AiText } from "./NoteText.tsx";
+import { Slips } from "./CardSlips.tsx";
 import { Flourish } from "./ui.tsx";
 
 type TrayId = "fix" | "ai" | "good";
@@ -17,22 +14,34 @@ const PAGE = 50;
 
 const FIRST: Record<TrayId, number> = { fix: PAGE, ai: PAGE, good: PAGE };
 
-const trayOf = (card: ScoredCard): TrayId =>
-  card.score.grade !== "good" ? "fix" : card.ai ? "ai" : "good";
-
-const LEAVE_MS = 380;
-
-const motionDone = () =>
-  new Promise<void>((done) =>
-    setTimeout(done, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : LEAVE_MS),
-  );
+const trayOf = (card: ScoredCard): TrayId => {
+  if (card.score.grade === "good") return card.ai ? "ai" : "good";
+  return "fix";
+};
 
 const GRADE_ORDER: Record<Grade, number> = { poor: 0, fix: 1, good: 2 };
 
-const faultsOf = (card: ScoredCard): ReadonlyArray<Check> =>
-  card.score.checks
-    .filter((check) => check.verdict !== "pass")
-    .toSorted((a, b) => (a.verdict === b.verdict ? 0 : a.verdict === "fail" ? -1 : 1));
+const cssVars = (vars: Readonly<Record<`--${string}`, number | string>>): CSSProperties => vars;
+
+interface Sorted {
+  readonly matching: ReadonlyArray<ScoredCard>;
+  readonly trays: Record<TrayId, ReadonlyArray<ScoredCard>>;
+}
+
+const sortCards = (cards: ReadonlyArray<ScoredCard>, needle: string): Sorted => {
+  const matching =
+    needle === ""
+      ? cards
+      : cards.filter((card) =>
+          [card.question, card.answer, card.from ?? ""].some((text) =>
+            text.toLocaleLowerCase().includes(needle),
+          ),
+        );
+  const trays: Record<TrayId, Array<ScoredCard>> = { fix: [], ai: [], good: [] };
+  for (const card of matching) trays[trayOf(card)].push(card);
+  const fix = trays.fix.toSorted((a, b) => GRADE_ORDER[a.score.grade] - GRADE_ORDER[b.score.grade]);
+  return { matching, trays: { fix, ai: trays.ai, good: trays.good } };
+};
 
 export function CardTrays({ cards }: { readonly cards: ReadonlyArray<ScoredCard> }) {
   const t = useT();
@@ -44,21 +53,10 @@ export function CardTrays({ cards }: { readonly cards: ReadonlyArray<ScoredCard>
 
   const needle = query.trim().toLocaleLowerCase();
   const searching = needle !== "";
-  const matching = searching
-    ? cards.filter((card) =>
-        [card.question, card.answer, card.from ?? ""].some((text) =>
-          text.toLocaleLowerCase().includes(needle),
-        ),
-      )
-    : cards;
-  const trays: Record<TrayId, Array<ScoredCard>> = { fix: [], ai: [], good: [] };
-  for (const card of matching) trays[trayOf(card)].push(card);
-  const toFix = trays.fix.toSorted(
-    (a, b) => GRADE_ORDER[a.score.grade] - GRADE_ORDER[b.score.grade],
-  );
+  const { matching, trays } = sortCards(cards, needle);
   const goodShown = goodOpen || searching;
   const shown: Record<TrayId, ReadonlyArray<ScoredCard>> = {
-    fix: toFix.slice(0, limits.fix),
+    fix: trays.fix.slice(0, limits.fix),
     ai: trays.ai.slice(0, limits.ai),
     good: goodShown ? trays.good.slice(0, limits.good) : [],
   };
@@ -70,29 +68,16 @@ export function CardTrays({ cards }: { readonly cards: ReadonlyArray<ScoredCard>
 
   return (
     <div className="card-desk">
-      <form role="search" className="card-desk__find" onSubmit={(event) => event.preventDefault()}>
-        <label className="sr-only" htmlFor={findId}>
-          {t.recall.findLabel}
-        </label>
-        <span className="register-tools__find">
-          <Search className="register-tools__icon" aria-hidden="true" />
-          <input
-            id={findId}
-            className="input"
-            type="search"
-            value={query}
-            placeholder={t.recall.findLabel}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setLimits(FIRST);
-            }}
-          />
-        </span>
-        <p className="status" role="status">
-          {searching ? t.recall.matches(matching.length) : null}
-        </p>
-        <AiChecksOff scores={onScreen.map((card) => card.score)} />
-      </form>
+      <FindCards
+        findId={findId}
+        query={query}
+        onQuery={(value) => {
+          setQuery(value);
+          setLimits(FIRST);
+        }}
+        matches={searching ? matching.length : null}
+        onScreen={onScreen}
+      />
       {searching && matching.length === 0 ? (
         <p className="empty">
           {t.recall.nothingFound}{" "}
@@ -101,92 +86,189 @@ export function CardTrays({ cards }: { readonly cards: ReadonlyArray<ScoredCard>
           </button>
         </p>
       ) : (
-        <div className="trays">
-          <Tray title={t.recall.trays.fix} initial="rubric" total={toFix.length}>
-            {toFix.length === 0 ? (
-              <TrayEmpty
-                lead={searching ? null : t.recall.fixEmptyTitle}
-                body={searching ? t.recall.nothingFound : t.recall.fixEmpty}
-              />
-            ) : (
-              <Slips
-                cards={shown.fix}
-                total={toFix.length}
-                onOpen={setOpenFile}
-                onMore={() => more("fix")}
-              />
-            )}
-          </Tray>
-          <Tray title={t.recall.trays.ai} initial="accent" total={trays.ai.length}>
-            {trays.ai.length === 0 ? (
-              <TrayEmpty
-                lead={searching ? null : t.recall.aiEmptyTitle}
-                body={searching ? t.recall.nothingFound : t.recall.aiEmpty}
-              />
-            ) : (
-              <Slips
-                cards={shown.ai}
-                total={trays.ai.length}
-                onOpen={setOpenFile}
-                onMore={() => more("ai")}
-                rewrite
-              />
-            )}
-          </Tray>
-          <Tray
-            title={t.recall.trays.good}
-            initial="rubric"
-            total={trays.good.length}
-            action={
-              goodOpen && !searching && trays.good.length > 0 ? (
-                <button
-                  type="button"
-                  className="button button--quiet button--small"
-                  onClick={() => {
-                    setGoodOpen(false);
-                    setLimits({ ...limits, good: PAGE });
-                  }}
-                >
-                  {t.recall.foldGood}
-                </button>
-              ) : undefined
-            }
-          >
-            {trays.good.length === 0 ? (
-              <TrayEmpty
-                lead={null}
-                body={searching ? t.recall.nothingFound : t.recall.goodEmpty}
-              />
-            ) : goodShown ? (
-              <Slips
-                cards={shown.good}
-                total={trays.good.length}
-                onOpen={setOpenFile}
-                onMore={() => more("good")}
-              />
-            ) : (
-              <div className="tray__pile">
-                <div className="tray__folded">
-                  <p className="empty empty--lead">{t.recall.goodFolded(trays.good.length)}</p>
-                  <p className="empty">{t.recall.goodFoldedBody}</p>
-                  <button type="button" className="button" onClick={() => setGoodOpen(true)}>
-                    {t.recall.showGood}
-                  </button>
-                </div>
-                {Array.from({ length: Math.min(2, trays.good.length - 1) }, (_, index) => (
-                  <span
-                    key={`edge-${index + 1}`}
-                    className="review__edge"
-                    style={{ "--depth": index + 1 } as CSSProperties}
-                    aria-hidden="true"
-                  />
-                ))}
-              </div>
-            )}
-          </Tray>
-        </div>
+        <Trays
+          trays={trays}
+          shown={shown}
+          searching={searching}
+          goodOpen={goodOpen}
+          onOpen={setOpenFile}
+          onMore={more}
+          onFoldGood={() => {
+            setGoodOpen(false);
+            setLimits({ ...limits, good: PAGE });
+          }}
+          onShowGood={() => setGoodOpen(true)}
+        />
       )}
       {open === undefined ? null : <CardSheet card={open} onClose={() => setOpenFile(null)} />}
+    </div>
+  );
+}
+
+function FindCards({
+  findId,
+  query,
+  onQuery,
+  matches,
+  onScreen,
+}: {
+  readonly findId: string;
+  readonly query: string;
+  readonly onQuery: (query: string) => void;
+  readonly matches: number | null;
+  readonly onScreen: ReadonlyArray<ScoredCard>;
+}) {
+  const t = useT();
+  return (
+    <form role="search" className="card-desk__find" onSubmit={(event) => event.preventDefault()}>
+      <label className="sr-only" htmlFor={findId}>
+        {t.recall.findLabel}
+      </label>
+      <span className="register-tools__find">
+        <Search className="register-tools__icon" aria-hidden="true" />
+        <input
+          id={findId}
+          className="input"
+          type="search"
+          value={query}
+          placeholder={t.recall.findLabel}
+          onChange={(event) => onQuery(event.target.value)}
+        />
+      </span>
+      <p className="status" role="status">
+        {matches === null ? null : t.recall.matches(matches)}
+      </p>
+      <AiChecksOff scores={onScreen.map((card) => card.score)} />
+    </form>
+  );
+}
+
+interface TraysProps {
+  readonly trays: Record<TrayId, ReadonlyArray<ScoredCard>>;
+  readonly shown: Record<TrayId, ReadonlyArray<ScoredCard>>;
+  readonly searching: boolean;
+  readonly goodOpen: boolean;
+  readonly onOpen: (file: string) => void;
+  readonly onMore: (tray: TrayId) => void;
+  readonly onFoldGood: () => void;
+  readonly onShowGood: () => void;
+}
+
+function Trays(props: TraysProps) {
+  const { trays, shown, searching, onOpen, onMore } = props;
+  const t = useT();
+  return (
+    <div className="trays">
+      <Tray title={t.recall.trays.fix} initial="rubric" total={trays.fix.length}>
+        {trays.fix.length === 0 ? (
+          <TrayEmpty
+            lead={searching ? null : t.recall.fixEmptyTitle}
+            body={searching ? t.recall.nothingFound : t.recall.fixEmpty}
+          />
+        ) : (
+          <Slips
+            cards={shown.fix}
+            total={trays.fix.length}
+            onOpen={onOpen}
+            onMore={() => onMore("fix")}
+          />
+        )}
+      </Tray>
+      <Tray title={t.recall.trays.ai} initial="accent" total={trays.ai.length}>
+        {trays.ai.length === 0 ? (
+          <TrayEmpty
+            lead={searching ? null : t.recall.aiEmptyTitle}
+            body={searching ? t.recall.nothingFound : t.recall.aiEmpty}
+          />
+        ) : (
+          <Slips
+            cards={shown.ai}
+            total={trays.ai.length}
+            onOpen={onOpen}
+            onMore={() => onMore("ai")}
+            rewrite
+          />
+        )}
+      </Tray>
+      <GoodTray {...props} />
+    </div>
+  );
+}
+
+function GoodTray({
+  trays,
+  shown,
+  searching,
+  goodOpen,
+  onOpen,
+  onMore,
+  onFoldGood,
+  onShowGood,
+}: TraysProps) {
+  const t = useT();
+  return (
+    <Tray
+      title={t.recall.trays.good}
+      initial="rubric"
+      total={trays.good.length}
+      action={
+        goodOpen && !searching && trays.good.length > 0 ? (
+          <button type="button" className="button button--quiet button--small" onClick={onFoldGood}>
+            {t.recall.foldGood}
+          </button>
+        ) : undefined
+      }
+    >
+      {trays.good.length === 0 ? (
+        <TrayEmpty lead={null} body={searching ? t.recall.nothingFound : t.recall.goodEmpty} />
+      ) : (
+        <GoodSlips
+          good={trays.good}
+          shown={shown.good}
+          open={goodOpen || searching}
+          onOpen={onOpen}
+          onMore={() => onMore("good")}
+          onShowGood={onShowGood}
+        />
+      )}
+    </Tray>
+  );
+}
+
+function GoodSlips({
+  good,
+  shown,
+  open,
+  onOpen,
+  onMore,
+  onShowGood,
+}: {
+  readonly good: ReadonlyArray<ScoredCard>;
+  readonly shown: ReadonlyArray<ScoredCard>;
+  readonly open: boolean;
+  readonly onOpen: (file: string) => void;
+  readonly onMore: () => void;
+  readonly onShowGood: () => void;
+}) {
+  const t = useT();
+  if (open) return <Slips cards={shown} total={good.length} onOpen={onOpen} onMore={onMore} />;
+  return (
+    <div className="tray__pile">
+      <div className="tray__folded">
+        <p className="empty empty--lead">{t.recall.goodFolded(good.length)}</p>
+        <p className="empty">{t.recall.goodFoldedBody}</p>
+        <button type="button" className="button" onClick={onShowGood}>
+          {t.recall.showGood}
+        </button>
+      </div>
+      {Array.from({ length: Math.min(2, good.length - 1) }, (_, index) => (
+        <span
+          key={`edge-${index + 1}`}
+          className="review__edge"
+          style={cssVars({ "--depth": index + 1 })}
+          aria-hidden="true"
+        />
+      ))}
     </div>
   );
 }
@@ -229,134 +311,6 @@ function TrayEmpty({ lead, body }: { readonly lead: string | null; readonly body
   );
 }
 
-function Slips({
-  cards,
-  total,
-  onOpen,
-  onMore,
-  rewrite = false,
-}: {
-  readonly cards: ReadonlyArray<ScoredCard>;
-  readonly total: number;
-  readonly onOpen: (file: string) => void;
-  readonly onMore: () => void;
-  readonly rewrite?: boolean;
-}) {
-  const t = useT();
-  return (
-    <>
-      <ul className="tray__slips">
-        {cards.map((card) => (
-          <li key={card.file} className="tray__slot">
-            <Slip card={card} onOpen={onOpen} rewrite={rewrite} />
-          </li>
-        ))}
-      </ul>
-      {total > cards.length ? (
-        <div className="tray__more">
-          <span className="status">{t.recall.shown(cards.length, total)}</span>
-          <button type="button" className="button button--small" onClick={onMore}>
-            {t.recall.showMore}
-          </button>
-        </div>
-      ) : null}
-    </>
-  );
-}
-
-function Slip({
-  card,
-  onOpen,
-  rewrite,
-}: {
-  readonly card: ScoredCard;
-  readonly onOpen: (file: string) => void;
-  readonly rewrite: boolean;
-}) {
-  const t = useT();
-  const clearAiMark = useAtomSet(clearAiMarkAtom, { mode: "promiseExit" });
-  const refresh = useAtomRefresh(cardsAtom);
-  const [leaving, setLeaving] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const faults = faultsOf(card);
-  const first = faults[0];
-
-  const rewrote = async () => {
-    setFailed(false);
-    setLeaving(true);
-    const [exit] = await Promise.all([clearAiMark({ payload: { file: card.file } }), motionDone()]);
-    if (Exit.isFailure(exit)) {
-      setLeaving(false);
-      setFailed(true);
-    } else {
-      refresh();
-    }
-  };
-
-  const words = (
-    <>
-      <h3 className="slip__question">
-        <button
-          type="button"
-          className="slip__open"
-          aria-haspopup="dialog"
-          onClick={() => onOpen(card.file)}
-        >
-          {card.question}
-        </button>
-      </h3>
-      {card.answer === "" ? null : <p className="slip__answer">{card.answer}</p>}
-    </>
-  );
-
-  return (
-    <article className={leaving ? "slip slip--leaving" : "slip"} aria-busy={leaving}>
-      {card.ai ? (
-        <AiText
-          scope="card"
-          action={
-            rewrite ? (
-              <button
-                type="button"
-                className="link-button slip__action"
-                title={t.cards.rewroteHint}
-                disabled={leaving}
-                onClick={rewrote}
-              >
-                {t.cards.rewrote}
-              </button>
-            ) : undefined
-          }
-        >
-          {words}
-        </AiText>
-      ) : (
-        words
-      )}
-      {first === undefined ? null : (
-        <p className="slip__fault" data-verdict={first.verdict}>
-          <TriangleAlert className="slip__icon" aria-hidden="true" />
-          <span>
-            {t.score.grades[card.score.grade]} · {t.score.checks[first.id].name}
-            {faults.length > 1 ? (
-              <>
-                {" · "}
-                <span className="slip__more">{t.recall.moreFaults(faults.length - 1)}</span>
-              </>
-            ) : null}
-          </span>
-        </p>
-      )}
-      {failed ? (
-        <p className="slip__error" role="alert">
-          <CircleAlert className="slip__icon" aria-hidden="true" />
-          <span>{t.cards.saveFailed}</span>
-        </p>
-      ) : null}
-    </article>
-  );
-}
-
 function CardSheet({ card, onClose }: { readonly card: ScoredCard; readonly onClose: () => void }) {
   const t = useT();
   const titleId = useId();
@@ -366,7 +320,7 @@ function CardSheet({ card, onClose }: { readonly card: ScoredCard; readonly onCl
       aria-labelledby={titleId}
       tabIndex={-1}
       ref={(node) => {
-        if (node && !node.open) {
+        if (node !== null && !node.open) {
           node.showModal();
           node.focus();
         }

@@ -1,61 +1,76 @@
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
-import { BOOK_TEXT_DETAILS } from "@glose/contracts";
-import { Link } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { CircleAlert, FolderOpen } from "lucide-react";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, type RefObject, useId, useRef, useState } from "react";
 
-import { byFileName, isMarkdownName, partByOrder } from "../domain/importText.ts";
+import { partByOrder } from "../domain/importText.ts";
+import type { Messages } from "../i18n/en.ts";
 import { useT } from "../i18n/I18n.tsx";
 import { importTextAtom, sourcesAtom } from "../state/vault.ts";
 import {
-  blank,
-  DropZone,
-  FillLine,
-  focusAfterRender,
-  focusFirstProblem,
-  FormFoot,
-  handCursorOn,
-  PART,
-  readFiles,
-  YEAR,
-} from "./textImport.tsx";
+  batchOf,
+  courseProblems,
+  type Found,
+  FROM_FILES,
+  lessonPayload,
+  type Origins,
+  partChecks,
+  type PerWeekState,
+  type Read,
+  readLessons,
+  withoutOrigin,
+} from "./addLessonsBatch.ts";
+import { LessonsFoot, LessonsTable, LessonsWayIn } from "./AddLessonsParts.tsx";
 import {
   type Course,
   type CourseField,
   CourseFields,
   fillSaidOf,
   type FromFiles,
-  type Origin,
   type Say,
 } from "./CourseFields.tsx";
-import { isHeld, lessonBatch, pathOf } from "./lessonBatch.ts";
-import { type Lesson, LessonTable, PerWeek } from "./LessonTable.tsx";
+import { isHeld } from "./lessonBatch.ts";
+import { type Lesson, PerWeek } from "./LessonTable.tsx";
 import { useLessonsAWeek } from "./lessonsAWeek.ts";
+import { FillLine, focusAfterRender, focusFirstProblem, handCursorOn } from "./textImport.tsx";
 import { Panel } from "./ui.tsx";
 
-const FROM_FILES = ["name", "family", "given", "year"] as const satisfies ReadonlyArray<FromFiles>;
+interface LessonRefs {
+  readonly chooseRef: RefObject<HTMLButtonElement | null>;
+  readonly anotherRef: RefObject<HTMLButtonElement | null>;
+  readonly formRef: RefObject<HTMLFormElement | null>;
+  readonly wayInRef: RefObject<HTMLDivElement | null>;
+  readonly submitRef: RefObject<HTMLButtonElement | null>;
+  readonly openRef: RefObject<HTMLAnchorElement | null>;
+}
 
-export function AddLessons({ onSaving }: { readonly onSaving: (saving: boolean) => void }) {
-  const t = useT();
-  const importText = useAtomSet(importTextAtom, { mode: "promiseExit" });
-  const sources = AsyncResult.getOrElse(useAtomValue(sourcesAtom), () => []);
-  const refreshSources = useAtomRefresh(sourcesAtom);
-  const perWeek = useLessonsAWeek();
+function useBusyFlag() {
+  const busyRef = useRef(false);
+  return {
+    isBusy: () => busyRef.current,
+    mark: (busy: boolean) => {
+      busyRef.current = busy;
+    },
+  };
+}
+
+type BusyFlag = ReturnType<typeof useBusyFlag>;
+
+function useWayRefs() {
   const folderRef = useRef<HTMLInputElement>(null);
   const filesRef = useRef<HTMLInputElement>(null);
   const chooseRef = useRef<HTMLButtonElement>(null);
   const anotherRef = useRef<HTMLButtonElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const busyRef = useRef(false);
-  const readRef = useRef(0);
-  const [lessons, setLessons] = useState<ReadonlyArray<Lesson>>([]);
-  const [from, setFrom] = useState<string | null>(null);
-  const [choosing, setChoosing] = useState(false);
-  const [skipped, setSkipped] = useState(0);
+  const wayInRef = useRef<HTMLDivElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const openRef = useRef<HTMLAnchorElement>(null);
+  return { folderRef, filesRef, chooseRef, anotherRef, formRef, wayInRef, submitRef, openRef };
+}
+
+function useCourseDraft() {
   const [course, setCourse] = useState<Course>({
     name: "",
     family: "",
@@ -63,93 +78,32 @@ export function AddLessons({ onSaving }: { readonly onSaving: (saving: boolean) 
     year: "",
     url: "",
   });
-  const [origins, setOrigins] = useState<Partial<Record<FromFiles, Origin>>>({});
+  const [origins, setOrigins] = useState<Origins>({});
   const [errors, setErrors] = useState<Partial<Record<CourseField, Say>>>({});
-  const [fileProblem, setFileProblem] = useState<{ readonly say: Say } | null>(null);
-  const [problem, setProblem] = useState<{ readonly say: Say } | null>(null);
-  const [progress, setProgress] = useState<{ readonly done: number; readonly all: number } | null>(
-    null,
-  );
-  const [finished, setFinished] = useState(false);
-  const wayInRef = useRef<HTMLDivElement>(null);
-  const fileProblemId = useId();
-  const partProblemId = useId();
-  const [reading, setReading] = useState(false);
   const courseRef = useRef(course);
   const originsRef = useRef(origins);
-  const submitRef = useRef<HTMLButtonElement>(null);
-  const openRef = useRef<HTMLAnchorElement>(null);
-  const busy = progress !== null;
 
   const writeCourse = (next: Course) => {
     courseRef.current = next;
     setCourse(next);
   };
-
-  const writeOrigins = (next: Partial<Record<FromFiles, Origin>>) => {
+  const writeOrigins = (next: Origins) => {
     originsRef.current = next;
     setOrigins(next);
   };
-
-  const taken = (part: string) =>
-    sources.some(
-      (source) =>
-        source.kind === "lesson" &&
-        source.container !== null &&
-        source.container.toLowerCase() === course.name.trim().toLowerCase() &&
-        source.part === part,
-    );
-
-  const onFiles = async (pending: Promise<ReadonlyArray<File>>) => {
-    if (busyRef.current) return;
-    const request = ++readRef.current;
-    setFileProblem(null);
-    setReading(true);
-    let files: ReadonlyArray<File>;
-    let markdown: ReadonlyArray<File>;
-    let read;
-    try {
-      files = await pending;
-      if (request !== readRef.current) return;
-      markdown = files.filter((file) => isMarkdownName(file.name));
-      if (markdown.length === 0) {
-        setFileProblem({ say: (m) => m.lessons.noMarkdown });
-        return;
-      }
-      const texts = await readFiles(markdown);
-      const empty = texts.filter((text) => text.markdown.trim() === "").map((text) => text.name);
-      if (empty.length > 0) {
-        if (request === readRef.current) {
-          setFileProblem({ say: (m) => m.lessons.emptyFiles(empty.join(", ")) });
-        }
-        return;
-      }
-      read = byFileName(texts.map((text, index) => ({ ...text, path: pathOf(markdown[index]!) })));
-    } catch {
-      if (request === readRef.current) setFileProblem({ say: (m) => m.importText.readFailed });
-      return;
-    } finally {
-      if (request === readRef.current) setReading(false);
-    }
-    if (request !== readRef.current || busyRef.current) return;
-    setSkipped(files.length - markdown.length);
-    setFileProblem(null);
-    setProblem(null);
-    setFinished(false);
-    setChoosing(false);
-    let batch = lessonBatch(read, markdown, perWeek.current());
-    const found = batch.found;
+  const changeCourse = (key: CourseField) => (value: string) => {
+    writeCourse({ ...courseRef.current, [key]: value });
+    writeOrigins(withoutOrigin(originsRef.current, key));
+    setErrors(({ [key]: _, ...rest }) => rest);
+  };
+  const replaceable = () => {
     const current = courseRef.current;
     const replace = FROM_FILES.filter(
       (key) => current[key].trim() === "" || originsRef.current[key] !== undefined,
     );
-    const suggested = perWeek.suggest(
-      replace.includes("name") ? found.name.value : current.name,
-      batch.lessons.filter((lesson) => lesson.partByName).map((lesson) => lesson.part),
-    );
-    if (suggested !== null) batch = lessonBatch(read, markdown, suggested);
-    setLessons(batch.lessons);
-    setFrom(batch.folder);
+    return { current, replace };
+  };
+  const fill = (current: Course, replace: ReadonlyArray<FromFiles>, found: Found) => {
     writeCourse({
       ...current,
       ...Object.fromEntries(replace.map((key) => [key, found[key].value])),
@@ -160,38 +114,20 @@ export function AddLessons({ onSaving }: { readonly onSaving: (saving: boolean) 
       ),
     );
     setErrors({});
-    handCursorOn(wayInRef.current, anotherRef);
   };
+  return { course, origins, errors, setErrors, changeCourse, replaceable, fill };
+}
 
-  const cancelRead = () => {
-    readRef.current += 1;
-    setReading(false);
-  };
+type CourseDraft = ReturnType<typeof useCourseDraft>;
 
-  const pick = (input: HTMLInputElement) => {
-    void onFiles(Promise.resolve([...(input.files ?? [])]));
-    input.value = "";
-  };
-
-  const changeCourse = (key: CourseField) => (value: string) => {
-    writeCourse({ ...courseRef.current, [key]: value });
-    const { [key as FromFiles]: _, ...rest } = originsRef.current;
-    writeOrigins(rest);
-    setErrors(({ [key]: _, ...rest }) => rest);
-  };
+function useLessonList(perWeek: PerWeekState) {
+  const [lessons, setLessons] = useState<ReadonlyArray<Lesson>>([]);
+  const [from, setFrom] = useState<string | null>(null);
 
   const change = (key: string, patch: Partial<Lesson>) =>
     setLessons((current) =>
-      current.map((lesson) =>
-        lesson.key !== key
-          ? lesson
-          : {
-              ...lesson,
-              ...patch,
-            },
-      ),
+      current.map((lesson) => (lesson.key === key ? { ...lesson, ...patch } : lesson)),
     );
-
   const changePerWeek = (value: string) => {
     const week = perWeek.change(value);
     if (week === null) return;
@@ -199,297 +135,285 @@ export function AddLessons({ onSaving }: { readonly onSaving: (saving: boolean) 
       current.map((lesson) =>
         lesson.partByName || lesson.state === "added"
           ? lesson
-          : {
-              ...lesson,
-              part: partByOrder(lesson.order, week),
-            },
+          : { ...lesson, part: partByOrder(lesson.order, week) },
       ),
     );
   };
+  return { lessons, setLessons, from, setFrom, change, changePerWeek };
+}
 
-  const badParts = lessons.filter((lesson) => !PART.test(lesson.part));
-  const clashes = new Set(
-    lessons
-      .map((lesson) => lesson.part)
-      .filter((part, index, parts) => parts.indexOf(part) !== index),
+type LessonList = ReturnType<typeof useLessonList>;
+
+function useRunState() {
+  const [problem, setProblem] = useState<{ readonly say: Say } | null>(null);
+  const [progress, setProgress] = useState<{ readonly done: number; readonly all: number } | null>(
+    null,
   );
-  const partProblems = [
-    badParts.length > 0 ? t.lessons.badPart : null,
-    clashes.size > 0 ? t.lessons.clash([...clashes].join(", ")) : null,
-  ].filter((line): line is string => line !== null);
+  const [finished, setFinished] = useState(false);
+  return { problem, setProblem, progress, setProgress, finished, setFinished };
+}
+
+type RunState = ReturnType<typeof useRunState>;
+
+interface Parts {
+  readonly list: LessonList;
+  readonly draft: CourseDraft;
+  readonly run: RunState;
+  readonly perWeek: PerWeekState;
+  readonly refs: LessonRefs;
+  readonly busy: BusyFlag;
+}
+
+function useFileReading({ list, draft, run, perWeek, refs, busy }: Parts) {
+  const [choosing, setChoosing] = useState(false);
+  const [skipped, setSkipped] = useState(0);
+  const [fileProblem, setFileProblem] = useState<{ readonly say: Say } | null>(null);
+  const [reading, setReading] = useState(false);
+  const readRef = useRef(0);
+
+  const take = (
+    files: ReadonlyArray<File>,
+    read: { readonly markdown: ReadonlyArray<File>; readonly read: Read },
+  ) => {
+    setSkipped(files.length - read.markdown.length);
+    setFileProblem(null);
+    run.setProblem(null);
+    run.setFinished(false);
+    setChoosing(false);
+    const { current, replace } = draft.replaceable();
+    const batch = batchOf(read, perWeek, {
+      fromFiles: replace.includes("name"),
+      typed: current.name,
+    });
+    list.setLessons(batch.lessons);
+    list.setFrom(batch.folder);
+    draft.fill(current, replace, batch.found);
+    handCursorOn(refs.wayInRef.current, refs.anotherRef);
+  };
+  const onFiles = async (pending: Promise<ReadonlyArray<File>>) => {
+    if (busy.isBusy()) return;
+    const request = ++readRef.current;
+    const current = () => request === readRef.current;
+    setFileProblem(null);
+    setReading(true);
+    let files: ReadonlyArray<File>;
+    let read;
+    try {
+      files = await pending;
+      if (!current()) return;
+      read = await readLessons(files);
+    } catch {
+      if (current()) setFileProblem({ say: (m) => m.importText.readFailed });
+      return;
+    } finally {
+      if (current()) setReading(false);
+    }
+    if ("say" in read) {
+      if (current()) setFileProblem(read);
+      return;
+    }
+    if (!current() || busy.isBusy()) return;
+    take(files, read);
+  };
+  const cancelRead = () => {
+    readRef.current += 1;
+    setReading(false);
+  };
+  return {
+    choosing,
+    setChoosing,
+    skipped,
+    fileProblem,
+    setFileProblem,
+    reading,
+    onFiles,
+    cancelRead,
+  };
+}
+
+type FileReading = ReturnType<typeof useFileReading>;
+
+function useSubmitLessons(
+  parts: Parts & { readonly files: FileReading },
+  checks: { readonly partProblems: ReadonlyArray<string>; readonly toAdd: ReadonlyArray<Lesson> },
+  onSaving: (saving: boolean) => void,
+) {
+  const importText = useAtomSet(importTextAtom, { mode: "promiseExit" });
+  const refreshSources = useAtomRefresh(sourcesAtom);
+  const { list, draft, run, perWeek, refs, files, busy } = parts;
+  const { course } = draft;
+
+  const addEach = async (batch: ReadonlyArray<Lesson>) => {
+    const all = batch.length;
+    run.setProgress({ done: 0, all });
+    const addFrom = async (index: number, missed: number, named: number) => {
+      const lesson = batch[index];
+      if (lesson === undefined) return { all, missed, named };
+      run.setProgress({ done: index, all });
+      const exit = await importText({ payload: lessonPayload(course, lesson) });
+      if (Exit.isSuccess(exit)) {
+        list.change(lesson.key, { state: "added", id: exit.value.id });
+        return addFrom(index + 1, missed, named);
+      }
+      const error = Cause.findErrorOption(exit.cause);
+      const nameTaken = Option.isSome(error) && error.value._tag === "SourceNameTaken";
+      list.change(lesson.key, {
+        state: nameTaken ? "named" : "failed",
+        takenAs: nameTaken ? error.value.fileName : null,
+      });
+      return addFrom(index + 1, missed + 1, nameTaken ? named + 1 : named);
+    };
+    return addFrom(0, 0, 0);
+  };
+
+  return async (event: FormEvent) => {
+    event.preventDefault();
+    if (busy.isBusy() || files.reading) return;
+    if (files.choosing && list.lessons.length > 0) files.setChoosing(false);
+    if (list.lessons.length === 0) {
+      files.setFileProblem({ say: (m) => m.lessons.needFiles });
+      focusAfterRender(refs.chooseRef);
+      return;
+    }
+    const found = courseProblems(course);
+    draft.setErrors(found);
+    if (Object.keys(found).length > 0 || checks.partProblems.length > 0 || !perWeek.valid) {
+      run.setProblem({ say: (m) => m.addSource.checkFields });
+      focusFirstProblem(refs.formRef.current, "[data-held]");
+      return;
+    }
+    run.setProblem(null);
+    busy.mark(true);
+    onSaving(true);
+    const { all, missed, named } = await addEach(checks.toAdd);
+    if (missed < all && !(await perWeek.saveFor(course.name.trim()))) {
+      run.setProblem({ say: (m) => m.lessons.courseNotSaved });
+    }
+    busy.mark(false);
+    onSaving(false);
+    run.setProgress(null);
+    run.setFinished(true);
+    refreshSources();
+    if (named > 0) {
+      focusFirstProblem(refs.formRef.current);
+    } else {
+      focusAfterRender(
+        missed > 0 ? [refs.submitRef, refs.openRef] : [refs.openRef, refs.submitRef],
+      );
+    }
+  };
+}
+
+function useLessonChecks(list: LessonList, draft: CourseDraft, t: Messages) {
+  const sources = AsyncResult.getOrElse(useAtomValue(sourcesAtom), () => []);
+  const { lessons } = list;
+  const { course } = draft;
+  const taken = (part: string) =>
+    sources.some(
+      (source) =>
+        source.kind === "lesson" &&
+        source.container !== null &&
+        source.container.toLowerCase() === course.name.trim().toLowerCase() &&
+        source.part === part,
+    );
+  const { clashes, partProblems } = partChecks(lessons, t);
   const held = (lesson: Lesson) => isHeld(lesson, course);
   const toAdd = lessons.filter(
     (lesson) => lesson.state !== "added" && !held(lesson) && !taken(lesson.part),
   );
   const added = lessons.filter((lesson) => lesson.state === "added").length;
+  return { taken, clashes, partProblems, held, toAdd, added };
+}
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (busyRef.current || reading) return;
-    if (choosing && lessons.length > 0) setChoosing(false);
-    if (lessons.length === 0) {
-      setFileProblem({ say: (m) => m.lessons.needFiles });
-      focusAfterRender(chooseRef);
-      return;
-    }
-    const found: Partial<Record<CourseField, Say>> = {};
-    if (course.name.trim() === "") found.name = (m) => m.importText.needField;
-    if (course.family.trim() === "") found.family = (m) => m.importText.needField;
-    if (!YEAR.test(course.year.trim())) {
-      found.year =
-        course.year.trim() === "" ? (m) => m.importText.needField : (m) => m.addSource.yearInvalid;
-    }
-    setErrors(found);
-    if (Object.keys(found).length > 0 || partProblems.length > 0 || !perWeek.valid) {
-      setProblem({ say: (m) => m.addSource.checkFields });
-      focusFirstProblem(formRef.current, "[data-held]");
-      return;
-    }
-    setProblem(null);
-    busyRef.current = true;
-    onSaving(true);
-    const batch = toAdd;
-    const all = batch.length;
-    setProgress({ done: 0, all });
-    let missed = 0;
-    let named = 0;
-    for (const [index, lesson] of batch.entries()) {
-      setProgress({ done: index, all });
-      const exit = await importText({
-        payload: {
-          ...BOOK_TEXT_DETAILS,
-          kind: "lesson",
-          familyName: course.family.trim(),
-          givenName: blank(course.given),
-          title: lesson.title.trim() === "" ? lesson.name : lesson.title.trim(),
-          firstPublished: Number(course.year.trim()),
-          edition: null,
-          editionYear: null,
-          publisher: null,
-          translator: null,
-          container: course.name.trim(),
-          part: lesson.part,
-          url: blank(course.url),
-          markdown: lesson.markdown,
-        },
-      });
-      if (Exit.isSuccess(exit)) {
-        change(lesson.key, { state: "added", id: exit.value.id });
-      } else {
-        missed += 1;
-        const error = Cause.findErrorOption(exit.cause);
-        const nameTaken = Option.isSome(error) && error.value._tag === "SourceNameTaken";
-        if (nameTaken) named += 1;
-        change(lesson.key, {
-          state: nameTaken ? "named" : "failed",
-          takenAs: nameTaken ? error.value.fileName : null,
-        });
-      }
-    }
-    if (missed < all && !(await perWeek.saveFor(course.name.trim()))) {
-      setProblem({ say: (m) => m.lessons.courseNotSaved });
-    }
-    busyRef.current = false;
-    onSaving(false);
-    setProgress(null);
-    setFinished(true);
-    refreshSources();
-    if (named > 0) focusFirstProblem(formRef.current);
-    else focusAfterRender(missed > 0 ? [submitRef, openRef] : [openRef, submitRef]);
-  };
+function CourseDetails({
+  draft,
+  locked,
+}: {
+  readonly draft: CourseDraft;
+  readonly locked: boolean;
+}) {
+  const t = useT();
+  const fillSaid = fillSaidOf(draft.origins)?.(t) ?? null;
+  return (
+    <div className="panel__body add-source__fields">
+      <div role="status" className="fill-status">
+        {fillSaid === null ? null : <FillLine>{fillSaid}</FillLine>}
+      </div>
+      <CourseFields
+        course={draft.course}
+        origins={draft.origins}
+        errors={draft.errors}
+        locked={locked}
+        onChange={draft.changeCourse}
+      />
+    </div>
+  );
+}
 
-  const firstAdded = lessons.find((lesson) => lesson.state === "added");
-  const waiting = lessons.some(held);
-  const locked = busy || (lessons.length > 0 && toAdd.length === 0 && !waiting && finished);
-  const showDrop = lessons.length === 0 || choosing;
-  const fillSaid = fillSaidOf(origins)?.(t) ?? null;
+export function AddLessons({ onSaving }: { readonly onSaving: (saving: boolean) => void }) {
+  const t = useT();
+  const perWeek = useLessonsAWeek();
+  const { folderRef, filesRef, chooseRef, anotherRef, formRef, wayInRef, submitRef, openRef } =
+    useWayRefs();
+  const busyFlag = useBusyFlag();
+  const fileProblemId = useId();
+  const partProblemId = useId();
+  const refs: LessonRefs = { chooseRef, anotherRef, formRef, wayInRef, submitRef, openRef };
+  const list = useLessonList(perWeek);
+  const draft = useCourseDraft();
+  const run = useRunState();
+  const parts = { list, draft, run, perWeek, refs, busy: busyFlag };
+  const files = useFileReading(parts);
+  const checks = useLessonChecks(list, draft, t);
+  const submit = useSubmitLessons({ ...parts, files }, checks, onSaving);
+  const { lessons } = list;
+  const { toAdd, added } = checks;
+  const busy = run.progress !== null;
+  const done = toAdd.length === 0 && !lessons.some(checks.held) && run.finished;
+  const locked = busy || (lessons.length > 0 && done);
 
   return (
     <Panel title={t.lessons.course} initial="rubric">
-      <form ref={formRef} className="add-source__form add-lessons" onSubmit={submit} noValidate>
-        <div ref={wayInRef} className="panel__body">
-          <input
-            ref={folderRef}
-            type="file"
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
-            multiple
-            {...({ webkitdirectory: "" } as Record<string, string>)}
-            onChange={(event) => pick(event.currentTarget)}
-          />
-          <input
-            ref={filesRef}
-            type="file"
-            className="sr-only"
-            tabIndex={-1}
-            aria-hidden="true"
-            multiple
-            accept=".md,.markdown,.mdown,.txt,text/markdown"
-            onChange={(event) => pick(event.currentTarget)}
-          />
-          {showDrop ? (
-            <DropZone onFiles={(files) => void onFiles(files)} hint={t.lessons.dropHint}>
-              <button
-                ref={chooseRef}
-                type="button"
-                className="button button--primary"
-                disabled={busy}
-                aria-describedby={fileProblem === null ? undefined : fileProblemId}
-                onClick={() => folderRef.current?.click()}
-              >
-                <FolderOpen className="button__icon" aria-hidden="true" />
-                {t.lessons.chooseFolder}
-              </button>
-              <button
-                type="button"
-                className="button button--quiet"
-                disabled={busy}
-                onClick={() => filesRef.current?.click()}
-              >
-                {t.lessons.chooseFiles}
-              </button>
-              {lessons.length > 0 ? (
-                <button
-                  type="button"
-                  className="button button--quiet"
-                  disabled={busy}
-                  onClick={() => {
-                    cancelRead();
-                    setChoosing(false);
-                    setFileProblem(null);
-                    focusAfterRender(anotherRef);
-                  }}
-                >
-                  {t.lessons.keep(lessons.length)}
-                </button>
-              ) : null}
-            </DropZone>
-          ) : (
-            <div className="add-text__chosen">
-              <FolderOpen className="add-text__icon" aria-hidden="true" />
-              <div className="add-text__file">
-                <p className="add-text__name">{from ?? t.lessons.someFiles(lessons.length)}</p>
-                {from === null ? null : (
-                  <p className="add-text__meta">{t.lessons.count(lessons.length)}</p>
-                )}
-              </div>
-              <button
-                ref={anotherRef}
-                type="button"
-                className="button button--small"
-                disabled={locked || added > 0}
-                onClick={() => {
-                  setChoosing(true);
-                  focusAfterRender(chooseRef);
-                }}
-              >
-                {t.lessons.another}
-              </button>
-            </div>
-          )}
-          <p role="status" className="add-text__status" id={fileProblemId}>
-            {fileProblem === null ? (
-              reading ? (
-                <span className="form-status">{t.lessons.reading}</span>
-              ) : null
-            ) : (
-              <span className="field__error">
-                <CircleAlert className="field__error-icon" aria-hidden="true" />
-                {fileProblem.say(t)}
-              </span>
-            )}
-          </p>
-          {skipped === 0 ? null : (
-            <p className="field__hint add-lessons__skipped">{t.lessons.skippedFiles(skipped)}</p>
-          )}
-        </div>
-        <div className="panel__body add-source__fields">
-          <div role="status" className="fill-status">
-            {fillSaid === null ? null : <FillLine>{fillSaid}</FillLine>}
-          </div>
-          <CourseFields
-            course={course}
-            origins={origins}
-            errors={errors}
+      <form
+        ref={formRef}
+        className="add-source__form add-lessons"
+        onSubmit={(event) => void submit(event)}
+        noValidate
+      >
+        <LessonsWayIn
+          refs={{ wayInRef, folderRef, filesRef, chooseRef, anotherRef }}
+          fileProblemId={fileProblemId}
+          files={files}
+          busy={busy}
+          anotherLocked={locked || added > 0}
+          count={lessons.length}
+          from={list.from}
+        />
+        <CourseDetails draft={draft} locked={locked || added > 0} />
+        <LessonsTable
+          lessons={lessons}
+          checks={checks}
+          problemId={partProblemId}
+          busy={busy}
+          onChange={list.change}
+        />
+        {lessons.length === 0 ? null : (
+          <PerWeek
+            value={perWeek.value}
             locked={locked || added > 0}
-            onChange={changeCourse}
-          />
-        </div>
-        {lessons.length === 0 ? null : (
-          <LessonTable
-            lessons={lessons}
-            taken={taken}
-            clashes={clashes}
-            problemId={partProblemId}
-            busy={busy}
-            held={held}
-            onChange={change}
+            onChange={list.changePerWeek}
           />
         )}
-        <div aria-live="polite" className="add-lessons__part-problem" id={partProblemId}>
-          {partProblems.map((line) => (
-            <p key={line} className="field__error">
-              <CircleAlert className="field__error-icon" aria-hidden="true" />
-              {line}
-            </p>
-          ))}
-        </div>
-        {lessons.length === 0 ? null : (
-          <PerWeek value={perWeek.value} locked={locked || added > 0} onChange={changePerWeek} />
-        )}
-        <FormFoot
-          problem={problem === null ? null : problem.say(t)}
-          status={
-            progress !== null
-              ? t.lessons.adding(Math.min(progress.done + 1, progress.all), progress.all)
-              : finished
-                ? t.lessons.done(added, lessons.length - added)
-                : null
-          }
-        >
-          {lessons.length === 0 ? (
-            <button type="submit" className="button" disabled={reading}>
-              {t.lessons.submitAny}
-            </button>
-          ) : toAdd.length > 0 ? (
-            <button
-              ref={submitRef}
-              type="submit"
-              className={showDrop ? "button" : "button button--primary"}
-              disabled={busy || reading}
-            >
-              {busy
-                ? t.importText.adding
-                : finished
-                  ? t.lessons.retry(toAdd.length)
-                  : t.lessons.submit(toAdd.length)}
-            </button>
-          ) : null}
-          {busy ? (
-            <button type="button" className="button button--quiet" disabled>
-              {t.addSource.cancel}
-            </button>
-          ) : finished && firstAdded !== undefined ? (
-            <>
-              <Link
-                ref={openRef}
-                to="/courses/$courseName"
-                params={{ courseName: course.name.trim() }}
-                className={toAdd.length > 0 ? "button" : "button button--primary"}
-              >
-                {t.course.openCourse}
-              </Link>
-              <Link to="/sources" className="button button--quiet">
-                {t.lessons.seeSources}
-              </Link>
-            </>
-          ) : (
-            <Link to="/sources" className="button button--quiet">
-              {t.addSource.cancel}
-            </Link>
-          )}
-        </FormFoot>
+        <LessonsFoot
+          run={run}
+          counts={{ lessons: lessons.length, added, toAdd: toAdd.length }}
+          busy={busy}
+          reading={files.reading}
+          showDrop={lessons.length === 0 || files.choosing}
+          courseName={draft.course.name.trim()}
+          submitRef={submitRef}
+          openRef={openRef}
+        />
       </form>
     </Panel>
   );

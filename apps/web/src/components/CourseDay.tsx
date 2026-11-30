@@ -13,6 +13,48 @@ import { focusAfterRender } from "./textImport.tsx";
 import { CallNumber, Panel } from "./ui.tsx";
 import { videoLinkOf, VideoFields, type VideoDraft } from "./VideoFields.tsx";
 
+function LessonLead({
+  lesson,
+  notice,
+}: {
+  readonly lesson: Source;
+  readonly notice: string | null;
+}) {
+  const t = useT();
+  const started = lesson.readingStep !== "read" || lesson.readingPlace !== null;
+  return (
+    <div className="panel__body course-day">
+      <p role="status" className="add-day__notice">
+        {notice}
+      </p>
+      <h3 className="course-day__title">
+        <Link to="/sources/$sourceId" params={{ sourceId: lesson.id }}>
+          {lesson.title}
+        </Link>
+      </h3>
+      <p className="course-day__state">
+        <ReadingMarks
+          step={lesson.readingStep}
+          start={lesson.readingStart}
+          kind={lesson.kind}
+          labelled={false}
+        />
+        {t.sources.steps[lesson.readingStep]}
+      </p>
+      <p>
+        <Link
+          to="/sources/$sourceId"
+          params={{ sourceId: lesson.id }}
+          className="button button--primary"
+        >
+          {started ? t.course.continueReading : t.course.read}
+          <ArrowRight className="button__icon" aria-hidden="true" />
+        </Link>
+      </p>
+    </div>
+  );
+}
+
 export function CourseDay({
   lesson,
   notice,
@@ -27,38 +69,9 @@ export function CourseDay({
   const [said, setSaid] = useState<string | null>(null);
   const part = lesson.part ?? "";
   const hasVideo = lesson.videoLink !== null || lesson.videoFile !== null;
-  const started = lesson.readingStep !== "read" || lesson.readingPlace !== null;
   return (
     <Panel title={t.course.dayName(part)} initial="accent" meta={<CallNumber source={lesson} />}>
-      <div className="panel__body course-day">
-        <p role="status" className="add-day__notice">
-          {notice}
-        </p>
-        <h3 className="course-day__title">
-          <Link to="/sources/$sourceId" params={{ sourceId: lesson.id }}>
-            {lesson.title}
-          </Link>
-        </h3>
-        <p className="course-day__state">
-          <ReadingMarks
-            step={lesson.readingStep}
-            start={lesson.readingStart}
-            kind={lesson.kind}
-            labelled={false}
-          />
-          {t.sources.steps[lesson.readingStep]}
-        </p>
-        <p>
-          <Link
-            to="/sources/$sourceId"
-            params={{ sourceId: lesson.id }}
-            className="button button--primary"
-          >
-            {started ? t.course.continueReading : t.course.read}
-            <ArrowRight className="button__icon" aria-hidden="true" />
-          </Link>
-        </p>
-      </div>
+      <LessonLead lesson={lesson} notice={notice} />
       <div className="panel__body course-day__pieces">
         <div className="piece piece--video">
           <SquarePlay className="piece__icon" aria-hidden="true" />
@@ -99,6 +112,40 @@ export function CourseDay({
   );
 }
 
+function CoursePlate({
+  lesson,
+  file,
+  failed,
+  onFail,
+}: {
+  readonly lesson: Source;
+  readonly file: string;
+  readonly failed: boolean;
+  readonly onFail: () => void;
+}) {
+  const t = useT();
+  if (failed) {
+    return (
+      <p className="field__error">
+        <CircleAlert className="field__error-icon" aria-hidden="true" />
+        {t.course.playerFailed}
+      </p>
+    );
+  }
+  return (
+    <div className="course-plate">
+      <video
+        className="course-plate__frame"
+        controls
+        preload="metadata"
+        src={courseVideoUrl(lesson.id, file)}
+        aria-label={t.course.player(lesson.title)}
+        onError={onFail}
+      />
+    </div>
+  );
+}
+
 function VideoShown({ lesson }: { readonly lesson: Source }) {
   const t = useT();
   const [failed, setFailed] = useState(false);
@@ -107,22 +154,13 @@ function VideoShown({ lesson }: { readonly lesson: Source }) {
   }
   return (
     <div className="piece__body">
-      {lesson.videoFile === null ? null : failed ? (
-        <p className="field__error">
-          <CircleAlert className="field__error-icon" aria-hidden="true" />
-          {t.course.playerFailed}
-        </p>
-      ) : (
-        <div className="course-plate">
-          <video
-            className="course-plate__frame"
-            controls
-            preload="metadata"
-            src={courseVideoUrl(lesson.id, lesson.videoFile)}
-            aria-label={t.course.player(lesson.title)}
-            onError={() => setFailed(true)}
-          />
-        </div>
+      {lesson.videoFile === null ? null : (
+        <CoursePlate
+          lesson={lesson}
+          file={lesson.videoFile}
+          failed={failed}
+          onFail={() => setFailed(true)}
+        />
       )}
       {lesson.videoLink === null ? null : (
         <a className="button" href={lesson.videoLink} target="_blank" rel="noreferrer">
@@ -134,16 +172,9 @@ function VideoShown({ lesson }: { readonly lesson: Source }) {
   );
 }
 
-function VideoEdit({
-  lesson,
-  linkRef,
-  onDone,
-}: {
-  readonly lesson: Source;
-  readonly linkRef: RefObject<HTMLInputElement | null>;
-  readonly onDone: (said: string | null) => void;
-}) {
-  const t = useT();
+type Messages = ReturnType<typeof useT>;
+
+function useVideoEdit(lesson: Source, onDone: (said: string | null) => void, t: Messages) {
   const setLessonVideo = useAtomSet(setLessonVideoAtom, { mode: "promiseExit" });
   const refreshSources = useAtomRefresh(sourcesAtom);
   const [draft, setDraft] = useState<VideoDraft>({
@@ -191,6 +222,29 @@ function VideoEdit({
     }
     onDone(t.course.videoSaved);
   };
+  const change = (next: VideoDraft) => {
+    setDraft(next);
+    setLinkError(false);
+    setFileError(false);
+  };
+  return { draft, change, linkError, fileError, busy, problem, save };
+}
+
+function VideoEdit({
+  lesson,
+  linkRef,
+  onDone,
+}: {
+  readonly lesson: Source;
+  readonly linkRef: RefObject<HTMLInputElement | null>;
+  readonly onDone: (said: string | null) => void;
+}) {
+  const t = useT();
+  const { draft, change, linkError, fileError, busy, problem, save } = useVideoEdit(
+    lesson,
+    onDone,
+    t,
+  );
 
   return (
     <form
@@ -208,11 +262,7 @@ function VideoEdit({
         fileError={fileError}
         disabled={busy !== null}
         linkRef={linkRef}
-        onChange={(next) => {
-          setDraft(next);
-          setLinkError(false);
-          setFileError(false);
-        }}
+        onChange={change}
       />
       <p role="status" className="form-status">
         {busy}

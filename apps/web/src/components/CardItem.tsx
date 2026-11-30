@@ -13,6 +13,116 @@ import { Notice } from "./ui.tsx";
 
 type Mode = "read" | "edit" | "delete";
 
+type Run = (action: () => Promise<Exit.Exit<unknown, unknown>>) => Promise<void>;
+
+function CardWords({ card }: { readonly card: ScoredCard }) {
+  const words: ReactNode = (
+    <>
+      <p>
+        <strong>{card.question}</strong>
+      </p>
+      {card.answer === "" ? null : <p>{card.answer}</p>}
+    </>
+  );
+  return card.ai ? <AiText scope="card">{words}</AiText> : words;
+}
+
+function CardFrom({ from }: { readonly from: ScoredCard["from"] }) {
+  const t = useT();
+  return (
+    <p className="field__hint">
+      {from === null ? (
+        t.cards.fromNone
+      ) : (
+        <>
+          {t.cards.from}{" "}
+          <Link to="/notes/$noteId/cards" params={{ noteId: from }}>
+            {from}
+          </Link>
+        </>
+      )}
+    </p>
+  );
+}
+
+function CardButtons({
+  ai,
+  busy,
+  close,
+  setMode,
+  rewrote,
+}: {
+  readonly ai: boolean;
+  readonly busy: boolean;
+  readonly close: ReactNode;
+  readonly setMode: (mode: Mode) => void;
+  readonly rewrote: () => void;
+}) {
+  const t = useT();
+  return (
+    <div className="button-row" style={{ marginTop: 8 }}>
+      <button type="button" className="button" onClick={() => setMode("edit")}>
+        {t.cards.edit}
+      </button>
+      {ai ? (
+        <button
+          type="button"
+          className="button"
+          title={t.cards.rewroteHint}
+          disabled={busy}
+          onClick={rewrote}
+        >
+          {t.cards.rewrote}
+        </button>
+      ) : null}
+      <button type="button" className="button" onClick={() => setMode("delete")}>
+        {t.cards.delete}
+      </button>
+      {close}
+    </div>
+  );
+}
+
+function DeleteCard({
+  busy,
+  setMode,
+  remove,
+}: {
+  readonly busy: boolean;
+  readonly setMode: (mode: Mode) => void;
+  readonly remove: () => void;
+}) {
+  const t = useT();
+  return (
+    <div role="alertdialog" aria-label={t.cards.deleteConfirm}>
+      <p>{t.cards.deleteConfirm}</p>
+      <div className="button-row" style={{ marginTop: 8 }}>
+        <button type="button" className="button button--primary" disabled={busy} onClick={remove}>
+          {t.cards.delete}
+        </button>
+        <button type="button" className="button" onClick={() => setMode("read")}>
+          {t.cards.cancel}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function useCardRun() {
+  const [mode, setMode] = useState<Mode>("read");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const run: Run = async (action) => {
+    setBusy(true);
+    const exit = await action();
+    setBusy(false);
+    setFailed(Exit.isFailure(exit));
+    if (Exit.isSuccess(exit)) setMode("read");
+  };
+  return { mode, setMode, busy, failed, run };
+}
+
 export function CardItem({
   card,
   showFrom = true,
@@ -23,29 +133,10 @@ export function CardItem({
   readonly close?: ReactNode;
 }) {
   const t = useT();
-  const [mode, setMode] = useState<Mode>("read");
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const { mode, setMode, busy, failed, run } = useCardRun();
   const update = useAtomSet(updateCardAtom, { mode: "promiseExit" });
   const clearAiMark = useAtomSet(clearAiMarkAtom, { mode: "promiseExit" });
   const remove = useAtomSet(deleteCardAtom, { mode: "promiseExit" });
-
-  const run = async (action: () => Promise<Exit.Exit<unknown, unknown>>) => {
-    setBusy(true);
-    const exit = await action();
-    setBusy(false);
-    setFailed(Exit.isFailure(exit));
-    if (Exit.isSuccess(exit)) setMode("read");
-  };
-
-  const words: ReactNode = (
-    <>
-      <p>
-        <strong>{card.question}</strong>
-      </p>
-      {card.answer === "" ? null : <p>{card.answer}</p>}
-    </>
-  );
 
   return (
     <article className="card" data-ai={card.ai}>
@@ -61,71 +152,34 @@ export function CardItem({
           }
           onCancel={() => setMode("read")}
         />
-      ) : card.ai ? (
-        <AiText scope="card">{words}</AiText>
       ) : (
-        words
+        <CardWords card={card} />
       )}
       {mode === "edit" ? null : <CardChecks score={card.score} />}
-      {showFrom ? (
-        <p className="field__hint">
-          {card.from === null ? (
-            t.cards.fromNone
-          ) : (
-            <>
-              {t.cards.from}{" "}
-              <Link to="/notes/$noteId/cards" params={{ noteId: card.from }}>
-                {card.from}
-              </Link>
-            </>
-          )}
-        </p>
-      ) : null}
+      {showFrom ? <CardFrom from={card.from} /> : null}
       {mode === "read" ? (
-        <div className="button-row" style={{ marginTop: 8 }}>
-          <button type="button" className="button" onClick={() => setMode("edit")}>
-            {t.cards.edit}
-          </button>
-          {card.ai ? (
-            <button
-              type="button"
-              className="button"
-              title={t.cards.rewroteHint}
-              disabled={busy}
-              onClick={() =>
-                run(() =>
-                  clearAiMark({ payload: { file: card.file }, reactivityKeys: CARD_KEYS.cards }),
-                )
-              }
-            >
-              {t.cards.rewrote}
-            </button>
-          ) : null}
-          <button type="button" className="button" onClick={() => setMode("delete")}>
-            {t.cards.delete}
-          </button>
-          {close}
-        </div>
+        <CardButtons
+          ai={card.ai}
+          busy={busy}
+          close={close}
+          setMode={setMode}
+          rewrote={() =>
+            void run(() =>
+              clearAiMark({ payload: { file: card.file }, reactivityKeys: CARD_KEYS.cards }),
+            )
+          }
+        />
       ) : null}
       {mode === "delete" ? (
-        <div role="alertdialog" aria-label={t.cards.deleteConfirm}>
-          <p>{t.cards.deleteConfirm}</p>
-          <div className="button-row" style={{ marginTop: 8 }}>
-            <button
-              type="button"
-              className="button button--primary"
-              disabled={busy}
-              onClick={() =>
-                run(() => remove({ payload: { file: card.file }, reactivityKeys: CARD_KEYS.cards }))
-              }
-            >
-              {t.cards.delete}
-            </button>
-            <button type="button" className="button" onClick={() => setMode("read")}>
-              {t.cards.cancel}
-            </button>
-          </div>
-        </div>
+        <DeleteCard
+          busy={busy}
+          setMode={setMode}
+          remove={() =>
+            void run(() =>
+              remove({ payload: { file: card.file }, reactivityKeys: CARD_KEYS.cards }),
+            )
+          }
+        />
       ) : null}
       {failed ? (
         <Notice tone="error">

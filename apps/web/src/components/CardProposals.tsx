@@ -35,19 +35,37 @@ export function CardProposals({
   );
 }
 
-function Proposal({
-  sessionId,
-  proposal,
+function ProposalButtons({
+  busy,
+  onKeep,
+  onEdit,
+  onDrop,
 }: {
-  readonly sessionId: string;
-  readonly proposal: CardProposal;
+  readonly busy: boolean;
+  readonly onKeep: () => void;
+  readonly onEdit: () => void;
+  readonly onDrop: () => void;
 }) {
   const t = useT();
+  return (
+    <div className="button-row" style={{ marginTop: 8 }}>
+      <button type="button" className="button button--primary" disabled={busy} onClick={onKeep}>
+        {t.cards.keep}
+      </button>
+      <button type="button" className="button" disabled={busy} onClick={onEdit}>
+        {t.cards.edit}
+      </button>
+      <button type="button" className="button" disabled={busy} onClick={onDrop}>
+        {t.cards.drop}
+      </button>
+    </div>
+  );
+}
+
+function useDecide() {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const keep = useAtomSet(keepProposalAtom, { mode: "promiseExit" });
-  const drop = useAtomSet(dropProposalAtom, { mode: "promiseExit" });
 
   const decide = async (run: () => Promise<Exit.Exit<unknown, unknown>>) => {
     setBusy(true);
@@ -56,6 +74,20 @@ function Proposal({
     setFailed(Exit.isFailure(exit));
     if (Exit.isSuccess(exit)) setEditing(false);
   };
+  return { editing, setEditing, busy, failed, decide };
+}
+
+function Proposal({
+  sessionId,
+  proposal,
+}: {
+  readonly sessionId: string;
+  readonly proposal: CardProposal;
+}) {
+  const t = useT();
+  const { editing, setEditing, busy, failed, decide } = useDecide();
+  const keep = useAtomSet(keepProposalAtom, { mode: "promiseExit" });
+  const drop = useAtomSet(dropProposalAtom, { mode: "promiseExit" });
   const keepAs = (text: { readonly question: string; readonly answer: string }) =>
     decide(() =>
       keep({
@@ -92,34 +124,14 @@ function Proposal({
             <CardChecks score={proposal.score} />
           ) : null}
           {proposal.state === "open" ? (
-            <div className="button-row" style={{ marginTop: 8 }}>
-              <button
-                type="button"
-                className="button button--primary"
-                disabled={busy}
-                onClick={() => keepAs(proposal)}
-              >
-                {t.cards.keep}
-              </button>
-              <button
-                type="button"
-                className="button"
-                disabled={busy}
-                onClick={() => setEditing(true)}
-              >
-                {t.cards.edit}
-              </button>
-              <button
-                type="button"
-                className="button"
-                disabled={busy}
-                onClick={() =>
-                  decide(() => drop({ payload: { id: sessionId, proposal: proposal.id } }))
-                }
-              >
-                {t.cards.drop}
-              </button>
-            </div>
+            <ProposalButtons
+              busy={busy}
+              onKeep={() => void keepAs(proposal)}
+              onEdit={() => setEditing(true)}
+              onDrop={() =>
+                void decide(() => drop({ payload: { id: sessionId, proposal: proposal.id } }))
+              }
+            />
           ) : null}
         </>
       )}

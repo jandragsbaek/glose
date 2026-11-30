@@ -15,6 +15,11 @@ export const fillSaidOf = (origins: Partial<Record<FromFiles, Origin>>): Say | n
   return fromFolder ? (m) => m.lessons.filledFolder : null;
 };
 
+const filledFromOf = (t: Messages, origin: Origin | undefined) => {
+  if (origin === "file") return t.importText.fromFile;
+  return origin === "folder" ? t.lessons.fromFolder : undefined;
+};
+
 export function CourseFields({
   course,
   origins,
@@ -29,12 +34,7 @@ export function CourseFields({
   readonly onChange: (key: CourseField) => (value: string) => void;
 }) {
   const t = useT();
-  const filledFrom = (key: FromFiles) =>
-    origins[key] === "file"
-      ? t.importText.fromFile
-      : origins[key] === "folder"
-        ? t.lessons.fromFolder
-        : undefined;
+  const filledFrom = (key: FromFiles) => filledFromOf(t, origins[key]);
   return (
     <fieldset className="fieldset">
       <legend className="sr-only">{t.lessons.course}</legend>
