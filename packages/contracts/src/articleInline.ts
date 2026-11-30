@@ -264,26 +264,29 @@ const inlinesIn = (span: Span, from: number): Inline[] => {
   return out;
 };
 
-export const parseInlines = (content: string): Inline[] =>
-  inlinesIn({ content, end: content.length }, 0);
+export const parseInlines = (content: string, from = 0, end = content.length): Inline[] =>
+  inlinesIn({ content, end }, from);
 
-export const plainOf = (inlines: ReadonlyArray<Inline>): string =>
-  inlines
-    .map((inline) => {
-      switch (inline.kind) {
-        case "text":
-        case "code":
-          return inline.text;
-        case "image":
-        case "note":
-          return "";
-        case "strong":
-        case "em":
-        case "highlight":
-        case "link":
-          return plainOf(inline.children);
-        default:
-          return absurd(inline);
-      }
-    })
-    .join("");
+export const plainOf = (inlines: ReadonlyArray<Inline>): string => {
+  let plain = "";
+  for (const inline of inlines) {
+    switch (inline.kind) {
+      case "text":
+      case "code":
+        plain += inline.text;
+        break;
+      case "image":
+      case "note":
+        break;
+      case "strong":
+      case "em":
+      case "highlight":
+      case "link":
+        plain += plainOf(inline.children);
+        break;
+      default:
+        absurd(inline);
+    }
+  }
+  return plain;
+};
