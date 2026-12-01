@@ -7,8 +7,8 @@ import * as Path from "effect/Path";
 
 import { layerServices, makeDirs } from "../testkit/services.ts";
 import * as Git from "../versions/Git.ts";
-import { Versions } from "../versions/Versions.ts";
-import { remoteKey, Vaults } from "./Vaults.ts";
+import { Settings } from "./Settings.ts";
+import { Vaults } from "./Vaults.ts";
 
 const onComputer = (dirs: { readonly dataDir: string; readonly homeDir: string }) =>
   Effect.provide(layerServices(dirs));
@@ -24,10 +24,8 @@ it.layer(NodeServices.layer)("Vaults", (it) => {
 
       const { pending, listed } = yield* Effect.gen(function* () {
         const vaults = yield* Vaults;
-        const versions = yield* Versions;
         const git = Git.make();
         yield* vaults.open({ language: "en", vaultFolder: first, action: "create" });
-        yield* versions.tick;
         yield* fs.writeFileString(path.join(first, "Attention residue.md"), "Part of the mind.\n");
 
         yield* vaults.open({ language: "en", vaultFolder: second, action: "create" });
@@ -82,18 +80,19 @@ it.layer(NodeServices.layer)("Vaults", (it) => {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const dirs = yield* makeDirs;
-      const gone = path.join(dirs.homeDir, "Old notes");
-      const open = path.join(dirs.homeDir, "Glose");
+      const gone = path.join(dirs.homeDir, "Glose");
+      const open = path.join(dirs.homeDir, "Speciale");
 
-      const { before, after } = yield* Effect.gen(function* () {
+      const { before, suggested, after } = yield* Effect.gen(function* () {
         const vaults = yield* Vaults;
         yield* vaults.open({ language: "en", vaultFolder: gone, action: "create" });
         yield* vaults.open({ language: "en", vaultFolder: open, action: "create" });
         yield* fs.remove(gone, { recursive: true });
         const before = yield* vaults.list;
+        const suggested = (yield* (yield* Settings).get).suggestedVaultFolder;
         yield* vaults.forget(gone);
         yield* vaults.forget(open);
-        return { before, after: yield* vaults.list };
+        return { before, suggested, after: yield* vaults.list };
       }).pipe(onComputer(dirs));
 
       assert.deepStrictEqual(
@@ -103,6 +102,7 @@ it.layer(NodeServices.layer)("Vaults", (it) => {
           [gone, false],
         ],
       );
+      assert.strictEqual(suggested, path.join(dirs.homeDir, "Glose 2"));
       assert.deepStrictEqual(
         after.vaults.map((vault) => vault.folder),
         [open],
@@ -135,15 +135,4 @@ it.layer(NodeServices.layer)("Vaults", (it) => {
       assert.deepStrictEqual(refused, new VaultAlreadyHere({ folder: here }));
     }).pipe(Effect.scoped),
   );
-
-  it("spells the addresses of one repository the same way", () => {
-    assert.strictEqual(
-      remoteKey("https://token@github.com/Jan/glose-vault.git/"),
-      remoteKey("git@github.com:jan/glose-vault"),
-    );
-    assert.notStrictEqual(
-      remoteKey("https://github.com/jan/glose-vault"),
-      remoteKey("https://github.com/jan/other"),
-    );
-  });
 });

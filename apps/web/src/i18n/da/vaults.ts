@@ -33,6 +33,7 @@ export const vaultMessages = {
     missing: (path: string) =>
       `Mappen ${path} er der ikke. Den ligger måske på en disk, der ikke er tilsluttet, eller den er flyttet eller omdøbt.`,
     missingHint: "Find mappen, åbn et andet arkiv, eller tilføj et.",
+    close: "Luk",
     cancel: "Annuller",
   },
 };

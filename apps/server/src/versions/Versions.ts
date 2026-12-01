@@ -466,9 +466,14 @@ export const make = Effect.gen(function* () {
     }, locked)(),
     close: closeVault(repo).pipe(locked, Effect.withSpan("Versions.close")),
     leave: Effect.fn("Versions.leave")(function* () {
-      if (state.opened === null || !state.opened.usable) return;
-      yield* save(repo, state.opened.folder, AUTO);
-      yield* sync(repo, state.opened.folder);
+      const folder = yield* repo.vaultFolder;
+      if (folder === null) return;
+      if (state.opened?.folder !== folder) {
+        state.opened = { folder, usable: yield* open(repo, folder) };
+      }
+      if (!state.opened.usable) return;
+      yield* save(repo, folder, AUTO);
+      yield* sync(repo, folder);
     }, locked)(),
   });
 });

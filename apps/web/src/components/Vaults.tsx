@@ -22,19 +22,12 @@ import { blockedOf } from "./SetupVaultState.ts";
 import { Notice } from "./ui.tsx";
 import { usePlaceWithin } from "./VaultPlace.tsx";
 
-type SwitchProblem =
-  | { readonly _tag: "Busy"; readonly folder: string }
-  | { readonly _tag: "Failed" };
-
 function useSwitchVault() {
   const language = useLanguage();
   const open = useAtomSet(openVaultAtom, { mode: "promiseExit" });
   const setOpening = useAtomSet(openingVaultAtom);
-  const refreshList = useAtomRefresh(vaultsAtom);
-  const [problem, setProblem] = useState<SwitchProblem | null>(null);
-  const switchTo = async (folder: string, stopTurns = false) => {
-    setProblem(null);
-    setOpening(folder);
+  return async (folder: string, stopTurns = false) => {
+    setOpening({ folder, problem: null });
     const exit = await open({
       language,
       vaultFolder: folder,
@@ -45,15 +38,8 @@ function useSwitchVault() {
       reopenOnToday();
       return;
     }
-    setOpening(null);
-    if (blockedOf(exit)?._tag === "Busy") {
-      setProblem({ _tag: "Busy", folder });
-      return;
-    }
-    setProblem({ _tag: "Failed" });
-    refreshList();
+    setOpening({ folder, problem: blockedOf(exit)?._tag === "Busy" ? "busy" : "failed" });
   };
-  return { switchTo, problem, dismiss: () => setProblem(null) };
 }
 
 export function useFollowVaultSwitch() {
@@ -82,7 +68,7 @@ export function VaultChooser({
   const result = useAtomValue(vaultsAtom);
   const setAdd = useAtomSet(addVaultAtom);
   const view = AsyncResult.getOrElse(result, () => null);
-  const { switchTo, problem, dismiss } = useSwitchVault();
+  const switchTo = useSwitchVault();
   const add = (replaces: string | null) => {
     onLeave?.();
     setAdd({ action: replaces === null ? "create" : "open", replaces });
@@ -94,25 +80,18 @@ export function VaultChooser({
           {AsyncResult.isFailure(result) ? t.vaults.failed : t.common.loading}
         </p>
       ) : (
-        <>
-          <SwitchNotice
-            problem={problem}
-            onStop={(folder) => void switchTo(folder, true)}
-            onWait={dismiss}
-          />
-          <ul className="vault-list">
-            {view.vaults.map((entry) => (
-              <VaultRow
-                key={entry.folder}
-                entry={entry}
-                view={view}
-                compact={compact}
-                onOpen={() => void switchTo(entry.folder)}
-                onFind={() => add(entry.folder)}
-              />
-            ))}
-          </ul>
-        </>
+        <ul className="vault-list">
+          {view.vaults.map((entry) => (
+            <VaultRow
+              key={entry.folder}
+              entry={entry}
+              view={view}
+              compact={compact}
+              onOpen={() => void switchTo(entry.folder)}
+              onFind={() => add(entry.folder)}
+            />
+          ))}
+        </ul>
       )}
       <div className="vault-chooser__foot">
         <button type="button" className="button button--primary" onClick={() => add(null)}>
@@ -122,35 +101,6 @@ export function VaultChooser({
         <p className="field__hint">{hint}</p>
       </div>
     </div>
-  );
-}
-
-function SwitchNotice({
-  problem,
-  onStop,
-  onWait,
-}: {
-  readonly problem: SwitchProblem | null;
-  readonly onStop: (folder: string) => void;
-  readonly onWait: () => void;
-}) {
-  const t = useT();
-  if (problem === null) return null;
-  if (problem._tag === "Failed") {
-    return <Notice tone="error" title={t.vaults.failed} />;
-  }
-  return (
-    <Notice tone="error" title={t.vaults.busyTitle}>
-      <p>{t.vaults.busy}</p>
-      <div className="button-row">
-        <button type="button" className="button" onClick={() => onStop(problem.folder)}>
-          {t.vaults.stopAndSwitch}
-        </button>
-        <button type="button" className="button button--quiet" onClick={onWait}>
-          {t.vaults.wait}
-        </button>
-      </div>
-    </Notice>
   );
 }
 
@@ -322,20 +272,66 @@ export function AddVaultSheet() {
 
 export function OpeningVeil() {
   const t = useT();
-  const folder = useAtomValue(openingVaultAtom);
-  if (folder === null) return null;
+  const [opening, setOpening] = useAtom(openingVaultAtom);
+  const switchTo = useSwitchVault();
+  const refreshList = useAtomRefresh(vaultsAtom);
+  if (opening === null) return null;
+  const close = () => {
+    setOpening(null);
+    refreshList();
+  };
   return (
     <dialog
       className="vault-opening"
       ref={(node) => {
         if (node !== null && !node.open) node.showModal();
       }}
-      onCancel={(event) => event.preventDefault()}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (opening.problem !== null) close();
+      }}
     >
-      <p className="vault-opening__title live" role="status">
-        {t.vaults.opening(lastName(folder))}
-      </p>
-      <p className="field__hint">{t.vaults.openingNote}</p>
+      {opening.problem === null ? (
+        <>
+          <p className="vault-opening__title live" role="status">
+            {t.vaults.opening(lastName(opening.folder))}
+          </p>
+          <p className="field__hint">{t.vaults.openingNote}</p>
+        </>
+      ) : (
+        <OpeningProblem
+          problem={opening.problem}
+          onStop={() => void switchTo(opening.folder, true)}
+          onClose={close}
+        />
+      )}
     </dialog>
+  );
+}
+
+function OpeningProblem({
+  problem,
+  onStop,
+  onClose,
+}: {
+  readonly problem: "busy" | "failed";
+  readonly onStop: () => void;
+  readonly onClose: () => void;
+}) {
+  const t = useT();
+  return (
+    <Notice tone="error" title={problem === "busy" ? t.vaults.busyTitle : t.vaults.failed}>
+      {problem === "busy" ? <p>{t.vaults.busy}</p> : null}
+      <div className="button-row">
+        {problem === "busy" ? (
+          <button type="button" className="button" onClick={onStop}>
+            {t.vaults.stopAndSwitch}
+          </button>
+        ) : null}
+        <button type="button" className="button button--quiet" onClick={onClose}>
+          {problem === "busy" ? t.vaults.wait : t.vaults.close}
+        </button>
+      </div>
+    </Notice>
   );
 }

@@ -33,6 +33,7 @@ export const vaultMessages = {
     missing: (path: string) =>
       `The folder ${path} is not there. It may be on a disk that is not connected, or it was moved or renamed.`,
     missingHint: "Find the folder, open another Vault, or add one.",
+    close: "Close",
     cancel: "Cancel",
   },
 };

@@ -111,10 +111,11 @@ const SUGGESTION_TRIES = 20;
 const freeVaultFolder = Effect.fn("Settings.freeVaultFolder")(function* (
   fs: FileSystem.FileSystem,
   first: string,
+  known: ReadonlySet<string | null>,
 ) {
   for (let n = 1; n <= SUGGESTION_TRIES; n += 1) {
     const folder = n === 1 ? first : `${first} ${n}`;
-    if (yield* isFree(fs, folder)) return folder;
+    if (!known.has(folder) && (yield* isFree(fs, folder))) return folder;
   }
   return first;
 });
@@ -128,7 +129,11 @@ const viewOf = Effect.fn("Settings.view")(function* (
     settings.vaultFolder !== null && !(yield* isFolder(fs, settings.vaultFolder));
   const shown: SettingsView = {
     settings,
-    suggestedVaultFolder: yield* freeVaultFolder(fs, firstSuggestion),
+    suggestedVaultFolder: yield* freeVaultFolder(
+      fs,
+      firstSuggestion,
+      new Set([settings.vaultFolder, ...(settings.vaults ?? []).map((vault) => vault.folder)]),
+    ),
     vaultMissing,
   };
   return shown;

@@ -41,7 +41,7 @@ export class Vaults extends Context.Service<
   }
 >()("glose/settings/Vaults") {}
 
-export const remoteKey = (url: string) =>
+const remoteKey = (url: string) =>
   withoutPassword(url)
     .trim()
     .toLowerCase()
@@ -107,7 +107,6 @@ export const make = Effect.gen(function* () {
   const versions = yield* Versions;
   const sessions = yield* Sessions;
   const path = yield* Path.Path;
-  const scope = yield* Effect.scope;
   const switching = yield* Semaphore.make(1);
   const list = yield* makeList;
 
@@ -127,7 +126,7 @@ export const make = Effect.gen(function* () {
     if (match !== undefined) yield* new VaultAlreadyHere({ folder: match.folder });
   });
 
-  const leaving = Effect.andThen(versions.leave, sessions.closeAll);
+  const leaving = Effect.andThen(sessions.closeAll, versions.leave);
 
   const open = Effect.fn("Vaults.open")(function* (input: CompleteSetup) {
     const current = (yield* settings.get).settings.vaultFolder;
@@ -139,8 +138,8 @@ export const make = Effect.gen(function* () {
       yield* refuseSecondCopy(input.remote);
     }
     const view = yield* setup.complete(input, away ? leaving : undefined);
+    if (away) yield* versions.tick;
     yield* SubscriptionRef.set(opened, view.settings.vaultFolder);
-    if (away) yield* Effect.forkIn(versions.tick, scope);
     return view;
   }, switching.withPermits(1));
 

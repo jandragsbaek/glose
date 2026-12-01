@@ -1,5 +1,6 @@
 import { useAtomSet } from "@effect/atom-react";
 import {
+  type CompleteSetup,
   type Language,
   VaultAlreadyHere,
   VaultBusy,
@@ -179,7 +180,9 @@ export function useOpenVault({
   const { remote, setRemoteError } = remoteChoice;
   const cloning = action === "clone";
   const settlers = { setBusy, setBlocked, setRemoteError, setError, focusFolder, onVault };
-  const open = async (payload: Parameters<typeof openVault>[0]) => {
+  const last = useRef<CompleteSetup | null>(null);
+  const open = async (payload: CompleteSetup) => {
+    last.current = payload;
     setBlocked(null);
     setBusy(true);
     onBusy(true);
@@ -187,7 +190,7 @@ export function useOpenVault({
     onBusy(false);
     settle(exit, settlers);
   };
-  const run = async (stopTurns: boolean) => {
+  const run = async () => {
     if (cloning && remote === null) {
       setRemoteError("missing");
       return;
@@ -202,19 +205,20 @@ export function useOpenVault({
       vaultFolder: folder,
       action,
       ...(cloning && remote !== null ? { remote: remote.url } : {}),
-      ...(stopTurns ? { stopTurns } : {}),
       ...(replaces === undefined ? {} : { replaces }),
     });
   };
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
-    await run(false);
+    await run();
   };
   return {
     busy,
     submit,
     blocked,
-    stopAndSwitch: () => run(true),
+    stopAndSwitch: async () => {
+      if (last.current !== null) await open({ ...last.current, stopTurns: true });
+    },
     wait: () => setBlocked(null),
     openHere: (here: string) => open({ language, vaultFolder: here, action: "open" }),
   };

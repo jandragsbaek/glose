@@ -34,6 +34,11 @@ export interface AddVault {
 
 export const addVaultAtom = Atom.make<AddVault | null>(null).pipe(Atom.keepAlive);
 
-export const openingVaultAtom = Atom.make<string | null>(null).pipe(Atom.keepAlive);
+export interface OpeningVault {
+  readonly folder: string;
+  readonly problem: "busy" | "failed" | null;
+}
+
+export const openingVaultAtom = Atom.make<OpeningVault | null>(null).pipe(Atom.keepAlive);
 
 export const reopenOnToday = () => window.location.assign("/");
