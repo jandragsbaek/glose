@@ -34,6 +34,7 @@ import {
   type Repo,
   succeeds,
   unpushedOf,
+  withoutPassword,
 } from "./repository.ts";
 import { at, failureOf, isRejectedPush, STUCK, unfinished } from "./syncSteps.ts";
 
@@ -44,6 +45,7 @@ export class Versions extends Context.Service<
     readonly tick: Effect.Effect<void>;
     readonly endDay: (input: EndDay) => Effect.Effect<void>;
     readonly close: Effect.Effect<void>;
+    readonly leave: Effect.Effect<void>;
     readonly backUpToGitHub: (input: BackUpToGitHub) => Effect.Effect<void, RemoteRefused>;
     readonly setRemote: (input: SetRemote) => Effect.Effect<void, RemoteRefused>;
     readonly removeRemote: Effect.Effect<void>;
@@ -95,18 +97,6 @@ const OFF_NO_VAULT: VersionsStatus = { _tag: "Off", reason: "no-vault" };
 const AUTO: SaveRequest = { summary: null, always: false };
 
 const REMOTE_NAME = "origin";
-
-export const withoutPassword = (url: string) => {
-  if (!/^[Hh][Tt][Tt][Pp][Ss]?:\/\//u.test(url)) return url;
-  try {
-    const parsed = new URL(url);
-    parsed.username = "";
-    parsed.password = "";
-    return parsed.toString();
-  } catch {
-    return url;
-  }
-};
 
 const autoMessage = (files: ReadonlyArray<string>) => {
   const listed = files.slice(0, LISTED_FILES).map((file) => `- ${file}`);
@@ -475,6 +465,11 @@ export const make = Effect.gen(function* () {
       return outcome === null ? ("synced" as const) : SYNC_NOW[outcome];
     }, locked)(),
     close: closeVault(repo).pipe(locked, Effect.withSpan("Versions.close")),
+    leave: Effect.fn("Versions.leave")(function* () {
+      if (state.opened === null || !state.opened.usable) return;
+      yield* save(repo, state.opened.folder, AUTO);
+      yield* sync(repo, state.opened.folder);
+    }, locked)(),
   });
 });
 

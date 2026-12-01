@@ -51,7 +51,8 @@ Working notes from early conversations. Nothing here is final.
   `GLOSE_DATA_DIR` overrides the folder.
 - The setup can also copy a Vault from GitHub or another git remote; see "Decided, a Vault from
   GitHub at first start".
-- Not built yet: noticing a Vault that moved or went missing, and switching between Vaults.
+- Switching between Vaults, adding one and finding a missing one: see "Decided, switching Vaults
+  and adding a Vault". Not built yet: noticing that a Vault moved while Glose runs.
 - Decided, the Vault (November 2026): Jan renamed the folder from Graph to Vault ("I like that
   terminology much better"). Graph stays the name of the Notes and their Links, and of the
   Section that draws them. Danish: Arkiv. Computer settings saved under the old key `graphFolder`
@@ -691,8 +692,9 @@ three-model council (Claude Opus, GPT Sol, Muse Wonder Full):
   unless the chosen folder already has that name) and "Choose the folder…" (open a folder) open the
   system's folder dialog. "Type a path instead" folds the field away. The browser build, which has
   no folder dialog, shows the field.
-- Not yet: changing the Vault folder in Settings, and the system's own names for folders such as
-  Documents ("Dokumenter" on a Danish Mac).
+- Not yet: the system's own names for folders such as Documents ("Dokumenter" on a Danish Mac).
+  Another Vault is opened or added from the status bar or Settings, Vault (see "Decided, switching
+  Vaults and adding a Vault").
 
 Decided, a Vault from GitHub at first start (November 2026):
 
@@ -720,6 +722,37 @@ Decided, a Vault from GitHub at first start (November 2026):
   is set up already.
 - Not yet: a progress count while a large Vault copies, and choosing the folder with a native
   picker.
+
+Decided, switching Vaults and adding a Vault (December 2026), after a three-model council (Claude
+Opus, GPT Sol, Muse Wonder Full); Jan chose "Vault in the status bar" with impeccable over a
+Vault tile at the top of the rail and the Settings Vault page alone:
+
+- The status bar's left end names the open Vault and where it is ("Glose · in your home folder").
+  It sits on the same bar as Versions, because each Vault has its own Versions. A click opens a
+  leaf upward: "Vaults on this computer", then Add a Vault…. Settings, Vault shows the same list.
+  The Rail stays for the Sections and Today and Sources.
+- The list is a computer setting beside the open Vault (Vault paths belong to one computer, so it
+  never travels with a shared Vault), newest first. A row shows the name (the folder's), the place
+  in words, the backup ("GitHub · jan/glose-vault", "Only on this computer") and when it was
+  last opened; the open Vault is marked. Forget takes a row off the list and never touches files.
+- One click opens a Vault, with no question: Glose first saves a Version of the old Vault and
+  tries to sync it (a failed sync does not stop the switch; the Versions stay on this computer),
+  ends the live Sessions of the old Vault, opens the new one and shows Today in every window with
+  "Opening <name>…" while it pulls. While an AI turn runs, Glose offers Wait or Stop and switch.
+- A missing Vault stays on the list as "Not found" with Find it… and Forget; Glose stays in the
+  open Vault. If the open Vault is missing when Glose starts, Glose shows that list to recover
+  from, never first start again.
+- Add a Vault… opens the first start's Vault form in a sheet: start a new Vault, open a folder, or
+  Get it from GitHub. The new folder Glose suggests does not collide with a Vault on the list (a
+  copy is named after its repository), and a GitHub repository already on this computer opens
+  its Vault instead of a second copy.
+- When the computer settings hold an open Vault but no list yet (a computer set up before the
+  list), the first switch keeps that Vault on the list. "Find it…" opens the Add a Vault sheet at
+  "Open an existing folder"; the found folder takes the missing one's place on the list.
+- Every window follows a switch: the server tells each one which Vault is open, and a window whose
+  Vault changed starts again on Today.
+- Not now: two Vaults open at once, renaming, moving or deleting a Vault in Glose, a search of
+  the disk for Vaults, a keyboard shortcut, and a menu item.
 
 ## Graph view
 

@@ -1,11 +1,13 @@
 import type { Language, SettingsView, VaultFolderAction } from "@glose/contracts";
-import { CircleAlert, FolderClosed, FolderOpen } from "lucide-react";
+import { CircleAlert, FolderOpen } from "lucide-react";
 import { type RefObject, useId, useRef } from "react";
 import { flushSync } from "react-dom";
 
-import { type FolderPlace, folderPlace, parentOf } from "../domain/folderPlace.ts";
+import { parentOf } from "../domain/folderPlace.ts";
 import { useT } from "../i18n/I18n.tsx";
 import { remotePlace } from "./Backup.tsx";
+import { chooseNamedAfterRemote, OpenBlockedNotice, VaultFoot } from "./VaultFormParts.tsx";
+import { FolderShown } from "./VaultPlace.tsx";
 import { type ChosenRemote, RemoteVaultSheet, type RemoteSheetMode } from "./RemoteVaultSheet.tsx";
 import {
   type FolderChoice,
@@ -74,47 +76,34 @@ export function VaultStep({
   );
 }
 
-function VaultForm({
-  view,
-  language,
-  onVault,
-  onBusy,
-  onBack,
-}: {
+interface VaultFormProps {
   readonly view: SettingsView;
   readonly language: Language;
   readonly onVault: (vault: Vault) => void;
   readonly onBusy: (busy: boolean) => void;
   readonly onBack: () => void;
-}) {
-  const folderId = useId();
-  const hintId = useId();
-  const errorId = useId();
-  const remoteErrorId = useId();
-  const ids = { folder: folderId, hint: hintId, error: errorId, remoteError: remoteErrorId };
+  readonly initialAction?: VaultFolderAction;
+  readonly backLabel?: string;
+  readonly nameAfterRemote?: boolean;
+  readonly replaces?: string | undefined;
+}
+
+export function VaultForm(props: VaultFormProps) {
+  const { view, onBack, initialAction = "create", backLabel, nameAfterRemote = false } = props;
+  const ids = useFieldIds();
   const suggested = view.suggestedVaultFolder;
-  const choice = useFolderChoice(suggested);
+  const choice = useFolderChoice(suggested, initialAction);
   const remoteChoice = useRemoteChoice();
-  const picker = useRef<HTMLButtonElement>(null);
-  const field = useRef<HTMLInputElement>(null);
+  const chooseRemote = chooseNamedAfterRemote({ choice, remoteChoice, suggested, nameAfterRemote });
+  const { picker, field, focusFolder } = useFolderFocus();
   const pick = usePickFolder(choice, suggested);
-  const folders = window.gloseDesktop?.folders;
-  const focusFolder = () => (folders === undefined ? field.current : picker.current)?.focus();
-  const { busy, submit } = useOpenVault({
-    language,
-    choice,
-    remoteChoice,
-    onBusy,
-    onVault,
-    focusFolder,
-  });
-  const { action, folder } = choice;
-  const { remote, sheet } = remoteChoice;
-  const ready = folder.trim() !== "" && (action !== "clone" || remote !== null);
+  const opening = useOpenVault({ ...props, choice, remoteChoice, focusFolder });
+  const { busy } = opening;
+  const { sheet } = remoteChoice;
 
   return (
     <>
-      <form onSubmit={(event) => void submit(event)} noValidate>
+      <form onSubmit={(event) => void opening.submit(event)} noValidate>
         <VaultFields
           choice={choice}
           remoteChoice={remoteChoice}
@@ -125,19 +114,41 @@ function VaultForm({
           picker={picker}
           field={field}
         />
-        <VaultFoot action={action} busy={busy} ready={ready} onBack={onBack} />
+        <OpenBlockedNotice opening={opening} home={parentOf(suggested)} />
+        <VaultFoot
+          action={choice.action}
+          busy={busy}
+          ready={readyOf(choice, remoteChoice)}
+          onBack={onBack}
+          {...(backLabel === undefined ? {} : { backLabel })}
+        />
       </form>
       {sheet === null ? null : (
         <RemoteVaultSheet
           mode={sheet}
           onMode={remoteChoice.setSheet}
           onClose={remoteChoice.closeSheet}
-          onChoose={remoteChoice.choose}
+          onChoose={chooseRemote}
         />
       )}
     </>
   );
 }
+
+function useFieldIds(): FieldIds {
+  return { folder: useId(), hint: useId(), error: useId(), remoteError: useId() };
+}
+
+function useFolderFocus() {
+  const picker = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const folders = window.gloseDesktop?.folders;
+  const focusFolder = () => (folders === undefined ? field.current : picker.current)?.focus();
+  return { picker, field, focusFolder };
+}
+
+const readyOf = (choice: FolderChoice, remoteChoice: RemoteChoice) =>
+  choice.folder.trim() !== "" && (choice.action !== "clone" || remoteChoice.remote !== null);
 
 type FieldIds = {
   readonly folder: string;
@@ -323,42 +334,6 @@ function PathField({
   );
 }
 
-function VaultFoot({
-  action,
-  busy,
-  ready,
-  onBack,
-}: {
-  readonly action: VaultFolderAction;
-  readonly busy: boolean;
-  readonly ready: boolean;
-  readonly onBack: () => void;
-}) {
-  const t = useT();
-  const cloning = action === "clone";
-  return (
-    <div className="panel__body setup__foot">
-      <button type="button" className="button button--quiet" disabled={busy} onClick={onBack}>
-        {t.setup.back}
-      </button>
-      <div className="setup__foot-end">
-        {busy && cloning ? (
-          <span className="live" role="status">
-            {t.setup.remote.copyingNote}
-          </span>
-        ) : null}
-        <button
-          type="submit"
-          className={ready ? "button button--primary" : "button"}
-          disabled={busy}
-        >
-          {busy && cloning ? t.setup.copying : t.setup.vaultSubmit[action]}
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function VaultChosen({
   vault,
   home,
@@ -459,38 +434,8 @@ function RemoteLedger({
   );
 }
 
-export function usePlaceWords(): (path: string, home: string) => string {
-  const t = useT();
-  return (path, home) => {
-    const place = folderPlace(path, home);
-    return `${place.name}, ${withinWords(t, place)}`;
-  };
-}
-
-const withinWords = (t: ReturnType<typeof useT>, place: FolderPlace) => {
-  if (place.within._tag === "Home") return t.setup.placeHome(place.within.home);
-  if (place.within._tag === "InHome") return t.setup.placeIn(place.within.trail.join(" › "));
-  return t.setup.placeIn(place.within.parent);
-};
-
 const remoteErrorWords = (t: ReturnType<typeof useT>, error: RemoteError, onGitHub: boolean) => {
   if (error === "missing") return t.setup.remote.missing;
   if (error === "unreachable" && onGitHub) return t.setup.remote.gitHubFailed;
   return t.setup.remote.errors[error];
 };
-
-function FolderShown({ path, home }: { readonly path: string; readonly home: string }) {
-  const t = useT();
-  if (path.trim() === "") return <span className="setup__unset">{t.setup.folderNotChosen}</span>;
-  const place = folderPlace(path, home);
-  const within = withinWords(t, place);
-  return (
-    <span className="setup__place">
-      <span className="setup__place-name">
-        <FolderClosed className="setup__place-icon" aria-hidden="true" />
-        <strong>{place.name}</strong> <span className="setup__place-within">{within}</span>
-      </span>
-      <span className="setup__place-path">{path}</span>
-    </span>
-  );
-}

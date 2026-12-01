@@ -21,6 +21,7 @@ import * as Sessions from "./sessions/Sessions.ts";
 import * as SourceReset from "./sessions/SourceReset.ts";
 import * as Settings from "./settings/Settings.ts";
 import * as Setup from "./settings/Setup.ts";
+import * as Vaults from "./settings/Vaults.ts";
 import * as Versions from "./versions/Versions.ts";
 import * as Writing from "./writing/Writing.ts";
 
@@ -30,6 +31,7 @@ interface RpcServices {
   readonly info: ServerInfo.ServerInfo["Service"];
   readonly settings: Settings.Settings["Service"];
   readonly setup: Setup.Setup["Service"];
+  readonly vaults: Vaults.Vaults["Service"];
   readonly sources: Sources.Sources["Service"];
   readonly graph: Graph.Graph["Service"];
   readonly notes: Notes.Notes["Service"];
@@ -49,12 +51,15 @@ interface RpcServices {
   readonly courses: Courses.Courses["Service"];
 }
 
-const settingsHandlers = ({ info, settings, setup }: RpcServices) =>
+const settingsHandlers = ({ info, settings, setup, vaults }: RpcServices) =>
   ({
     [RPC_METHODS.serverInfo]: () => info.get,
     [RPC_METHODS.settingsGet]: () => settings.get,
     [RPC_METHODS.settingsSetLanguage]: ({ language }) => settings.setLanguage(language),
-    [RPC_METHODS.setupComplete]: (input) => setup.complete(input),
+    [RPC_METHODS.setupComplete]: (input) => vaults.open(input),
+    [RPC_METHODS.vaultsList]: () => vaults.list,
+    [RPC_METHODS.vaultsForget]: ({ folder }) => vaults.forget(folder),
+    [RPC_METHODS.vaultsWatch]: () => vaults.watchOpenFolder,
     [RPC_METHODS.setupCheckRemote]: ({ url }) => setup.checkRemote(url),
     [RPC_METHODS.settingsSetSiteFolder]: ({ siteFolder }) => settings.setSiteFolder(siteFolder),
   }) satisfies Handlers;
@@ -200,6 +205,7 @@ export const layer = GloseRpcGroup.toLayer(
       info: yield* ServerInfo.ServerInfo,
       settings: yield* Settings.Settings,
       setup: yield* Setup.Setup,
+      vaults: yield* Vaults.Vaults,
       sources: yield* Sources.Sources,
       graph: yield* Graph.Graph,
       notes: yield* Notes.Notes,

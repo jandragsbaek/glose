@@ -1,0 +1,38 @@
+import { shortDate } from "./format.ts";
+
+export const vaultMessages = {
+  vaults: {
+    title: "Arkiver på denne computer",
+    switcherTitle: "Arkiver på denne computer: åbn et andet, eller tilføj et",
+    openNow: "Åben nu",
+    open: "Åbn",
+    openNamed: (name: string) => `Åbn ${name}`,
+    forget: "Glem",
+    forgetNamed: (name: string) => `Glem ${name}`,
+    findIt: "Find det…",
+    findNamed: (name: string) => `Find ${name}`,
+    notFound: "Ikke fundet",
+    onlyHere: "Kun på denne computer",
+    opened: (at: Date) => `Åbnet ${shortDate.format(at)}`,
+    add: "Tilføj et arkiv…",
+    addTitle: "Tilføj et arkiv",
+    findTitle: (name: string) => `Find ${name}`,
+    addHint: "Start et nyt, åbn en mappe, eller hent et fra GitHub.",
+    savesFirst: "Glose gemmer dette arkiv, før det åbner et andet.",
+    forgetHint: "Glem fjerner et arkiv fra listen. Filerne bliver, hvor de er.",
+    opening: (name: string) => `Åbner ${name}…`,
+    openingNote: "Glose gemmer det arkiv, du forlader, og åbner så dette på I dag.",
+    busyTitle: "AI'en svarer stadig",
+    busy: "Et AI-svar kører i dette arkiv. Vent, til det er færdigt, eller stop det og skift nu.",
+    stopAndSwitch: "Stop og skift",
+    wait: "Vent",
+    alreadyHere: (place: string) => `Dette arkiv findes allerede på denne computer: ${place}.`,
+    openIt: "Åbn det",
+    failed: "Glose kunne ikke åbne arkivet. Prøv igen.",
+    missingTitle: "Glose kan ikke finde dit arkiv",
+    missing: (path: string) =>
+      `Mappen ${path} er der ikke. Den ligger måske på en disk, der ikke er tilsluttet, eller den er flyttet eller omdøbt.`,
+    missingHint: "Find mappen, åbn et andet arkiv, eller tilføj et.",
+    cancel: "Annuller",
+  },
+};

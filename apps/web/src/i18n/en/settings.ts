@@ -281,7 +281,6 @@ export const settingsMessages = {
     title: "Settings",
     language: "Interface language",
     vaultFolder: "Vault",
-    vaultFolderHint: "Changing the folder comes in a later version.",
     site: "Your website",
     siteNotChosen: "Not chosen yet.",
     sections: "Parts of Settings",

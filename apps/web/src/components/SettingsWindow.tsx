@@ -17,6 +17,7 @@ import { type PointerEvent, type ReactNode, useId, useLayoutEffect, useRef, useS
 
 import { LANGUAGES, useT } from "../i18n/I18n.tsx";
 import { KEYS, setLanguageAtom, settingsAtom } from "../state/vault.ts";
+import { VaultChooser } from "./Vaults.tsx";
 import { AppearancePanel } from "./AppearancePanel.tsx";
 import { BackupPanel } from "./Backup.tsx";
 import { ChatGptConnection } from "./ChatGptConnection.tsx";
@@ -319,9 +320,9 @@ function SettingsPages({
       </SettingsPage>
       <SettingsPage section="vault-folder" idPrefix={idPrefix} shown={shown}>
         <Panel title={t.settings.vaultFolder} initial="rubric" level={3}>
-          <div className="panel__body field">
-            <code className="call settings-window__path">{current?.vaultFolder}</code>
-            <p className="field__hint">{t.settings.vaultFolderHint}</p>
+          <div className="panel__body">
+            <VaultChooser compact={false} hint={t.vaults.addHint} />
+            <p className="field__hint vault-chooser__forget">{t.vaults.forgetHint}</p>
           </div>
         </Panel>
       </SettingsPage>

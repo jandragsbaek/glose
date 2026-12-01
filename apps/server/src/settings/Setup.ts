@@ -22,6 +22,7 @@ export class Setup extends Context.Service<
   {
     readonly complete: (
       input: CompleteSetup,
+      leaving?: Effect.Effect<void>,
     ) => Effect.Effect<
       SettingsView,
       VaultFolderUnavailable | VaultRemoteUnavailable | StorageError
@@ -68,13 +69,25 @@ export const make = Effect.gen(function* () {
   });
 
   return Setup.of({
-    complete: Effect.fn("Setup.complete")(function* ({ language, vaultFolder, action, remote }) {
+    complete: Effect.fn("Setup.complete")(function* (
+      { language, vaultFolder, action, remote, replaces },
+      leaving?: Effect.Effect<void>,
+    ) {
+      const done = {
+        ...(leaving === undefined ? {} : { leaving }),
+        ...(replaces === undefined ? {} : { replaces }),
+      };
       if (action !== "clone") {
-        return yield* settings.completeSetup({ language, vaultFolder, action });
+        return yield* settings.completeSetup({ language, vaultFolder, action, ...done });
       }
       const folder = vaultFolder.trim();
       yield* clone(remote?.trim() ?? "", folder);
-      return yield* settings.completeSetup({ language, vaultFolder: folder, action: "open" });
+      return yield* settings.completeSetup({
+        language,
+        vaultFolder: folder,
+        action: "open",
+        ...done,
+      });
     }),
     checkRemote: Effect.fn("Setup.checkRemote")(function* (url: string) {
       yield* git
