@@ -31,6 +31,7 @@ it.layer(NodeServices.layer)("Settings", (it) => {
       assert.deepStrictEqual(view, {
         settings: { language: null, vaultFolder: null },
         suggestedVaultFolder: path.join(dirs.homeDir, "Glose"),
+        vaultMissing: false,
       });
     }).pipe(Effect.scoped),
   );
@@ -74,7 +75,12 @@ it.layer(NodeServices.layer)("Settings", (it) => {
         onComputer(dirs),
       );
 
-      assert.deepStrictEqual(afterRestart.settings, { language: "da", vaultFolder });
+      const { vaults, ...chosen } = afterRestart.settings;
+      assert.deepStrictEqual(chosen, { language: "da", vaultFolder });
+      assert.deepStrictEqual(
+        vaults?.map((vault) => vault.folder),
+        [vaultFolder],
+      );
       assert.deepStrictEqual(
         yield* readJson(path.join(vaultFolder, ".glose", "settings.json")),
         {},
@@ -107,7 +113,10 @@ it.layer(NodeServices.layer)("Settings", (it) => {
         action: "open",
       }).pipe(onComputer(second));
 
-      assert.deepStrictEqual(view.settings, { language: "da", vaultFolder: moved });
+      assert.deepStrictEqual(
+        { language: view.settings.language, vaultFolder: view.settings.vaultFolder },
+        { language: "da", vaultFolder: moved },
+      );
       assert.deepStrictEqual(yield* readJson(path.join(moved, ".glose", "settings.json")), carried);
     }).pipe(Effect.scoped),
   );
@@ -153,7 +162,10 @@ it.layer(NodeServices.layer)("Settings", (it) => {
         return (yield* service.get).settings;
       }).pipe(onComputer(dirs));
 
-      assert.deepStrictEqual(settings, { language: "da", vaultFolder });
+      assert.deepStrictEqual(
+        { language: settings.language, vaultFolder: settings.vaultFolder },
+        { language: "da", vaultFolder },
+      );
     }).pipe(Effect.scoped),
   );
 

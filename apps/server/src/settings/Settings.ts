@@ -1,4 +1,5 @@
 import {
+  type KnownVault,
   type VaultFolderAction,
   type VaultFolderUnavailable,
   type Language,
@@ -7,6 +8,7 @@ import {
   SiteFolderUnavailable,
   StorageError,
 } from "@glose/contracts";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -30,7 +32,10 @@ export class Settings extends Context.Service<
       readonly language: Language;
       readonly vaultFolder: string;
       readonly action: Exclude<VaultFolderAction, "clone">;
+      readonly leaving?: Effect.Effect<void>;
+      readonly replaces?: string;
     }) => Effect.Effect<SettingsView, VaultFolderUnavailable | StorageError>;
+    readonly forgetVault: (folder: string) => Effect.Effect<void, StorageError>;
     readonly setSiteFolder: (
       siteFolder: string,
     ) => Effect.Effect<SettingsView, SiteFolderUnavailable | StorageError>;
@@ -92,12 +97,87 @@ const isFolder = (fs: FileSystem.FileSystem, target: string) =>
     Effect.orElseSucceed(() => false),
   );
 
+const isFree = Effect.fn("Settings.isFree")(
+  function* (fs: FileSystem.FileSystem, target: string) {
+    if (!(yield* fs.exists(target))) return true;
+    if (!(yield* isFolder(fs, target))) return false;
+    return (yield* fs.readDirectory(target)).length === 0;
+  },
+  Effect.orElseSucceed(() => false),
+);
+
+const SUGGESTION_TRIES = 20;
+
+const freeVaultFolder = Effect.fn("Settings.freeVaultFolder")(function* (
+  fs: FileSystem.FileSystem,
+  first: string,
+  known: ReadonlySet<string | null>,
+) {
+  for (let n = 1; n <= SUGGESTION_TRIES; n += 1) {
+    const folder = n === 1 ? first : `${first} ${n}`;
+    if (!known.has(folder) && (yield* isFree(fs, folder))) return folder;
+  }
+  return first;
+});
+
+const viewOf = Effect.fn("Settings.view")(function* (
+  fs: FileSystem.FileSystem,
+  settings: SettingsData,
+  firstSuggestion: string,
+) {
+  const vaultMissing =
+    settings.vaultFolder !== null && !(yield* isFolder(fs, settings.vaultFolder));
+  const shown: SettingsView = {
+    settings,
+    suggestedVaultFolder: yield* freeVaultFolder(
+      fs,
+      firstSuggestion,
+      new Set([settings.vaultFolder, ...(settings.vaults ?? []).map((vault) => vault.folder)]),
+    ),
+    vaultMissing,
+  };
+  return shown;
+});
+
+const withoutVault = (settings: SettingsData, folder: string): SettingsData =>
+  settings.vaultFolder === folder
+    ? settings
+    : { ...settings, vaults: (settings.vaults ?? []).filter((vault) => vault.folder !== folder) };
+
+interface OpenedVault {
+  readonly language: Language;
+  readonly folder: string;
+  readonly openedAt: number;
+  readonly replaces: string | undefined;
+}
+
+const withOpened = (
+  settings: SettingsData,
+  { folder, openedAt, replaces }: OpenedVault,
+): ReadonlyArray<KnownVault> => {
+  const vaults = settings.vaults ?? [];
+  const left = settings.vaultFolder;
+  const known =
+    left === null || vaults.some((vault) => vault.folder === left)
+      ? vaults
+      : [{ folder: left, openedAt }, ...vaults];
+  const others = known.filter((vault) => vault.folder !== folder && vault.folder !== replaces);
+  return [{ folder, openedAt }, ...others];
+};
+
+const withVaultOpened = (settings: SettingsData, opened: OpenedVault): SettingsData => ({
+  ...settings,
+  language: opened.language,
+  vaultFolder: opened.folder,
+  vaults: withOpened(settings, opened),
+});
+
 export const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const { dataDir, homeDir } = yield* ServerConfig.ServerConfig;
   const file = path.join(dataDir, "settings.json");
-  const suggestedVaultFolder = path.join(homeDir, "Glose");
+  const firstSuggestion = path.join(homeDir, "Glose");
 
   const read = readSettings(fs, file);
 
@@ -106,7 +186,7 @@ export const make = Effect.gen(function* () {
     yield* writeFileAtomic(fs, file, yield* encodeSettings(settings));
   }, Effect.mapError(storageError));
 
-  const view = (settings: SettingsData): SettingsView => ({ settings, suggestedVaultFolder });
+  const view = (settings: SettingsData) => viewOf(fs, settings, firstSuggestion);
 
   const lock = yield* Semaphore.make(1);
   const update = (change: (settings: SettingsData) => SettingsData) =>
@@ -114,7 +194,7 @@ export const make = Effect.gen(function* () {
       Effect.gen(function* () {
         const next = change(yield* read);
         yield* write(next);
-        return view(next);
+        return yield* view(next);
       }),
     );
 
@@ -123,7 +203,7 @@ export const make = Effect.gen(function* () {
   const vaultFolders = VaultFolder.make(fs, path);
 
   return Settings.of({
-    get: read.pipe(Effect.map(view)),
+    get: read.pipe(Effect.flatMap(view)),
     computerId,
     setLanguage: Effect.fn("Settings.setLanguage")(function* (language) {
       return yield* update((settings) => ({ ...settings, language }));
@@ -132,14 +212,18 @@ export const make = Effect.gen(function* () {
       language,
       vaultFolder,
       action,
+      leaving,
+      replaces,
     }) {
       const folder = vaultFolder.trim();
       yield* vaultFolders[action](folder);
-      return yield* update((settings) => ({
-        ...settings,
-        language,
-        vaultFolder: path.resolve(folder),
-      }));
+      if (leaving !== undefined) yield* leaving;
+      const openedAt = yield* Clock.currentTimeMillis;
+      const opened = { language, folder: path.resolve(folder), openedAt, replaces };
+      return yield* update((settings) => withVaultOpened(settings, opened));
+    }),
+    forgetVault: Effect.fn("Settings.forgetVault")(function* (folder) {
+      yield* update((settings) => withoutVault(settings, folder));
     }),
     setSiteFolder: Effect.fn("Settings.setSiteFolder")(function* (siteFolder) {
       const folder = siteFolder.trim();

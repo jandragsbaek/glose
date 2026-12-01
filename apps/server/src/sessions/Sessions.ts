@@ -85,6 +85,8 @@ export class Sessions extends Context.Service<
     }) => Effect.Effect<void, SessionNotFound | SessionBusy | VaultError>;
     readonly retry: (id: string) => Effect.Effect<void, SessionNotFound | SessionBusy | VaultError>;
     readonly stop: (id: string) => Effect.Effect<void>;
+    readonly running: Effect.Effect<boolean>;
+    readonly closeAll: Effect.Effect<void>;
     readonly sendPassage: (input: {
       readonly id: string;
       readonly passage: string;
@@ -373,6 +375,8 @@ const sessionMethods = (deps: SessionsDeps, turns: FiberMap.FiberMap<string>) =>
     yield* deps.beginTurn(yield* load(deps, id), [], []);
   }),
   stop: (id: string) => FiberMap.remove(turns, id),
+  running: FiberMap.size(turns).pipe(Effect.map((size) => size > 0)),
+  closeAll: FiberMap.clear(turns).pipe(Effect.andThen(Effect.sync(() => deps.live.clear()))),
   sendPassage: Effect.fn("Sessions.sendPassage")(function* (input: {
     readonly id: string;
     readonly passage: string;

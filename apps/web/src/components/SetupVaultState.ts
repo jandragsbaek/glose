@@ -1,8 +1,17 @@
 import { useAtomSet } from "@effect/atom-react";
-import type { Language, VaultFolderAction, VaultRemoteUnavailableReason } from "@glose/contracts";
+import {
+  type CompleteSetup,
+  type Language,
+  VaultAlreadyHere,
+  VaultBusy,
+  type VaultFolderAction,
+  VaultFolderUnavailable,
+  type VaultRemoteUnavailableReason,
+} from "@glose/contracts";
 import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { type SubmitEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
@@ -16,8 +25,26 @@ import type { Vault } from "./SetupVault.tsx";
 export type FolderError = keyof Messages["setup"]["folderErrors"] | "needed" | "storage";
 export type RemoteError = VaultRemoteUnavailableReason | "missing";
 
-export function useFolderChoice(suggested: string) {
-  const [action, setAction] = useState<VaultFolderAction>("create");
+export type OpenBlocked =
+  | { readonly _tag: "Busy" }
+  | { readonly _tag: "AlreadyHere"; readonly folder: string };
+
+const isBusy = Schema.is(VaultBusy);
+const isAlreadyHere = Schema.is(VaultAlreadyHere);
+const isFolderUnavailable = Schema.is(VaultFolderUnavailable);
+
+const errorOf = (exit: Exit.Exit<unknown, unknown>): unknown =>
+  Exit.isSuccess(exit) ? undefined : Option.getOrUndefined(Cause.findErrorOption(exit.cause));
+
+export const blockedOf = (exit: Exit.Exit<unknown, unknown>): OpenBlocked | null => {
+  const error = errorOf(exit);
+  if (isBusy(error)) return { _tag: "Busy" };
+  if (isAlreadyHere(error)) return { _tag: "AlreadyHere", folder: error.folder };
+  return null;
+};
+
+export function useFolderChoice(suggested: string, initialAction: VaultFolderAction = "create") {
+  const [action, setAction] = useState<VaultFolderAction>(initialAction);
   const [places, setPlaces] = useState<Record<VaultFolderAction, string>>({
     create: suggested,
     open: "",
@@ -97,6 +124,49 @@ export function usePickFolder(choice: FolderChoice, suggested: string) {
 
 export type FolderPick = ReturnType<typeof usePickFolder>;
 
+interface Settlers {
+  readonly setBusy: (busy: boolean) => void;
+  readonly setBlocked: (blocked: OpenBlocked) => void;
+  readonly setRemoteError: (error: RemoteError) => void;
+  readonly setError: (error: FolderError) => void;
+  readonly focusFolder: () => void;
+  readonly onVault: (vault: Vault) => void;
+}
+
+const settle = (exit: Exit.Exit<Vault, unknown>, to: Settlers) => {
+  if (Exit.isSuccess(exit)) {
+    to.setBusy(false);
+    to.onVault(exit.value);
+    return;
+  }
+  const held = blockedOf(exit);
+  const remoteFailure = remoteFailureOf(exit);
+  if (held !== null || remoteFailure !== null) {
+    to.setBusy(false);
+    if (held !== null) to.setBlocked(held);
+    if (remoteFailure !== null) to.setRemoteError(remoteFailure);
+    return;
+  }
+  const error = errorOf(exit);
+  const reason: FolderError = isFolderUnavailable(error) ? error.reason : "storage";
+  flushSync(() => {
+    to.setBusy(false);
+    to.setError(reason);
+  });
+  to.focusFolder();
+};
+
+const incomplete = (choice: FolderChoice, remoteChoice: RemoteChoice, focusFolder: () => void) => {
+  if (choice.action === "clone" && remoteChoice.remote === null) {
+    remoteChoice.setRemoteError("missing");
+    return true;
+  }
+  if (choice.folder.trim() !== "") return false;
+  flushSync(() => choice.setError("needed"));
+  focusFolder();
+  return true;
+};
+
 export function useOpenVault({
   language,
   choice,
@@ -104,7 +174,9 @@ export function useOpenVault({
   onBusy,
   onVault,
   focusFolder,
+  replaces,
 }: {
+  readonly replaces?: string | undefined;
   readonly language: Language;
   readonly choice: FolderChoice;
   readonly remoteChoice: RemoteChoice;
@@ -113,51 +185,50 @@ export function useOpenVault({
   readonly focusFolder: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [blocked, setBlocked] = useState<OpenBlocked | null>(null);
   const openVault = useAtomSet(openVaultAtom, { mode: "promiseExit" });
   const { action, folder, setError } = choice;
   const { remote, setRemoteError } = remoteChoice;
   const cloning = action === "clone";
-  const submit = async (event: SubmitEvent) => {
-    event.preventDefault();
-    if (cloning && remote === null) {
-      setRemoteError("missing");
-      return;
-    }
-    if (folder.trim() === "") {
-      flushSync(() => setError("needed"));
-      focusFolder();
-      return;
-    }
+  const settlers = { setBusy, setBlocked, setRemoteError, setError, focusFolder, onVault };
+  const last = useRef<CompleteSetup | null>(null);
+  const formKey = [action, folder, remote?.url ?? ""].join("\n");
+  const [blockedFor, setBlockedFor] = useState<string | null>(null);
+  const open = async (payload: CompleteSetup, from: string | null) => {
+    last.current = payload;
+    setBlockedFor(from);
+    setBlocked(null);
     setBusy(true);
     onBusy(true);
-    const exit = await openVault({
-      language,
-      vaultFolder: folder,
-      action,
-      ...(cloning && remote !== null ? { remote: remote.url } : {}),
-    });
+    const exit = await openVault(payload);
     onBusy(false);
-    if (Exit.isSuccess(exit)) {
-      setBusy(false);
-      onVault(exit.value);
-      return;
-    }
-    const remoteFailure = remoteFailureOf(exit);
-    if (remoteFailure !== null) {
-      setBusy(false);
-      setRemoteError(remoteFailure);
-      return;
-    }
-    const failure = Cause.findErrorOption(exit.cause);
-    flushSync(() => {
-      setBusy(false);
-      setError(
-        Option.isSome(failure) && failure.value._tag === "VaultFolderUnavailable"
-          ? failure.value.reason
-          : "storage",
-      );
-    });
-    focusFolder();
+    settle(exit, settlers);
   };
-  return { busy, submit };
+  const run = async () => {
+    if (incomplete(choice, remoteChoice, focusFolder)) return;
+    await open(
+      {
+        language,
+        vaultFolder: folder,
+        action,
+        ...(cloning && remote !== null ? { remote: remote.url } : {}),
+        ...(replaces === undefined ? {} : { replaces }),
+      },
+      formKey,
+    );
+  };
+  const submit = async (event: SubmitEvent) => {
+    event.preventDefault();
+    await run();
+  };
+  return {
+    busy,
+    submit,
+    blocked: blockedFor === null || blockedFor === formKey ? blocked : null,
+    stopAndSwitch: async () => {
+      if (last.current !== null) await open({ ...last.current, stopTurns: true }, blockedFor);
+    },
+    wait: () => setBlocked(null),
+    openHere: (here: string) => open({ language, vaultFolder: here, action: "open" }, null),
+  };
 }

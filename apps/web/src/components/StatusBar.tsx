@@ -9,7 +9,9 @@ import * as Exit from "effect/Exit";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   Check,
+  ChevronUp,
   Download,
+  FolderClosed,
   GitCommitHorizontal,
   RefreshCw,
   RotateCw,
@@ -17,12 +19,16 @@ import {
 } from "lucide-react";
 import { type SubmitEvent, type ReactNode, useId, useState, useSyncExternalStore } from "react";
 
+import { lastName, parentOf } from "../domain/folderPlace.ts";
 import type { Messages } from "../i18n/en.ts";
 import { useT } from "../i18n/I18n.tsx";
 import { desktopUpdates, updatesStatusAtom } from "../state/updates.ts";
 import { endDayAtom, versionsStatusAtom } from "../state/versions.ts";
+import { settingsAtom } from "../state/vault.ts";
 import { remotePlace, useOpenBackup } from "./Backup.tsx";
 import { Panel } from "./ui.tsx";
+import { VaultChooser } from "./Vaults.tsx";
+import { usePlaceWithin } from "./VaultPlace.tsx";
 import { VersionsProblem } from "./VersionsProblem.tsx";
 
 type On = Extract<VersionsStatus, { _tag: "On" }>;
@@ -42,7 +48,9 @@ function useToday() {
 export function StatusBar() {
   return (
     <footer className="status-bar">
-      <div className="status-bar__start" />
+      <div className="status-bar__start">
+        <VaultItem />
+      </div>
       <div className="status-bar__end">
         <UpdatesItem />
         <VersionsItem />
@@ -239,6 +247,45 @@ function ProgressRing({ percent }: { readonly percent: number }) {
         strokeDashoffset={circumference * (1 - percent / 100)}
       />
     </svg>
+  );
+}
+
+function VaultItem() {
+  const t = useT();
+  const panelId = useId();
+  const within = usePlaceWithin();
+  const [shown, setShown] = useState(false);
+  const settings = AsyncResult.getOrElse(useAtomValue(settingsAtom), () => null);
+  const open = settings?.settings.vaultFolder ?? null;
+  if (settings === null || open === null) return null;
+  const home = parentOf(settings.suggestedVaultFolder);
+  const hide = () => document.getElementById(panelId)?.hidePopover();
+  return (
+    <>
+      <button
+        type="button"
+        className="status-bar__item status-bar__vault"
+        popoverTarget={panelId}
+        title={t.vaults.switcherTitle}
+      >
+        <FolderClosed className="status-bar__icon" aria-hidden="true" />
+        <strong className="status-bar__vault-name">{lastName(open)}</strong>
+        <span className="status-bar__vault-place">· {within(open, home)}</span>
+        <ChevronUp className="status-bar__icon" aria-hidden="true" />
+      </button>
+      <div
+        id={panelId}
+        popover="auto"
+        className="status-panel status-panel--start"
+        onToggle={(event) => setShown(event.newState === "open")}
+      >
+        <Panel title={t.vaults.title} initial="accent">
+          <div className="panel__body">
+            {shown ? <VaultChooser compact hint={t.vaults.savesFirst} onLeave={hide} /> : null}
+          </div>
+        </Panel>
+      </div>
+    </>
   );
 }
 

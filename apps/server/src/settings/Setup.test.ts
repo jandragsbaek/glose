@@ -87,7 +87,10 @@ it.layer(NodeServices.layer)("Setup", (it) => {
           remote,
         });
 
-        assert.deepStrictEqual(view.settings, { language: "da", vaultFolder: folder });
+        assert.deepStrictEqual(
+          { language: view.settings.language, vaultFolder: view.settings.vaultFolder },
+          { language: "da", vaultFolder: folder },
+        );
         assert.deepStrictEqual((yield* settings.get).settings, view.settings);
         assert.strictEqual(
           yield* fs.readFileString(path.join(folder, "Attention residue.md")),

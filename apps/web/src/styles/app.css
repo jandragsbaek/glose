@@ -514,6 +514,159 @@ button.rail__link {
   border-color: var(--line-strong);
 }
 
+/* The Vault switcher opens from the status bar's left end, upward. */
+.status-panel--start {
+  inset: auto auto 36px calc(var(--rail) + 8px);
+  width: min(460px, calc(100vw - var(--rail) - 24px));
+}
+
+.status-bar__start {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  margin-left: -20px;
+}
+
+.status-bar__vault {
+  min-width: 0;
+}
+
+.status-bar__vault-name {
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-bar__vault-place {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vault-chooser {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vault-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.vault-list__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.vault-list__row--open {
+  background: var(--tint);
+}
+
+.vault-list__what {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.vault-list__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.vault-list__meta {
+  color: var(--mute);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.vault-list__path {
+  color: var(--mute);
+  font-family: var(--font-call);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.vault-list__missing {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--rubric);
+  font-weight: 600;
+}
+
+.vault-list__icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.6;
+}
+
+.vault-list__actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+
+.vault-list__now {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mute);
+  font-size: 13px;
+}
+
+.vault-list__now .vault-list__icon {
+  color: var(--verdigris);
+}
+
+.vault-chooser__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.vault-chooser__foot .field__hint {
+  flex: 1 1 18ch;
+  margin: 0;
+}
+
+.vault-chooser__forget {
+  margin-top: 12px;
+}
+
+/* "Opening <Vault>…": a small leaf over a dimmed window until Glose starts again on Today. */
+.vault-opening {
+  margin: auto;
+  padding: 20px 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.vault-opening::backdrop {
+  background: var(--veil);
+}
+
+.vault-opening__title {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
 .status-panel__off {
   color: var(--mute);
 }

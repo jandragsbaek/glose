@@ -13,7 +13,8 @@ import { chatGptStatusAtom } from "../state/chatgpt.ts";
 import { KEYS, setLanguageAtom } from "../state/vault.ts";
 import { useAppearance } from "../theme/appearance.ts";
 import { BookStep, ChatGptStep, LookStep, SectionsStep } from "./SetupSteps.tsx";
-import { usePlaceWords, type Vault, VaultStep } from "./SetupVault.tsx";
+import { type Vault, VaultStep } from "./SetupVault.tsx";
+import { usePlaceWords } from "./VaultPlace.tsx";
 
 export function Setup({
   view,

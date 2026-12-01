@@ -35,6 +35,7 @@ import * as Sessions from "./sessions/Sessions.ts";
 import * as SourceReset from "./sessions/SourceReset.ts";
 import * as Settings from "./settings/Settings.ts";
 import * as Setup from "./settings/Setup.ts";
+import * as Vaults from "./settings/Vaults.ts";
 import * as GitHub from "./github/GitHub.ts";
 import * as Git from "./versions/Git.ts";
 import * as Versions from "./versions/Versions.ts";
@@ -68,7 +69,7 @@ const layerHttpServer = Layer.unwrap(
 const layerChatGpt = ChatGpt.layer.pipe(Layer.provide([ChatGpt.layerCrypto, Credentials.layer]));
 
 export const layerAppWith = (webPages: Layer.Layer<WebPages.WebPages>) =>
-  SourceReset.layer.pipe(
+  Layer.mergeAll(SourceReset.layer, Vaults.layer.pipe(Layer.provide(Git.layer))).pipe(
     Layer.provideMerge(Layer.mergeAll(Sessions.layer, Writing.layer)),
     Layer.provideMerge(CardChecks.layer),
     Layer.provideMerge(

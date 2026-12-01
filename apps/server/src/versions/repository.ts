@@ -9,6 +9,18 @@ import * as NodeOS from "node:os";
 import type { GitHub } from "../github/GitHub.ts";
 import type { Git } from "./Git.ts";
 
+export const withoutPassword = (url: string) => {
+  if (!/^[Hh][Tt][Tt][Pp][Ss]?:\/\//u.test(url)) return url;
+  try {
+    const parsed = new URL(url);
+    parsed.username = "";
+    parsed.password = "";
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+};
+
 export interface Opened {
   readonly folder: string;
   readonly usable: boolean;

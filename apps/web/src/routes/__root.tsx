@@ -9,6 +9,12 @@ import { Setup } from "../components/Setup.tsx";
 import { BackupSheet } from "../components/Backup.tsx";
 import { SettingsWindow, validateSettingsSearch } from "../components/SettingsWindow.tsx";
 import { StatusBar } from "../components/StatusBar.tsx";
+import {
+  AddVaultSheet,
+  OpeningVeil,
+  useFollowVaultSwitch,
+  VaultChooser,
+} from "../components/Vaults.tsx";
 import { Notice, Page } from "../components/ui.tsx";
 import { I18nProvider, systemLanguage, useT } from "../i18n/I18n.tsx";
 import { settingsAtom } from "../state/vault.ts";
@@ -44,6 +50,7 @@ function Root() {
   const settings = useAtomValue(settingsAtom);
   const focus = useRouterState({ select: (state) => FOCUS_SCREENS.has(state.location.pathname) });
   const navigate = useNavigate();
+  useFollowVaultSwitch();
   const [setupPhase, setSetupPhase] = useState<"none" | "open" | "done">("none");
   const settingUp = setupPhase === "open";
   const needsSetup =
@@ -72,6 +79,15 @@ function Root() {
       if (settingUp) {
         return <Setup view={value} initialLanguage={language} onFinish={finishSetup} />;
       }
+      if (value.vaultMissing && value.settings.vaultFolder !== null) {
+        return (
+          <I18nProvider language={language}>
+            <VaultMissing folder={value.settings.vaultFolder} />
+            <AddVaultSheet />
+            <OpeningVeil />
+          </I18nProvider>
+        );
+      }
       if (focus) {
         return (
           <I18nProvider language={language}>
@@ -93,10 +109,27 @@ function Root() {
           <SettingsWindow />
           <PlanNotice />
           <BackupSheet />
+          <AddVaultSheet />
+          <OpeningVeil />
         </I18nProvider>
       );
     },
   });
+}
+
+function VaultMissing({ folder }: { readonly folder: string }) {
+  const t = useT();
+  return (
+    <main className="main">
+      <Page title={t.vaults.missingTitle}>
+        <div className="narrow stack">
+          <p>{t.vaults.missing(folder)}</p>
+          <p className="field__hint">{t.vaults.missingHint}</p>
+          <VaultChooser compact={false} hint={t.vaults.addHint} />
+        </div>
+      </Page>
+    </main>
+  );
 }
 
 function BootError() {

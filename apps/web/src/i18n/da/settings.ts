@@ -261,7 +261,6 @@ export const settingsMessages: Pick<
     title: "Indstillinger",
     language: "Sprog i programmet",
     vaultFolder: "Arkiv",
-    vaultFolderHint: "Skift af mappe kommer i en senere version.",
     site: "Dit websted",
     siteNotChosen: "Ikke valgt endnu.",
     sections: "Dele af Indstillinger",
