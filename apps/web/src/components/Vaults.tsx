@@ -14,6 +14,7 @@ import {
   openingVaultAtom,
   openVaultFolderAtom,
   reopenOnToday,
+  staleVaultsAtom,
   vaultsAtom,
 } from "../state/vaults.ts";
 import { remotePlace } from "./Backup.tsx";
@@ -26,6 +27,7 @@ function useSwitchVault() {
   const language = useLanguage();
   const open = useAtomSet(openVaultAtom, { mode: "promiseExit" });
   const setOpening = useAtomSet(openingVaultAtom);
+  const markStale = useAtomSet(staleVaultsAtom);
   return async (folder: string, stopTurns = false) => {
     setOpening({ folder, problem: null });
     const exit = await open({
@@ -38,7 +40,9 @@ function useSwitchVault() {
       reopenOnToday();
       return;
     }
-    setOpening({ folder, problem: blockedOf(exit)?._tag === "Busy" ? "busy" : "failed" });
+    const busy = blockedOf(exit)?._tag === "Busy";
+    if (!busy) markStale();
+    setOpening({ folder, problem: busy ? "busy" : "failed" });
   };
 }
 

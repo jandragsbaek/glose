@@ -19,6 +19,10 @@ export const forgetVaultAtom = GloseClient.runtime.fn<ForgetVault>()(
   }),
 );
 
+export const staleVaultsAtom = GloseClient.runtime.fn<void>()(() =>
+  Reactivity.invalidate(VAULT_KEYS.vaults),
+);
+
 export const openVaultFolderAtom = GloseClient.runtime
   .atom(
     Stream.unwrap(

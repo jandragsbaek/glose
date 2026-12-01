@@ -139,6 +139,7 @@ export const make = Effect.gen(function* () {
       }
       const leaving = Effect.andThen(sessions.closeAll, versions.switchTo(target));
       const view = yield* setup.complete(input, away ? leaving : undefined);
+      if (away) yield* versions.tick;
       yield* SubscriptionRef.set(opened, view.settings.vaultFolder);
       return view;
     },
