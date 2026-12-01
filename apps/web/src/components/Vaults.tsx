@@ -1,4 +1,4 @@
-import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
+import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
 import type { VaultEntry, VaultsView } from "@glose/contracts";
 import * as Exit from "effect/Exit";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -274,12 +274,8 @@ export function OpeningVeil() {
   const t = useT();
   const [opening, setOpening] = useAtom(openingVaultAtom);
   const switchTo = useSwitchVault();
-  const refreshList = useAtomRefresh(vaultsAtom);
   if (opening === null) return null;
-  const close = () => {
-    setOpening(null);
-    refreshList();
-  };
+  const close = () => setOpening(null);
   return (
     <dialog
       className="vault-opening"

@@ -156,6 +156,17 @@ const settle = (exit: Exit.Exit<Vault, unknown>, to: Settlers) => {
   to.focusFolder();
 };
 
+const incomplete = (choice: FolderChoice, remoteChoice: RemoteChoice, focusFolder: () => void) => {
+  if (choice.action === "clone" && remoteChoice.remote === null) {
+    remoteChoice.setRemoteError("missing");
+    return true;
+  }
+  if (choice.folder.trim() !== "") return false;
+  flushSync(() => choice.setError("needed"));
+  focusFolder();
+  return true;
+};
+
 export function useOpenVault({
   language,
   choice,
@@ -181,8 +192,11 @@ export function useOpenVault({
   const cloning = action === "clone";
   const settlers = { setBusy, setBlocked, setRemoteError, setError, focusFolder, onVault };
   const last = useRef<CompleteSetup | null>(null);
-  const open = async (payload: CompleteSetup) => {
+  const formKey = [action, folder, remote?.url ?? ""].join("\n");
+  const [blockedFor, setBlockedFor] = useState<string | null>(null);
+  const open = async (payload: CompleteSetup, from: string | null) => {
     last.current = payload;
+    setBlockedFor(from);
     setBlocked(null);
     setBusy(true);
     onBusy(true);
@@ -191,22 +205,17 @@ export function useOpenVault({
     settle(exit, settlers);
   };
   const run = async () => {
-    if (cloning && remote === null) {
-      setRemoteError("missing");
-      return;
-    }
-    if (folder.trim() === "") {
-      flushSync(() => setError("needed"));
-      focusFolder();
-      return;
-    }
-    await open({
-      language,
-      vaultFolder: folder,
-      action,
-      ...(cloning && remote !== null ? { remote: remote.url } : {}),
-      ...(replaces === undefined ? {} : { replaces }),
-    });
+    if (incomplete(choice, remoteChoice, focusFolder)) return;
+    await open(
+      {
+        language,
+        vaultFolder: folder,
+        action,
+        ...(cloning && remote !== null ? { remote: remote.url } : {}),
+        ...(replaces === undefined ? {} : { replaces }),
+      },
+      formKey,
+    );
   };
   const submit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -215,11 +224,11 @@ export function useOpenVault({
   return {
     busy,
     submit,
-    blocked,
+    blocked: blockedFor === null || blockedFor === formKey ? blocked : null,
     stopAndSwitch: async () => {
-      if (last.current !== null) await open({ ...last.current, stopTurns: true });
+      if (last.current !== null) await open({ ...last.current, stopTurns: true }, blockedFor);
     },
     wait: () => setBlocked(null),
-    openHere: (here: string) => open({ language, vaultFolder: here, action: "open" }),
+    openHere: (here: string) => open({ language, vaultFolder: here, action: "open" }, null),
   };
 }

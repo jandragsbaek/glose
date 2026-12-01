@@ -45,7 +45,7 @@ export class Versions extends Context.Service<
     readonly tick: Effect.Effect<void>;
     readonly endDay: (input: EndDay) => Effect.Effect<void>;
     readonly close: Effect.Effect<void>;
-    readonly leave: Effect.Effect<void>;
+    readonly switchTo: (folder: string) => Effect.Effect<void>;
     readonly backUpToGitHub: (input: BackUpToGitHub) => Effect.Effect<void, RemoteRefused>;
     readonly setRemote: (input: SetRemote) => Effect.Effect<void, RemoteRefused>;
     readonly removeRemote: Effect.Effect<void>;
@@ -465,16 +465,15 @@ export const make = Effect.gen(function* () {
       return outcome === null ? ("synced" as const) : SYNC_NOW[outcome];
     }, locked)(),
     close: closeVault(repo).pipe(locked, Effect.withSpan("Versions.close")),
-    leave: Effect.fn("Versions.leave")(function* () {
-      const folder = yield* repo.vaultFolder;
-      if (folder === null) return;
-      if (state.opened?.folder !== folder) {
-        state.opened = { folder, usable: yield* open(repo, folder) };
+    switchTo: Effect.fn("Versions.switchTo")(function* (target: string) {
+      const left = yield* repo.vaultFolder;
+      for (const folder of left === null ? [target] : [left, target]) {
+        if (state.opened?.folder !== folder) {
+          state.opened = { folder, usable: yield* open(repo, folder) };
+        }
+        if (state.opened.usable && (yield* save(repo, folder, AUTO))) yield* sync(repo, folder);
       }
-      if (!state.opened.usable) return;
-      yield* save(repo, folder, AUTO);
-      yield* sync(repo, folder);
-    }, locked)(),
+    }, locked),
   });
 });
 

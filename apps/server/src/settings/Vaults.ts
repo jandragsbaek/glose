@@ -126,22 +126,25 @@ export const make = Effect.gen(function* () {
     if (match !== undefined) yield* new VaultAlreadyHere({ folder: match.folder });
   });
 
-  const leaving = Effect.andThen(sessions.closeAll, versions.leave);
-
-  const open = Effect.fn("Vaults.open")(function* (input: CompleteSetup) {
-    const current = (yield* settings.get).settings.vaultFolder;
-    const away = current !== null && current !== path.resolve(input.vaultFolder.trim());
-    if (away && input.stopTurns !== true && (yield* sessions.running)) {
-      return yield* new VaultBusy();
-    }
-    if (input.action === "clone" && input.remote !== undefined) {
-      yield* refuseSecondCopy(input.remote);
-    }
-    const view = yield* setup.complete(input, away ? leaving : undefined);
-    if (away) yield* versions.tick;
-    yield* SubscriptionRef.set(opened, view.settings.vaultFolder);
-    return view;
-  }, switching.withPermits(1));
+  const open = Effect.fn("Vaults.open")(
+    function* (input: CompleteSetup) {
+      const current = (yield* settings.get).settings.vaultFolder;
+      const target = path.resolve(input.vaultFolder.trim());
+      const away = current !== null && current !== target;
+      if (away && input.stopTurns !== true && (yield* sessions.running)) {
+        return yield* new VaultBusy();
+      }
+      if (input.action === "clone" && input.remote !== undefined) {
+        yield* refuseSecondCopy(input.remote);
+      }
+      const leaving = Effect.andThen(sessions.closeAll, versions.switchTo(target));
+      const view = yield* setup.complete(input, away ? leaving : undefined);
+      yield* SubscriptionRef.set(opened, view.settings.vaultFolder);
+      return view;
+    },
+    Effect.uninterruptible,
+    switching.withPermits(1),
+  );
 
   return Vaults.of({
     list,
