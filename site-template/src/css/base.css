@@ -1,0 +1,179 @@
+/* Shared by all three designs. Each design file sets the variables and its frame. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--ground);
+  font: 400 16px/1.55 var(--serif);
+}
+img {
+  max-width: 100%;
+  height: auto;
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+a:hover {
+  text-decoration-thickness: 2px;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+::selection {
+  background: var(--select);
+  color: var(--ink);
+}
+
+.skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 10;
+  padding: 10px 16px;
+  background: var(--page);
+  color: var(--ink);
+  border: 1px solid var(--accent);
+}
+.skip:focus {
+  top: 12px;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+/* The reading column */
+.prose {
+  font: 400 18px/1.7 var(--serif);
+  max-width: 64ch;
+  hanging-punctuation: first;
+}
+.prose > :first-child {
+  margin-top: 0;
+}
+.prose p,
+.prose ul,
+.prose ol,
+.prose blockquote {
+  margin: 0 0 1.05em;
+}
+.prose h2 {
+  font: 600 1.15em/1.3 var(--serif);
+  margin: 1.8em 0 0.5em;
+}
+.prose h3 {
+  font: 600 1em/1.3 var(--serif);
+  margin: 1.5em 0 0.4em;
+}
+.prose ul,
+.prose ol {
+  padding-left: 1.3em;
+}
+.prose li {
+  margin: 0 0 0.35em;
+}
+.prose blockquote {
+  margin-left: 0;
+  padding-left: 1.1em;
+  border-left: 2px solid var(--line);
+  color: var(--mute);
+  font-style: italic;
+}
+.prose hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 2em 0;
+}
+.prose code {
+  font-size: 0.88em;
+}
+.prose img {
+  display: block;
+  margin: 1.5em 0;
+}
+
+/* Footnote marks in the text */
+.prose sup {
+  line-height: 0;
+  vertical-align: super;
+  font-size: inherit;
+}
+.prose sup a.footnote {
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  padding: 0 1px 0 2px;
+}
+
+/* The footnote list kramdown writes (moved out of the text by the layout) */
+.notes h2 {
+  margin: 0 0 10px;
+}
+.footnotes ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: note;
+}
+.footnotes li {
+  counter-increment: note;
+  position: relative;
+  padding-left: 1.6em;
+  margin: 0 0 0.6em;
+}
+.footnotes li::before {
+  content: counter(note);
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: lining-nums;
+}
+.footnotes li p {
+  margin: 0;
+}
+.footnotes .reversefootnote {
+  text-decoration: none;
+  margin-left: 0.25em;
+  color: var(--mute);
+}
+.footnotes .reversefootnote:hover {
+  color: var(--accent);
+}
+
+.book-line .rating {
+  margin: 0;
+}
+.rating svg,
+.rating i,
+.rating b {
+  flex: none;
+}
+
+.foot {
+  color: var(--mute);
+}
+.foot a {
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}

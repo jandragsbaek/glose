@@ -21,13 +21,20 @@ const PostAddress = Schema.String.pipe(Schema.check(Schema.isPattern(/^\/[^\s]*$
 
 const Branch = Schema.String.pipe(Schema.check(Schema.isPattern(/^[^\s~^:?*[\\]+$/u)));
 
+export const SITE_DESIGNS = ["anbefaling", "klaedebind", "koptisk"] as const;
+export const SiteDesign = Schema.Literals(SITE_DESIGNS);
+export type SiteDesign = typeof SiteDesign.Type;
+
+const SiteName = Schema.Trim.pipe(Schema.check(Schema.isNonEmpty()));
+
 export const SiteManifest = Schema.Struct({
   glose: Schema.Literal(1),
-  name: Schema.Trim.pipe(Schema.check(Schema.isNonEmpty())),
+  name: SiteName,
   url: SiteAddress,
   branch: Schema.optionalKey(Branch),
   posts: RepositoryFolder,
   postUrl: PostAddress,
+  design: Schema.optionalKey(SiteDesign),
 });
 export type SiteManifest = typeof SiteManifest.Type;
 
@@ -40,6 +47,65 @@ export type WebsiteOnGitHub = typeof WebsiteOnGitHub.Type;
 
 export const ChooseWebsite = Schema.Struct({ repository: Schema.String });
 export type ChooseWebsite = typeof ChooseWebsite.Type;
+
+export const CreateWebsite = Schema.Struct({ name: SiteName, design: SiteDesign });
+export type CreateWebsite = typeof CreateWebsite.Type;
+
+export const CreationStep = Schema.Literals(["copying", "turning-on", "building"]);
+export type CreationStep = typeof CreationStep.Type;
+
+export const CreationProblem = Schema.Literals([
+  "name-taken",
+  "no-template",
+  "not-connected",
+  "no-access",
+  "offline",
+  "build-failed",
+  "timed-out",
+  "failed",
+]);
+export type CreationProblem = typeof CreationProblem.Type;
+
+const Creating = { name: Schema.String, url: Schema.String };
+
+export const WebsiteCreation = Schema.Union([
+  Schema.TaggedStruct("Idle", {}),
+  Schema.TaggedStruct("Creating", { ...Creating, step: CreationStep }),
+  Schema.TaggedStruct("Created", Creating),
+  Schema.TaggedStruct("NotCreated", {
+    ...Creating,
+    problem: CreationProblem,
+    detail: Schema.String,
+  }),
+]);
+export type WebsiteCreation = typeof WebsiteCreation.Type;
+
+const HOST =
+  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/u;
+
+export const domainOf = (typed: string): string | null => {
+  const host = typed
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//u, "")
+    .replace(/[/?#].*$/u, "")
+    .replace(/\.$/u, "");
+  return HOST.test(host) && !host.endsWith(".github.io") ? host : null;
+};
+
+export const DomainName = Schema.String.pipe(
+  Schema.check(Schema.makeFilter((value: string) => domainOf(value) === value)),
+);
+
+export const SetOwnAddress = Schema.Struct({ domain: DomainName });
+export type SetOwnAddress = typeof SetOwnAddress.Type;
+
+export const OwnAddress = Schema.Union([
+  Schema.TaggedStruct("None", {}),
+  Schema.TaggedStruct("Waiting", { domain: Schema.String, detail: Schema.String }),
+  Schema.TaggedStruct("Secure", { domain: Schema.String, url: Schema.String }),
+]);
+export type OwnAddress = typeof OwnAddress.Type;
 
 export const WebsiteUnavailableReason = Schema.Literals([
   "not-chosen",

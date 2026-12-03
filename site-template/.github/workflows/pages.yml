@@ -1,0 +1,55 @@
+# Builds the website with Bridgetown and publishes it on GitHub Pages.
+# Glose commits Blog posts to src/_posts; each commit starts this workflow.
+name: Byg hjemmesiden
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # The first push of a new website comes before Glose turns Pages on; skip it.
+    if: github.event_name != 'push' || !github.event.created
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+
+      - id: pages
+        uses: actions/configure-pages@v6
+
+      # The address comes from Pages, so a project site
+      # (https://owner.github.io/repo) and a custom domain both work.
+      - name: Build
+        run: bundle exec bridgetown build
+        env:
+          BRIDGETOWN_ENV: production
+          GLOSE_BASE_URL: ${{ steps.pages.outputs.base_url }}
+          GLOSE_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: output
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

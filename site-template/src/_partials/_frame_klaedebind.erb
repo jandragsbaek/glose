@@ -1,0 +1,12 @@
+<header class="cloth">
+  <div class="stamp">
+    <a class="name" href="<%= relative_url "/" %>"><%= site_name %></a>
+    <svg class="orn" viewBox="0 0 120 12" aria-hidden="true" focusable="false"><path d="M0 6h48M72 6h48" stroke="currentColor" stroke-width=".8"/><path d="M60 1.5l4.5 4.5-4.5 4.5-4.5-4.5z" fill="currentColor"/><circle cx="52" cy="6" r="1.2" fill="currentColor"/><circle cx="68" cy="6" r="1.2" fill="currentColor"/></svg>
+    <%= render "nav" %>
+  </div>
+</header>
+<%= content %>
+<footer class="foot">
+  <svg class="orn" viewBox="0 0 120 12" aria-hidden="true" focusable="false"><path d="M0 6h48M72 6h48" stroke="currentColor" stroke-width=".8"/><path d="M60 1.5l4.5 4.5-4.5 4.5-4.5-4.5z" fill="currentColor"/></svg>
+  <p><%= site_name %> · <a href="<%= relative_url "/feed.xml" %>">RSS</a></p>
+</footer>

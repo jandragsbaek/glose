@@ -1,0 +1,8 @@
+---
+layout: default
+---
+<% body, notes = split_footnotes(yield) %>
+<%= render "post_#{design}",
+      post: resource, body: body, notes: notes,
+      book: book_of(resource), rating: rating_of(resource),
+      verdict: verdict_of(resource), cover: cover_of(resource) %>

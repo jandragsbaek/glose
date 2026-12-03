@@ -23,6 +23,8 @@ import { BackupPanel } from "./Backup.tsx";
 import { ChatGptConnection } from "./ChatGptConnection.tsx";
 import { TextPanel } from "./TextPanel.tsx";
 import { Panel } from "./ui.tsx";
+import { OwnAddressPanel } from "./OwnAddressPanel.tsx";
+import { WebsiteCreateSheet } from "./WebsiteCreateSheet.tsx";
 import { WebsiteSheet } from "./WebsiteSheet.tsx";
 import { SiteFolderSheet } from "./WritingSheets.tsx";
 
@@ -375,7 +377,7 @@ function LanguagePanel({ chosen }: { readonly chosen: Language | null | undefine
   );
 }
 
-type SiteSheet = "folder" | "website" | null;
+type SiteSheet = "folder" | "website" | "create" | null;
 
 function WebsiteFacts({ website }: { readonly website: WebsiteOnGitHub }) {
   const t = useT();
@@ -444,11 +446,16 @@ function SiteNow({
       <p className="empty">{t.settings.siteNotChosen}</p>
       <p className="field__hint">{t.website.notChosenHint}</p>
       <p className="button-row">
-        <button type="button" className="button button--primary" onClick={() => open("website")}>
-          {t.website.connect}
+        <button type="button" className="button button--primary" onClick={() => open("create")}>
+          {t.website.create}
         </button>
-        <button type="button" className="button" onClick={() => open("folder")}>
-          {t.website.folder}
+        <button type="button" className="button" onClick={() => open("website")}>
+          {t.website.useExisting}
+        </button>
+      </p>
+      <p>
+        <button type="button" className="link-button" onClick={() => open("folder")}>
+          {t.website.useFolder}
         </button>
       </p>
     </>
@@ -470,16 +477,22 @@ function SitePanel({
     requestAnimationFrame(() => panel.current?.querySelector("button")?.focus());
   };
   return (
-    <Panel title={t.settings.site} initial="accent" level={3}>
-      <div className="panel__body field" ref={panel}>
-        <SiteNow folder={folder} website={website} open={setSheet} />
-      </div>
-      {sheet === "folder" ? (
-        <SiteFolderSheet initial={folder ?? ""} onDone={done} onClose={done} />
-      ) : null}
-      {sheet === "website" ? (
-        <WebsiteSheet onDone={done} onUseFolder={() => setSheet("folder")} onClose={done} />
-      ) : null}
-    </Panel>
+    <>
+      <Panel title={t.settings.site} initial="accent" level={3}>
+        <div className="panel__body field" ref={panel}>
+          <SiteNow folder={folder} website={website} open={setSheet} />
+        </div>
+        {sheet === "folder" ? (
+          <SiteFolderSheet initial={folder ?? ""} onDone={done} onClose={done} />
+        ) : null}
+        {sheet === "website" ? (
+          <WebsiteSheet onDone={done} onUseFolder={() => setSheet("folder")} onClose={done} />
+        ) : null}
+        {sheet === "create" ? (
+          <WebsiteCreateSheet onUseFolder={() => setSheet("folder")} onClose={done} />
+        ) : null}
+      </Panel>
+      {website === null ? null : <OwnAddressPanel website={website} />}
+    </>
   );
 }

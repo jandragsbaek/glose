@@ -1,0 +1,6 @@
+<nav aria-label="Hovedmenu">
+  <% [["Anmeldelser", "/"], ["Om", "/om/"], ["RSS", "/feed.xml"]].each do |label, path| %>
+    <% href = relative_url(path) %>
+    <a href="<%= href %>"<%= safe(' aria-current="page"') if resource.relative_url == href %>><%= label %></a>
+  <% end %>
+</nav>

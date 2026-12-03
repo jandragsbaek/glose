@@ -1085,10 +1085,23 @@ holds it: `?settings=<section>` on any page with the rail (not the Review focus 
   wraps, and a Meta hint), Backup (the Backup Panel), ChatGPT and Your website. A sheet opened from a panel opens over the window.
   Your website with a website on GitHub is a Facts list (Website, Address as a link, Kept on
   "GitHub · owner/repo"), a Meta hint, then "Change website…" (secondary) and "Write to a folder
-  on this computer instead" (link button); with nothing chosen, "Connect a website on GitHub"
-  (primary) and "Folder on this computer". "Connect your website" is a sheet in two steps: the
+  on this computer instead" (link button); with nothing chosen, "Create a website…" (primary),
+  "Use a website I have" (secondary) and "Write to a folder on this computer instead" (link
+  button). "Connect your website" is a sheet in two steps: the
   Backup sheet's GitHub code, then the repositories that hold `glose-site.json` as Repository Rows
   (the site's name, its address and repository in Meta, "Ready for Glose" with a check).
+  "Create your website" is a sheet in two steps: the same GitHub code, then the name field with
+  the address under it in Meta, "Design" as three stacked Choice rows (the Reading Start's
+  answers: a 600 name over a Mute 13px line), an info Notice that the website's text is public,
+  and "Create website" (primary). While it works the sheet shows the address in Meta and the
+  Website Steps (Copying the design, Turning on your website, Building the first page, Online),
+  "Creating…" (off) and "Close, and keep going" (quiet); at the end "Open your website" (primary)
+  and Done, or a warning Notice with Copy details and, before the repository exists, "Try again".
+  With a website on GitHub a second panel follows 20px below, "Your own address" (rubric
+  Initial): a Meta hint, the field and "Use this address" (secondary); then one 600 line with a
+  16px icon, a Lapis clock and "bogreolen.dk · waiting for the address", a Meta line on where
+  Blog posts go meanwhile, and Copy details and Remove as link buttons; once secure a Verdigris
+  lock and "Your website is at bogreolen.dk", "Open your website" (secondary) and Remove.
 - **Spine and pages:** the window opens at the section in the address. A click on a spine section
   puts it in the address (replacing the entry, so Back does not walk the sections) and shows it
   from its top. Each time a section is shown it takes focus, so the first Tab goes to its first

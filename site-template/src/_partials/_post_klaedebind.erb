@@ -1,0 +1,15 @@
+<main id="indhold" class="post">
+  <header class="post-head">
+    <p class="date"><time datetime="<%= iso_date post.date %>"><%= danish_date post.date %></time></p>
+    <h1><%= post.data.title %></h1>
+    <% if book || rating %>
+      <p class="book"><% if book %><span><%= book_line book %></span><% end %><% if rating %><%= render "rating", rating: rating %><% end %></p>
+    <% end %>
+    <% if verdict %><p class="verdict"><%= verdict %></p><% end %>
+  </header>
+  <% if cover %><figure class="cover"><img src="<%= cover %>" alt="Forsiden af <%= book && book["title"] ? book["title"] : post.data.title %>"></figure><% end %>
+  <div class="prose"><%= body %></div>
+  <% if notes %>
+    <aside class="notes" aria-labelledby="noter"><h2 id="noter">Noter</h2><%= notes %></aside>
+  <% end %>
+</main>

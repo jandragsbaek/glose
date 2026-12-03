@@ -42,7 +42,7 @@ export class GitHub extends Context.Service<
 >()("glose/github/GitHub") {}
 
 export interface RestRequest {
-  readonly method: "GET" | "PUT";
+  readonly method: "GET" | "PUT" | "POST";
   readonly path: string;
   readonly query?: Readonly<Record<string, string>>;
   readonly body?: unknown;
@@ -390,7 +390,7 @@ const repositories = Effect.fn("GitHub.repositories")(function* (ctx: GitHubCont
 const rest = Effect.fn("GitHub.rest")(function* (ctx: GitHubContext, request: RestRequest) {
   const saved = yield* signedIn(ctx);
   const url = `${ctx.api.apiUrl}${request.path}`;
-  const base = request.method === "GET" ? HttpClientRequest.get(url) : HttpClientRequest.put(url);
+  const base = HttpClientRequest.make(request.method)(url);
   const withQuery =
     request.query === undefined ? base : HttpClientRequest.setUrlParams(base, request.query);
   const full =

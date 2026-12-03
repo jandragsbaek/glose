@@ -298,10 +298,71 @@ website, publishing a Blog post to it, and the Website item; the book review is 
   unseen. A failure opens the Website panel by itself, and the publish button is back.
 - Cut for now: removing a Blog post from the website in Glose, an offline queue, several
   websites, scheduled posts, tags, images inside the text, Preview in the site's own design, a
-  GitHub App or fine-grained token, and setting up a custom domain.
+  GitHub App or fine-grained token. (A custom domain is now decided; see the next section.)
 - Open for Jan: does she own the repository on her own GitHub account (suggested) or write to
   Jan's as a collaborator; is a public repository acceptable (or GitHub Pro); the English term for
   a book review; the rating scale; who gets GitHub's e-mails about a failed build.
+
+Decided, creating the website and its own address (December 2026), after a three-model council
+(Claude Opus, GPT Sol, Muse Wonder Full) and chosen with impeccable ("Create in a sheet, address
+as a later card", then the three site designs). Built: the template in `site-template/`, which
+Jan publishes as the public template repository `jandragsbaek/glose-website`, "Create a
+website…" and "Your own address":
+
+- Where the design lives: a public template repository that Jan owns, with Bridgetown, its
+  Actions workflow, `glose-site.json`, a Blog post layout (and the book review layout later), an
+  index, a feed, a 404 page and Danish labels and dates. The workflow takes the site's address
+  and base path from `actions/configure-pages`, so a new address needs no change to the site's
+  files. Cut: a skeleton inside Glose (it would write `.github/workflows`, which needs the
+  `workflow` scope, and every design fix would need a Glose release) and a script only Jan runs.
+  The workflow skips the first push of a new website, which comes before Pages is on, so she gets
+  no "failed run" e-mail.
+- Create: Settings, "Your website", with no website yet offers "Create a website…" beside "Use a
+  website I have" and the folder. A sheet (after the GitHub code, as Connect) asks for the
+  website's name and its design, shows the address (`<login>.github.io/<name>`) and says the
+  website's text is public on GitHub while the Vault stays private. "Create" copies the template
+  into her account (`POST /repos/{template}/generate`, public), turns Pages on with the workflow
+  (`POST /repos/{o}/{r}/pages`, `build_type: workflow`), writes her name and address into
+  `glose-site.json` (which starts the first build), and watches it. The sheet shows the steps
+  Copying the Glose design → Turning on your website → Building the first page → Online, as the
+  Website panel does. "Close, and keep going" lets the work go on behind it. The `repo` scope is
+  enough; Glose's GitHub client sends POST. The sheet asks for the progress every 1.5 seconds with
+  a short request, not a stream: a browser keeps only six connections to one server, and the
+  open streams already use most of them, so one more stream stalls every other request. A name
+  that is taken, a missing template or being offline offer "Try again"; a website that was made
+  but did not build says so with Copy details, as a failed publish does.
+- The line: Glose creates the website once, sets its address once and writes Blog posts. It never
+  edits the design, never talks to a DNS provider and never hosts anything.
+- Three designs to choose from when the website is created, all calm pages for an author, each in
+  the pigment of one Glose binding (the sketches are in `.impeccable/mocks/decision/t-*.html`):
+  - **Anbefalingen** (Lapis): a white page; beside the title a small card is clipped on, with a
+    one-line verdict in ink handwriting, the rating as hand-drawn dots and the book under it.
+  - **Klædebind** (Sepia): the top of every page is book cloth with the site name stamped in
+    gilt; below it a centred page like a chapter's first page, with a large initial.
+  - **Koptisk bind** (Murex): the page is a leaf sewn into a book; a chain stitch down its left
+    edge is the only ornament, and a slip beside the text holds the book and the notes.
+    Every design keeps a calm reading column (a book serif, about 18px, 64ch) and Glose's footnotes.
+    The template holds all three; the choice is `design` in `glose-site.json`, so Jan can change it
+    later in the repository. Open: whether each design also follows the other two pigments (her
+    Glose theme), dark mode, and whether Anbefalingen's verdict line is a new field of a Blog post.
+- Her own address: a second, optional card under "Your website", "Your own address". She (or Jan)
+  types the domain; Glose sets it on GitHub (`PUT …/pages {cname}`) and asks `GET …/pages` every
+  minute while the card shows, until the certificate is `approved`; then it sets `https_enforced`
+  and the card says "Your website is at bogreolen.dk", with "Open your website" and "Remove". The card says
+  "waiting for the address" and that Blog posts go to the old address until the new one works (up
+  to a day). She never sees DNS records: "Copy details for the person who set up the domain"
+  gives the records (the four GitHub `A` records for the bare domain, a `CNAME` for `www`) and
+  what is missing. Jan buys the domain, verifies it in her GitHub account (a TXT record; there is
+  no API for it) and adds the records. GitHub ignores a `CNAME` file when Actions builds the site.
+- During the change of address: Glose reads the address from the Pages API (`html_url`) and keeps
+  `url` in `glose-site.json` only as a fallback, and refreshes it on each publish. Until the
+  certificate is ready the old address still counts, so a publish never ends as "timed out" only
+  because the new address has no HTTPS yet. Old Publication records keep their github.io
+  addresses; GitHub redirects them.
+- A project site (`<login>.github.io/<name>`), not a user site: a domain on a user site also
+  moves her other project sites.
+- Cut: DNS providers, buying a domain in Glose, design updates from Glose, several websites.
+- Open for Jan: the bare domain or `www` as the main address; who owns and renews the domain.
 
 Decided, the Graph beside the desk (November 2026), chosen with impeccable ("Trail of Slips"):
 

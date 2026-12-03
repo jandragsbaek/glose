@@ -1,0 +1,22 @@
+<main id="indhold" class="post">
+  <header class="post-head">
+    <p class="date"><time datetime="<%= iso_date post.date %>"><%= danish_date post.date %></time> · <%= reading_time body %></p>
+    <h1><%= post.data.title %></h1>
+    <% if book %><p class="about"><%= book_about book %></p><% end %>
+  </header>
+  <div class="side">
+    <% if verdict || rating || book || cover %>
+      <aside class="card" aria-label="Kort om bogen">
+        <span class="clip" aria-hidden="true"></span>
+        <% if cover %><img class="cover" src="<%= cover %>" alt="Forsiden af <%= book && book["title"] ? book["title"] : post.data.title %>"><% end %>
+        <% if verdict %><p class="hand"><%= verdict %></p><% end %>
+        <% if rating %><%= render "rating", rating: rating %><% end %>
+        <% if book %><p class="label"><%= book_line book %></p><% end %>
+      </aside>
+    <% end %>
+    <% if notes %>
+      <aside class="notes" aria-labelledby="noter"><h2 id="noter">Noter</h2><%= notes %></aside>
+    <% end %>
+  </div>
+  <div class="prose"><%= body %></div>
+</main>

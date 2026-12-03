@@ -20,3 +20,21 @@ export const websiteSitesAtom = Atom.family((login: string) =>
 );
 
 export const chooseWebsiteAtom = GloseClient.mutation(RPC_METHODS.websiteChoose);
+
+export const CREATION_KEYS = ["website-creation"] as const;
+
+export const websiteCreationAtom = GloseClient.query(RPC_METHODS.websiteCreation, undefined, {
+  reactivityKeys: CREATION_KEYS,
+});
+
+export const createWebsiteAtom = GloseClient.mutation(RPC_METHODS.websiteCreate);
+
+export const ADDRESS_KEYS = ["website-address"] as const;
+
+export const websiteAddressAtom = GloseClient.query(RPC_METHODS.websiteAddress, undefined, {
+  reactivityKeys: ADDRESS_KEYS,
+});
+
+export const setAddressAtom = GloseClient.mutation(RPC_METHODS.websiteSetAddress);
+
+export const removeAddressAtom = GloseClient.mutation(RPC_METHODS.websiteRemoveAddress);

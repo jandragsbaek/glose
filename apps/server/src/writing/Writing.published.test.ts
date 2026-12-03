@@ -209,6 +209,10 @@ it.layer(NodeServices.layer)("Writing publications", (it) => {
           sites: Effect.succeed([]),
           choose: () => Effect.die("not chosen here"),
           send: (post) => Effect.sync(() => void sent.push(post)),
+          creation: Stream.empty,
+          create: () => Effect.die("not created here"),
+          address: Effect.die("no address here"),
+          setAddress: () => Effect.die("no address here"),
         });
         yield* TestClock.setTime(new Date(2026, 11, 3, 9, 30).getTime());
         yield* Effect.gen(function* () {
@@ -259,6 +263,10 @@ it.layer(NodeServices.layer)("Writing publications", (it) => {
         sites: Effect.succeed([]),
         choose: () => Effect.die("not chosen here"),
         send: (post) => Effect.sync(() => void sent.push(post)),
+        creation: Stream.empty,
+        create: () => Effect.die("not created here"),
+        address: Effect.die("no address here"),
+        setAddress: () => Effect.die("no address here"),
       });
       yield* Effect.gen(function* () {
         const writing = yield* Writing;

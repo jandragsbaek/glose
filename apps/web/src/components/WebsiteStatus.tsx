@@ -53,7 +53,13 @@ function Steps({ status }: { readonly status: Shown }) {
   );
 }
 
-function CopyDetails({ detail }: { readonly detail: string }) {
+export function CopyDetails({
+  detail,
+  label,
+}: {
+  readonly detail: string;
+  readonly label?: string;
+}) {
   const t = useT();
   const [copied, setCopied] = useState(false);
   return (
@@ -72,7 +78,7 @@ function CopyDetails({ detail }: { readonly detail: string }) {
       ) : (
         <Copy className="button__icon" aria-hidden="true" />
       )}
-      {copied ? t.website.copied : t.website.copyDetails}
+      {copied ? t.website.copied : (label ?? t.website.copyDetails)}
     </button>
   );
 }

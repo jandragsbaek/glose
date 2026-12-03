@@ -1,0 +1,25 @@
+---
+layout: default
+title: Anmeldelser
+---
+<% posts = posts_newest_first %>
+<main id="indhold" class="index">
+  <h1 class="index-title">Anmeldelser</h1>
+  <% if posts.empty? %>
+    <p class="empty">Her kommer de første anmeldelser.</p>
+  <% else %>
+    <ol class="posts" reversed>
+      <% posts.each do |post| %>
+        <% book = book_of(post); rating = rating_of(post); verdict = verdict_of(post) %>
+        <li class="entry">
+          <p class="date"><time datetime="<%= iso_date post.date %>"><%= danish_date post.date %></time></p>
+          <h2><a href="<%= post.relative_url %>"><%= post.data.title %></a></h2>
+          <% if book || rating %>
+            <div class="book-line"><% if book %><span><%= book_line book %></span><% end %><% if rating %><%= render "rating", rating: rating %><% end %></div>
+          <% end %>
+          <% if verdict %><p class="verdict"><%= verdict %></p><% end %>
+        </li>
+      <% end %>
+    </ol>
+  <% end %>
+</main>
