@@ -273,20 +273,20 @@ function PieceCitations({
   readonly references: ReadonlyArray<ResolvedReference>;
 }) {
   const t = useT();
+  if (project.published !== null) {
+    return (
+      <span className="register__ready">
+        <Check className="register__cite-icon" aria-hidden="true" />
+        {t.writing.publishedOn(new Date(`${project.published.date}T12:00:00`))}
+      </span>
+    );
+  }
   const toFix = references.filter((reference) => reference.problems.length > 0).length;
   if (toFix > 0) {
     return (
       <span className="register__missing">
         <TriangleAlert className="register__cite-icon" aria-hidden="true" />
         {t.writing.toFix(toFix)}
-      </span>
-    );
-  }
-  if (project.published !== null) {
-    return (
-      <span className="register__ready">
-        <Check className="register__cite-icon" aria-hidden="true" />
-        {t.writing.publishedOn(new Date(`${project.published.date}T12:00:00`))}
       </span>
     );
   }

@@ -1,6 +1,11 @@
-import { POSTS_FOLDER, type WritingProjectFields } from "@glose/contracts";
+import {
+  isPublishedElsewhere,
+  POSTS_FOLDER,
+  type PublicationRecord,
+  type WritingProjectFields,
+} from "@glose/contracts";
 import { Link } from "@tanstack/react-router";
-import { Check, Maximize2, TriangleAlert, Waypoints } from "lucide-react";
+import { Check, ExternalLink, Maximize2, TriangleAlert, Waypoints } from "lucide-react";
 
 import { useT } from "../i18n/I18n.tsx";
 import type { Messages } from "../i18n/en.ts";
@@ -40,6 +45,8 @@ interface DeskBarProps {
   readonly postFile: string;
   readonly publishing: boolean;
   readonly onPublish: () => void;
+  readonly published: PublicationRecord | null;
+  readonly onMarkElsewhere: () => void;
   readonly pencil: React.ReactNode;
   readonly graph: {
     readonly open: boolean;
@@ -165,10 +172,42 @@ const publishLabel = (t: Messages, publishing: boolean, siteFolder: string | nul
   return siteFolder === null ? t.writing.chooseSite : t.writing.writeToSite;
 };
 
-function PublishTools({ siteFolder, postFile, publishing, onPublish }: DeskBarProps) {
+export const dayDate = (day: string) => new Date(`${day}T12:00:00`);
+
+function PublishedElsewhereTools({ published }: { readonly published: PublicationRecord }) {
   const t = useT();
   return (
     <>
+      <span className="desk-bar__published">
+        <Check className="desk-bar__published-icon" aria-hidden="true" />
+        {t.writing.publishedOn(dayDate(published.date))}
+      </span>
+      {published.url === null ? null : (
+        <a className="button" href={published.url} target="_blank" rel="noreferrer">
+          <ExternalLink className="button__icon" aria-hidden="true" />
+          {t.writing.openPost}
+        </a>
+      )}
+    </>
+  );
+}
+
+function PublishTools(props: DeskBarProps) {
+  const { siteFolder, postFile, publishing, onPublish, published, onMarkElsewhere } = props;
+  const t = useT();
+  if (isPublishedElsewhere(published)) return <PublishedElsewhereTools published={published} />;
+  return (
+    <>
+      {published === null ? (
+        <button
+          type="button"
+          className="button button--quiet"
+          aria-haspopup="dialog"
+          onClick={onMarkElsewhere}
+        >
+          {t.writing.publishedElsewhere}
+        </button>
+      ) : null}
       {siteFolder === null ? null : (
         <code
           className="desk-bar__path"
@@ -194,6 +233,26 @@ interface DeskNoteProps {
   readonly shown: ShownReview | null;
   readonly onShowQuestions: (() => void) | null;
   readonly publish: PublishState;
+}
+
+export function ElsewhereNote({
+  published,
+  onRemoveMark,
+}: {
+  readonly published: PublicationRecord | null;
+  readonly onRemoveMark: () => void;
+}) {
+  const t = useT();
+  if (!isPublishedElsewhere(published)) return null;
+  return (
+    <p className="desk-note" role="status">
+      <Check className="desk-note__icon desk-note__icon--done" aria-hidden="true" />
+      {t.writing.publishedElsewhereNote(dayDate(published.date))}{" "}
+      <button type="button" className="link-button" aria-haspopup="dialog" onClick={onRemoveMark}>
+        {t.writing.removeMark}
+      </button>
+    </p>
+  );
 }
 
 function ReviewedNote({

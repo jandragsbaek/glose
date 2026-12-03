@@ -184,7 +184,8 @@ Decided, the Blog post flow (November 2026), chosen with impeccable:
   Proof meant (November 2026). The code still calls the mode `proof`.
 - A Writing project is one Markdown file, `Writing/<Title>.md`, with frontmatter `glose:
   writing-project`, `title`, `type`, `language`, `reference-form` (Blog post) or `citation-style`
-  (assignment), and after publishing `published` and `published-file`. A new piece is saved at
+  (assignment), and after publishing `published`, with `published-file` when Glose wrote the post
+  and `published-url` when the user gave the post's web address. A new piece is saved at
   once as "Untitled blog post"; a new title renames the file.
 - A Reference in the prose is a wikilink to a Note or a Source, then its Location in braces:
   `[[Busyness is a proxy for productivity]]{p. 64}`. Without braces it takes the Note's own page.
@@ -210,6 +211,30 @@ Decided, the Blog post flow (November 2026), chosen with impeccable:
   page · Add the page"). The left margin holds only the AI review's flags.
 - A new Reference sits against the word before it, after end punctuation (`word.[[Note]]`), as
   footnote numbers do in Chicago.
+
+Decided, a post published elsewhere (December 2026), after a three-model council (Claude Opus,
+GPT Sol, Muse Wonder Full) and chosen with impeccable ("Bar and sheet"):
+
+- Jan published a post on his blog by a route Glose did not see, so Glose still showed it as not
+  published. A Blog post can now be marked as published by hand.
+- There is one end state, published. The council cut a separate "done" or "abandoned" state. A
+  University assignment gets its own end with its PDF flow, not now.
+- In Preview, "Published elsewhere…" (Danish: "Udgivet et andet sted…") is a quiet button
+  before the post's path and "Write to site", shown only while the piece is not published. It
+  opens a sheet: the date published (today, editable) and the post's web address (optional, with
+  https:// added to a bare site name), then "Mark as published".
+- The file gets `published: <date>` and `published-url` when given; no `published-file`. A
+  `published` date with no file, also one typed by hand in another editor, now reads as
+  published (before, Glose dropped it and the next save removed it).
+- After the mark the Preview bar shows "Published 28 Nov" and "Open on website" (when there is
+  an address) in place of "Write to site", and the server refuses to write the post, so Glose
+  never makes a second post under another file name. The line under the desk bar, in Write and
+  Preview, says "Published elsewhere on 28 November. Changes here do not change the post on your
+  site." with "Remove publish mark", which asks first and touches only the file in the Vault.
+- The text stays editable and the mark stays through edits. In "Your pieces", "Published
+  <date>" now shows before a count of References to fix, for every published piece.
+- Cut: a "changed since publishing" state, checking or fetching the address, finding the post in
+  the site's `src/_posts`, locking the text, and an action in "Your pieces".
 
 Decided, the Graph beside the desk (November 2026), chosen with impeccable ("Trail of Slips"):
 

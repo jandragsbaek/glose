@@ -20,7 +20,13 @@ import { useId, useRef, useState } from "react";
 import { graphReferences, hugWord, proseWords, referenceLead } from "../domain/writing.ts";
 import { useT } from "../i18n/I18n.tsx";
 import { graphAtom, settingsAtom, sourcesAtom } from "../state/vault.ts";
-import { publishWritingAtom, reviewWritingAtom, WRITING_KEYS } from "../state/writing.ts";
+import {
+  clearPublishedAtom,
+  markPublishedAtom,
+  publishWritingAtom,
+  reviewWritingAtom,
+  WRITING_KEYS,
+} from "../state/writing.ts";
 import type { ProseHandle } from "./ProseEditor.tsx";
 import { flaggedKeys, referenceKey } from "./proseReferences.ts";
 import { useDeskTries } from "./TriesSlip.tsx";
@@ -43,7 +49,7 @@ export const today = () => {
   return `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`;
 };
 
-type DeskSheetState = "site" | { readonly replace: string } | null;
+type DeskSheetState = "site" | "mark" | "clear" | { readonly replace: string } | null;
 
 interface CiteHow {
   readonly editing?: CiteTarget["editing"];
@@ -149,7 +155,9 @@ function useDeskData() {
   const settings = AsyncResult.getOrElse(useAtomValue(settingsAtom), () => null);
   const reviewWriting = useAtomSet(reviewWritingAtom, { mode: "promiseExit" });
   const publishWriting = useAtomSet(publishWritingAtom, { mode: "promiseExit" });
-  return { sources, settings, reviewWriting, publishWriting };
+  const markPublished = useAtomSet(markPublishedAtom, { mode: "promiseExit" });
+  const clearPublished = useAtomSet(clearPublishedAtom, { mode: "promiseExit" });
+  return { sources, settings, reviewWriting, publishWriting, markPublished, clearPublished };
 }
 
 type DeskCore = DeskBasics &
@@ -225,7 +233,7 @@ const runPublishOf = (desk: DeskState) => async (replace: boolean) => {
   });
   if (Exit.isSuccess(exit)) {
     desk.setPublished(exit.value);
-    setPublish({ kind: "written", file: fileNameOf(exit.value.file) });
+    setPublish({ kind: "written", file: fileNameOf(exit.value.file ?? desk.postFile) });
     return;
   }
   const error = Cause.findErrorOption(exit.cause);
@@ -239,6 +247,35 @@ const runPublishOf = (desk: DeskState) => async (replace: boolean) => {
   } else {
     setPublish({ kind: "failed" });
   }
+};
+
+const runMarkOf =
+  (desk: DeskState) =>
+  async (input: { readonly date: string; readonly url: string | null }): Promise<boolean> => {
+    const { setSheet, setPublish, save, fields, markPublished, savedId } = desk;
+    if (!(await save(fields))) return false;
+    const exit = await markPublished({
+      payload: { id: savedId.current, ...input },
+      reactivityKeys: WRITING_KEYS.list,
+    });
+    if (Exit.isFailure(exit)) return false;
+    desk.setPublished(exit.value);
+    setPublish({ kind: "idle" });
+    setSheet(null);
+    return true;
+  };
+
+const runClearOf = (desk: DeskState) => async (): Promise<boolean> => {
+  const { setSheet, save, fields, clearPublished, savedId } = desk;
+  if (!(await save(fields))) return false;
+  const exit = await clearPublished({
+    payload: { id: savedId.current },
+    reactivityKeys: WRITING_KEYS.list,
+  });
+  if (Exit.isFailure(exit)) return false;
+  desk.setPublished(exit.value.published);
+  setSheet(null);
+  return true;
 };
 
 const openCiteOf =
@@ -301,6 +338,8 @@ const deskActions = (desk: DeskState) => {
   return {
     runReview: runReviewOf(desk),
     runPublish: runPublishOf(desk),
+    runMark: runMarkOf(desk),
+    runClear: runClearOf(desk),
     openCite,
     editReference,
     closeCite: closeCiteOf(desk),

@@ -2,7 +2,7 @@ import { webLinkCount, type WritingProject } from "@glose/contracts";
 import { TriangleAlert } from "lucide-react";
 
 import { ProseEditor } from "./ProseEditor.tsx";
-import { DeskBar, DeskNote, isMac, saveLabel } from "./WritingDeskBar.tsx";
+import { dayDate, DeskBar, DeskNote, ElsewhereNote, isMac, saveLabel } from "./WritingDeskBar.tsx";
 import { CiteSlip, isDeskCiteKey } from "./WritingCite.tsx";
 import { type DeskActions, type DeskState, today, useDesk } from "./WritingDeskState.ts";
 import { Checks, Questions, ReviewFlags, ReferenceGlosses } from "./WritingMargins.tsx";
@@ -10,9 +10,8 @@ import { followTrail, WritingGraph } from "./WritingGraph.tsx";
 import { FocusFoot } from "./WritingLayout.tsx";
 import { WritingOverview } from "./WritingOverview.tsx";
 import { Proof } from "./WritingProof.tsx";
+import { ClearPublishedSheet, MarkPublishedSheet } from "./WritingPublishedSheets.tsx";
 import { ReplaceSheet, SiteFolderSheet } from "./WritingSheets.tsx";
-
-const dayDate = (day: string) => new Date(`${day}T12:00:00`);
 
 interface DeskParts {
   readonly desk: DeskState;
@@ -41,6 +40,8 @@ function DeskTop({ desk, act }: DeskParts) {
         postFile={desk.postFile}
         publishing={desk.publish.kind === "writing"}
         onPublish={() => void act.runPublish(false)}
+        published={desk.published}
+        onMarkElsewhere={() => desk.setSheet("mark")}
         pencil={desk.pencil.button}
         graph={
           desk.graphFits
@@ -60,6 +61,7 @@ function DeskTop({ desk, act }: DeskParts) {
         onShowQuestions={mode === "write" ? () => desk.setMode("proof") : null}
         publish={desk.publish}
       />
+      <ElsewhereNote published={desk.published} onRemoveMark={() => desk.setSheet("clear")} />
     </>
   );
 }
@@ -309,6 +311,18 @@ function GraphBeside({ desk }: { readonly desk: DeskState }) {
 function DeskSheet({ desk, act }: DeskParts) {
   const { sheet, setSheet } = desk;
   if (sheet === null) return null;
+  if (sheet === "mark") {
+    return (
+      <MarkPublishedSheet
+        initialDate={today()}
+        onMark={act.runMark}
+        onClose={() => setSheet(null)}
+      />
+    );
+  }
+  if (sheet === "clear") {
+    return <ClearPublishedSheet onClear={act.runClear} onClose={() => setSheet(null)} />;
+  }
   if (sheet === "site") {
     return (
       <SiteFolderSheet

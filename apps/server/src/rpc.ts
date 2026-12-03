@@ -197,6 +197,8 @@ const writingHandlers = ({ versions, writing }: RpcServices) =>
     [RPC_METHODS.writingReview]: ({ id }) => writing.review(id),
     [RPC_METHODS.writingTryWords]: (input) => writing.tryWords(input),
     [RPC_METHODS.writingPublish]: (input) => writing.publish(input),
+    [RPC_METHODS.writingMarkPublished]: (input) => writing.markPublished(input),
+    [RPC_METHODS.writingClearPublished]: ({ id }) => writing.clearPublished(id),
   }) satisfies Handlers;
 
 export const layer = GloseRpcGroup.toLayer(

@@ -5,10 +5,12 @@ import {
   keepTryWords,
   MAX_SUGGESTED_WORDS,
   linkKey,
+  type MarkPublished,
   POSTS_FOLDER,
   PublicationExists,
   PublicationNotReady,
   type PublicationRecord,
+  PublishedElsewhere,
   postFileName,
   renderBlogPost,
   resolveReferences,
@@ -24,6 +26,7 @@ import {
   WritingReview,
   WritingReviewUnavailable,
   isFileName,
+  isPublishedElsewhere,
   sameFileName,
   toFileName,
   TryWords,
@@ -40,6 +43,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 
 import * as ChatGpt from "../chatgpt/ChatGpt.ts";
 import { Responses } from "../chatgpt/Responses.ts";
@@ -92,8 +96,18 @@ export class Writing extends Context.Service<
       | SiteFolderUnavailable
       | PublicationExists
       | PublicationNotReady
+      | PublishedElsewhere
       | VaultError
     >;
+    readonly markPublished: (
+      input: MarkPublished,
+    ) => Effect.Effect<
+      PublicationRecord,
+      WritingProjectNotFound | PublicationExists | PublicationNotReady | VaultError
+    >;
+    readonly clearPublished: (
+      id: string,
+    ) => Effect.Effect<WritingProject, WritingProjectNotFound | VaultError>;
     readonly review: (
       id: string,
     ) => Effect.Effect<
@@ -309,6 +323,9 @@ const publish = Effect.fn("Writing.publish")(function* (
   if (project.type !== "blog-post") {
     return yield* new PublicationNotReady({ type: project.type });
   }
+  if (isPublishedElsewhere(project.published)) {
+    return yield* new PublishedElsewhere();
+  }
   const { siteFolder } = (yield* deps.settings.get).settings;
   if (siteFolder === undefined || siteFolder === null) return yield* new SiteFolderNotSet();
   const source = path.join(siteFolder, POSTS_FOLDER[0]);
@@ -330,7 +347,7 @@ const publish = Effect.fn("Writing.publish")(function* (
     return yield* new PublicationExists({ file });
   }
   const references = yield* resolve(deps, project.body);
-  const record: PublicationRecord = { date, file };
+  const record: PublicationRecord = { date, file, url: project.published?.url ?? null };
   yield* Effect.gen(function* () {
     yield* fs.makeDirectory(posts, { recursive: true });
     yield* writeFileAtomic(fs, file, renderBlogPost(project, references, date));
@@ -342,6 +359,37 @@ const publish = Effect.fn("Writing.publish")(function* (
     Effect.mapError(storageError),
   );
   return record;
+});
+
+const markPublished = Effect.fn("Writing.markPublished")(function* (
+  deps: WritingDeps,
+  { id, date, url }: MarkPublished,
+) {
+  const project = yield* get(deps, id);
+  if (project.type !== "blog-post") {
+    return yield* new PublicationNotReady({ type: project.type });
+  }
+  if (project.published?.file != null) {
+    return yield* new PublicationExists({ file: project.published.file });
+  }
+  const record: PublicationRecord = { date, file: null, url };
+  const folder = yield* deps.writingFolder;
+  yield* write(deps, folder, { id, content: { ...project, published: record } }).pipe(
+    Effect.mapError(storageError),
+  );
+  return record;
+});
+
+const clearPublished = Effect.fn("Writing.clearPublished")(function* (
+  deps: WritingDeps,
+  id: string,
+) {
+  const project = yield* get(deps, id);
+  if (!isPublishedElsewhere(project.published)) return project;
+  const folder = yield* deps.writingFolder;
+  return yield* write(deps, folder, { id, content: { ...project, published: null } }).pipe(
+    Effect.mapError(storageError),
+  );
 });
 
 const review = Effect.fn("Writing.review")(function* (deps: WritingDeps, id: string) {
@@ -420,12 +468,15 @@ export const make = Effect.gen(function* () {
     aiAccess: aiAccessOf(chatGpt, responses),
   };
 
+  const writes = yield* Semaphore.make(1);
   return Writing.of({
     list: list(deps),
     get: (id) => get(deps, id),
     create: (fields) => create(deps, fields),
-    save: (input) => save(deps, input),
-    publish: (input) => publish(deps, input),
+    save: (input) => writes.withPermit(save(deps, input)),
+    publish: (input) => writes.withPermit(publish(deps, input)),
+    markPublished: (input) => writes.withPermit(markPublished(deps, input)),
+    clearPublished: (id) => writes.withPermit(clearPublished(deps, id)),
     review: (id) => review(deps, id),
     tryWords: (input) => tryWords(deps, input),
   });

@@ -6,6 +6,8 @@ import {
   type TryGroup,
   type WritingProject,
   WritingProjectType,
+  isDay,
+  webAddress,
 } from "@glose/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -22,6 +24,7 @@ const WritingFrontmatter = Schema.Struct({
   "citation-style": Schema.optionalKey(CitationStyle),
   published: Schema.optionalKey(Schema.Unknown),
   "published-file": Schema.optionalKey(Schema.String),
+  "published-url": Schema.optionalKey(Schema.Unknown),
 });
 const decodeFrontmatter = Schema.decodeUnknownOption(WritingFrontmatter);
 
@@ -155,9 +158,7 @@ const dayOf = (value: unknown): string | null => {
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
     return `${value.getUTCFullYear()}-${twoDigits(value.getUTCMonth() + 1)}-${twoDigits(value.getUTCDate())}`;
   }
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/u.test(value.trim())
-    ? value.trim()
-    : null;
+  return typeof value === "string" && isDay(value.trim()) ? value.trim() : null;
 };
 
 export const parseWritingFile = (markdown: string): Option.Option<WritingFileContent> => {
@@ -167,9 +168,17 @@ export const parseWritingFile = (markdown: string): Option.Option<WritingFileCon
     Option.filter((data) => String(data.title).trim() !== ""),
     Option.map((data) => {
       const date = dayOf(data.published);
-      const file = data["published-file"];
       const published: PublicationRecord | null =
-        date === null || file === undefined ? null : { date, file };
+        date === null
+          ? null
+          : {
+              date,
+              file: data["published-file"] ?? null,
+              url:
+                typeof data["published-url"] === "string"
+                  ? webAddress(data["published-url"])
+                  : null,
+            };
       return {
         title: String(data.title).trim(),
         type: data.type ?? "blog-post",
@@ -194,6 +203,7 @@ export const renderWritingFile = (content: WritingFileContent): string => {
       "citation-style": content.type === "assignment" ? content.citationStyle : null,
       published: content.published?.date ?? null,
       "published-file": content.published?.file ?? null,
+      "published-url": content.published?.url ?? null,
     }).filter(([, value]) => value !== null),
   );
   const written = content.body.replaceAll(/\r\n?/gu, "\n").trimEnd();

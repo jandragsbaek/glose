@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { type GraphNode, linkKey, MARKDOWN_CODE } from "./graph.ts";
+import { PublicationRecord } from "./publication.ts";
 import { citedByContainer, type Source } from "./source.ts";
 import { bibliographyEntry, noteCitation, shortCitation } from "./citation.ts";
 import { isTimestamp } from "./video.ts";
@@ -13,12 +14,6 @@ export type ReferenceForm = typeof ReferenceForm.Type;
 
 export const CitationStyle = Schema.Literals(["chicago", "apa", "harvard"]);
 export type CitationStyle = typeof CitationStyle.Type;
-
-export const PublicationRecord = Schema.Struct({
-  date: Schema.String,
-  file: Schema.String,
-});
-export type PublicationRecord = typeof PublicationRecord.Type;
 
 const Title = Schema.Trim.pipe(Schema.check(Schema.isNonEmpty()));
 
@@ -83,24 +78,6 @@ export class WritingProjectNotFound extends Schema.TaggedError<WritingProjectNot
 export class WritingProjectNameTaken extends Schema.TaggedError<WritingProjectNameTaken>()(
   "WritingProjectNameTaken",
   { fileName: Schema.String },
-) {}
-
-export class SiteFolderNotSet extends Schema.TaggedError<SiteFolderNotSet>()(
-  "SiteFolderNotSet",
-  {},
-) {}
-
-export class SiteFolderUnavailable extends Schema.TaggedError<SiteFolderUnavailable>()(
-  "SiteFolderUnavailable",
-  {
-    path: Schema.String,
-    reason: Schema.Literals(["not-absolute", "not-found", "not-bridgetown", "not-writable"]),
-  },
-) {}
-
-export class PublicationExists extends Schema.TaggedError<PublicationExists>()(
-  "PublicationExists",
-  { file: Schema.String },
 ) {}
 
 export class PublicationNotReady extends Schema.TaggedError<PublicationNotReady>()(

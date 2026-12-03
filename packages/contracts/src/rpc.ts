@@ -112,14 +112,18 @@ import {
   VersionsStatus,
 } from "./versions.ts";
 import {
+  MarkPublished,
   PublicationExists,
-  PublicationNotReady,
   PublicationRecord,
+  PublishedElsewhere,
+  SiteFolderNotSet,
+  SiteFolderUnavailable,
+} from "./publication.ts";
+import {
+  PublicationNotReady,
   PublishWritingProject,
   SaveWritingProject,
   SetSiteFolder,
-  SiteFolderNotSet,
-  SiteFolderUnavailable,
   WritingProject,
   WritingProjectFields,
   WritingProjectNameTaken,
@@ -234,6 +238,8 @@ export const RPC_METHODS = {
   writingReview: "writing.review",
   writingTryWords: "writing.tryWords",
   writingPublish: "writing.publish",
+  writingMarkPublished: "writing.markPublished",
+  writingClearPublished: "writing.clearPublished",
 } as const;
 
 export const RPC_PATH = "/rpc";
@@ -699,8 +705,25 @@ export const GloseRpcGroup = RpcGroup.make(
       SiteFolderUnavailable,
       PublicationExists,
       PublicationNotReady,
+      PublishedElsewhere,
       VaultFolderNotSet,
       StorageError,
     ]),
+  }),
+  Rpc.make(RPC_METHODS.writingMarkPublished, {
+    payload: MarkPublished,
+    success: PublicationRecord,
+    error: Schema.Union([
+      WritingProjectNotFound,
+      PublicationExists,
+      PublicationNotReady,
+      VaultFolderNotSet,
+      StorageError,
+    ]),
+  }),
+  Rpc.make(RPC_METHODS.writingClearPublished, {
+    payload: WritingProjectRef,
+    success: WritingProject,
+    error: Schema.Union([WritingProjectNotFound, VaultFolderNotSet, StorageError]),
   }),
 );
