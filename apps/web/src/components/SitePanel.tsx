@@ -1,7 +1,9 @@
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import type { WebsiteOnGitHub } from "@glose/contracts";
 import { useRef, useState } from "react";
 
 import { useT } from "../i18n/I18n.tsx";
+import { creationLeftRunningAtom } from "../state/website.ts";
 import { OwnAddressPanel } from "./OwnAddressPanel.tsx";
 import { Panel } from "./ui.tsx";
 import {
@@ -108,7 +110,8 @@ export function SitePanel({
   const t = useT();
   const [sheet, setSheet] = useState<SiteSheet>(null);
   const creation = useWebsiteCreation();
-  const [leftRunning, setLeftRunning] = useState(false);
+  const leftRunning = useAtomValue(creationLeftRunningAtom);
+  const setLeftRunning = useAtomSet(creationLeftRunningAtom);
   const panel = useRef<HTMLDivElement>(null);
   const open = (next: Exclude<SiteSheet, null>) => {
     if (next === "create") setLeftRunning(false);
@@ -126,8 +129,10 @@ export function SitePanel({
           {leftRunning && creation._tag === "NotCreated" ? (
             <NotCreatedNotice creation={creation} />
           ) : null}
-          {leftRunning && creation._tag === "Creating" ? <CreatingNow creation={creation} /> : null}
-          {leftRunning && creation._tag === "Creating" && website === null ? null : (
+          {sheet !== "create" && creation._tag === "Creating" ? (
+            <CreatingNow creation={creation} />
+          ) : null}
+          {sheet !== "create" && creation._tag === "Creating" && website === null ? null : (
             <SiteNow folder={folder} website={website} open={open} />
           )}
         </div>

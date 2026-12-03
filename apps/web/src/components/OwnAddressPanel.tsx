@@ -178,6 +178,10 @@ export function OwnAddressPanel({ website }: { readonly website: WebsiteOnGitHub
   const result = useAtomValue(websiteAddressAtom(website.repository));
   const refresh = useAtomRefresh(websiteAddressAtom(website.repository));
   const [problem, setProblem] = useState<WebsiteUnavailableReason | null>(null);
+  const report = (reason: WebsiteUnavailableReason | null) => {
+    setProblem(reason);
+    if (reason !== null) refresh();
+  };
   const waiting = AsyncResult.isSuccess(result) && result.value._tag === "Waiting";
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- a timer that asks GitHub again while the new address waits for its certificate
   useEffect(() => {
@@ -189,7 +193,7 @@ export function OwnAddressPanel({ website }: { readonly website: WebsiteOnGitHub
   return (
     <Panel title={t.website.ownTitle} initial="rubric" level={3}>
       <div className="panel__body field">
-        <AddressResult result={result} website={website} retry={refresh} onProblem={setProblem} />
+        <AddressResult result={result} website={website} retry={refresh} onProblem={report} />
         {problem === null ? null : (
           <Notice tone="warning">
             <p>{t.website.chooseFailed[problem]}</p>

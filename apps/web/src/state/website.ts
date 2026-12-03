@@ -27,6 +27,8 @@ export const websiteCreationAtom = GloseClient.query(RPC_METHODS.websiteCreation
   reactivityKeys: CREATION_KEYS,
 });
 
+export const creationLeftRunningAtom = Atom.make(false).pipe(Atom.keepAlive);
+
 export const createWebsiteAtom = GloseClient.mutation(RPC_METHODS.websiteCreate);
 
 export const ADDRESS_KEYS = ["website-address"] as const;
