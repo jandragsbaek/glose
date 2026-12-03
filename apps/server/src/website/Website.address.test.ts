@@ -114,6 +114,9 @@ it.layer(NodeServices.layer)("Website: creating it and its own address", (it) =>
         const pages = `${API}/repos/${REPO}/pages`;
         const waiting = { cname: "bogreolen.dk", html_url: "http://bogreolen.dk/" };
         answer("PUT", pages, { status: 204, body: null });
+        answer("GET", `${API}/repos/${REPO}`, ok({ default_branch: "main" }));
+        const dispatches = `${API}/repos/${REPO}/actions/workflows/pages.yml/dispatches`;
+        answer("POST", dispatches, { status: 204, body: null });
         answer(
           "GET",
           pages,
@@ -121,13 +124,17 @@ it.layer(NodeServices.layer)("Website: creating it and its own address", (it) =>
           ok({ ...waiting, https_enforced: false, https_certificate: { state: "approved" } }),
         );
 
-        const set = yield* service.setAddress("bogreolen.dk");
+        const set = yield* service.setAddress(REPO, "bogreolen.dk");
         assert.strictEqual(set._tag, "Waiting");
         const detail = "detail" in set ? set.detail : "";
         for (const ip of PAGES_A_RECORDS) assert.include(detail, ip);
-        assert.include(detail, "CNAME  www    bogreolen.github.io");
+        assert.match(detail, /CNAME +www\.bogreolen\.dk +bogreolen\.github\.io/u);
+        const rebuilt = requests.find((request) => request.url === dispatches);
+        assert.deepStrictEqual(rebuilt?.body, { ref: "main" });
 
-        assert.deepStrictEqual(yield* service.address, {
+        const other = yield* service.address("someone/else").pipe(Effect.flip);
+        assert.strictEqual(other.reason, "not-chosen");
+        assert.deepStrictEqual(yield* service.address(REPO), {
           _tag: "Secure",
           domain: "bogreolen.dk",
           url: "https://bogreolen.dk/",
@@ -170,6 +177,58 @@ it.layer(NodeServices.layer)("Website: creating it and its own address", (it) =>
           now._tag === "Building" ? now.url : null,
           "https://bogreolen.dk/2026/12/03/why-i-stopped-multitasking/",
         );
+      }),
+    ),
+  );
+
+  it.effect("gives a subdomain one CNAME record, and never the bare domain's records", () =>
+    withWebsite(({ service, answer }) =>
+      Effect.gen(function* () {
+        const pages = `${API}/repos/${REPO}/pages`;
+        answer("PUT", pages, { status: 204, body: null });
+        answer(
+          "GET",
+          pages,
+          ok({ cname: "blog.bogreolen.dk", https_certificate: { state: "new" } }),
+        );
+
+        const set = yield* service.setAddress(REPO, "blog.bogreolen.dk");
+        const detail = "detail" in set ? set.detail : "";
+        assert.match(detail, /CNAME +blog\.bogreolen\.dk +bogreolen\.github\.io/u);
+        for (const ip of PAGES_A_RECORDS) assert.notInclude(detail, ip);
+      }),
+    ),
+  );
+
+  it.effect("counts a Blog post as online once built while the new domain has no certificate", () =>
+    withWebsite(({ service, answer, requests, post, tick }) =>
+      Effect.gen(function* () {
+        answer("GET", `${CONTENTS}/glose-site.json`, ok(manifestFile(MANIFEST)));
+        answer(
+          "PUT",
+          `${CONTENTS}/${POST_PATH}`,
+          ok({ commit: { sha: "commit-1" }, content: { sha: "blob-1" } }),
+        );
+        answer(
+          "GET",
+          `${API}/repos/${REPO}/pages`,
+          ok({
+            cname: "bogreolen.dk",
+            html_url: "http://bogreolen.dk/",
+            https_certificate: { state: "authorization_pending" },
+          }),
+        );
+        answer("GET", `${API}/repos/${REPO}/actions/runs`, ok(run("completed", "success")));
+
+        yield* service.send(post());
+        yield* tick(5);
+        const done = yield* service.status.pipe(
+          Stream.filter((status) => status._tag === "Online" || status._tag === "NotOnline"),
+          Stream.runHead,
+          Effect.map(Option.getOrThrow),
+        );
+        assert.strictEqual(done._tag, "Online");
+        assert.isUndefined(requests.find((request) => request.url === POST_URL));
       }),
     ),
   );

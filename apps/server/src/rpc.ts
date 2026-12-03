@@ -153,9 +153,10 @@ const accountHandlers = ({ chatGpt, github, website }: RpcServices) =>
         Stream.runHead,
         Effect.map(Option.getOrElse((): WebsiteCreation => ({ _tag: "Idle" }))),
       ),
-    [RPC_METHODS.websiteAddress]: () => website.address,
-    [RPC_METHODS.websiteSetAddress]: ({ domain }) => website.setAddress(domain),
-    [RPC_METHODS.websiteRemoveAddress]: () => website.setAddress(null),
+    [RPC_METHODS.websiteAddress]: ({ repository }) => website.address(repository),
+    [RPC_METHODS.websiteSetAddress]: ({ repository, domain }) =>
+      website.setAddress(repository, domain),
+    [RPC_METHODS.websiteRemoveAddress]: ({ repository }) => website.setAddress(repository, null),
   }) satisfies Handlers;
 
 const sessionHandlers = ({ sessions }: RpcServices) =>

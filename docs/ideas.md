@@ -348,7 +348,12 @@ website…" and "Your own address":
 - Her own address: a second, optional card under "Your website", "Your own address". She (or Jan)
   types the domain; Glose sets it on GitHub (`PUT …/pages {cname}`) and asks `GET …/pages` every
   minute while the card shows, until the certificate is `approved`; then it sets `https_enforced`
-  and the card says "Your website is at bogreolen.dk", with "Open your website" and "Remove". The card says
+  and the card says "Your website is at bogreolen.dk", with "Open your website" and "Remove".
+  Setting or removing the address starts the website's workflow again (`workflow_dispatch`),
+  because the site's base path changes with it. Copy details names full DNS names: the bare
+  domain gets the four `A` records and `www` a `CNAME`; any other subdomain gets one `CNAME`.
+  While the new domain has no certificate, a Blog post counts as online once its build succeeds,
+  because GitHub already sends the old address to the new domain. The card says
   "waiting for the address" and that Blog posts go to the old address until the new one works (up
   to a day). She never sees DNS records: "Copy details for the person who set up the domain"
   gives the records (the four GitHub `A` records for the bare domain, a `CNAME` for `www`) and

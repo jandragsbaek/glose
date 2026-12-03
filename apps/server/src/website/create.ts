@@ -91,8 +91,10 @@ const copied = Effect.fn("Website.copied")(function* (ctx: WebsiteContext, repos
 interface Creating {
   readonly ctx: WebsiteContext;
   readonly input: CreateWebsite;
-  readonly shown: { url: string };
+  readonly shown: { url: string; made: string | null };
 }
+
+const BEFORE_COPY: ReadonlySet<CreationProblem> = new Set(["not-connected", "offline"]);
 
 const at = ({ ctx, input, shown }: Creating, step: CreationStep) =>
   SubscriptionRef.set(ctx.creation, { _tag: "Creating", name: input.name, url: shown.url, step });
@@ -123,6 +125,7 @@ const copyTemplate = Effect.fn("Website.copyTemplate")(function* (
   if (made.status === 404) return yield* notCreated("no-template", `${TEMPLATE} was not found.`);
   if (made.status === 403) return yield* notCreated("no-access");
   if (made.status !== 201) return yield* refusedWith(`copying ${TEMPLATE}`, made);
+  creating.shown.made = repository;
   return repository;
 });
 
@@ -182,7 +185,7 @@ const create = Effect.fn("Website.create")(function* (creating: Creating) {
   shown.url = yield* turnOn(creating, repository);
   const sha = yield* writeManifest(creating, repository, template);
   yield* at(creating, "building");
-  const outcome = yield* untilOnline(ctx, { repository, sha, url: shown.url });
+  const outcome = yield* untilOnline(ctx, { repository, sha, url: shown.url, probe: true });
   if (outcome.kind !== "online") return yield* notCreated(outcome.kind, outcome.detail);
   return yield* SubscriptionRef.set(ctx.creation, {
     _tag: "Created",
@@ -191,17 +194,22 @@ const create = Effect.fn("Website.create")(function* (creating: Creating) {
   });
 });
 
-const notCreatedState = (creating: Creating, error: NotCreated) =>
-  SubscriptionRef.set(creating.ctx.creation, {
+const notCreatedState = (creating: Creating, error: NotCreated) => {
+  const { made } = creating.shown;
+  const stopped = made !== null && BEFORE_COPY.has(error.problem);
+  return SubscriptionRef.set(creating.ctx.creation, {
     _tag: "NotCreated",
     name: creating.input.name,
     url: creating.shown.url,
-    problem: error.problem,
-    detail: error.detail,
+    problem: stopped ? "failed" : error.problem,
+    detail: stopped
+      ? `${made} was made on GitHub, but Glose stopped before it was set up.`
+      : error.detail,
   });
+};
 
 export const startCreating = (ctx: WebsiteContext, input: CreateWebsite) => {
-  const creating: Creating = { ctx, input, shown: { url: "" } };
+  const creating: Creating = { ctx, input, shown: { url: "", made: null } };
   const run = create(creating).pipe(Effect.catch((error) => notCreatedState(creating, error)));
   return at(creating, "copying").pipe(
     Effect.andThen(FiberHandle.run(ctx.creating, run)),

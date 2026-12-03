@@ -117,8 +117,7 @@ function Progress({
   if (creation._tag === "Creating") {
     return (
       <>
-        <p className="field__hint">{t.website.creatingAt(creation.url)}</p>
-        <CreationSteps now={creation.step} />
+        <CreatingNow creation={creation} />
         <SheetFoot>
           <button type="button" className="button button--primary" disabled>
             {t.website.creating}
@@ -268,21 +267,11 @@ function SheetStep({
   );
 }
 
-export function WebsiteCreateSheet({
-  onUseFolder,
-  onClose,
-}: {
-  readonly onUseFolder: () => void;
-  readonly onClose: () => void;
-}) {
-  const t = useT();
-  const titleId = useId();
-  const github = AsyncResult.getOrElse(useAtomValue(gitHubStatusAtom), () => null);
+export function useWebsiteCreation(): WebsiteCreation {
   const creation = AsyncResult.getOrElse(
     useAtomValue(websiteCreationAtom),
     (): WebsiteCreation => ({ _tag: "Idle" }),
   );
-  const cancel = useAtomSet(cancelGitHubAtom);
   const refreshSettings = useAtomRefresh(settingsAtom);
   const refreshCreation = useAtomRefresh(websiteCreationAtom);
   const creating = creation._tag === "Creating";
@@ -297,6 +286,36 @@ export function WebsiteCreateSheet({
   useEffect(() => {
     if (ended) refreshSettings();
   }, [ended, refreshSettings]);
+  return creation;
+}
+
+export function CreatingNow({
+  creation,
+}: {
+  readonly creation: Extract<WebsiteCreation, { _tag: "Creating" }>;
+}) {
+  const t = useT();
+  return (
+    <>
+      <p className="field__hint">{t.website.creatingAt(creation.url)}</p>
+      <CreationSteps now={creation.step} />
+    </>
+  );
+}
+
+export function WebsiteCreateSheet({
+  creation,
+  onUseFolder,
+  onClose,
+}: {
+  readonly creation: WebsiteCreation;
+  readonly onUseFolder: () => void;
+  readonly onClose: () => void;
+}) {
+  const t = useT();
+  const titleId = useId();
+  const github = AsyncResult.getOrElse(useAtomValue(gitHubStatusAtom), () => null);
+  const cancel = useAtomSet(cancelGitHubAtom);
 
   const close = () => {
     if (github?._tag === "Connecting") cancel({ payload: undefined });

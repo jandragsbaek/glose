@@ -7,6 +7,7 @@ import {
   ChooseWebsite,
   CreateWebsite,
   OwnAddress,
+  OwnAddressOf,
   SetOwnAddress,
   WebsiteCreation,
   WebsiteOnGitHub,
@@ -38,13 +39,18 @@ export const WebsiteRpcGroup = RpcGroup.make(
   }),
   Rpc.make(WEBSITE_METHODS.websiteCreate, { payload: CreateWebsite }),
   Rpc.make(WEBSITE_METHODS.websiteCreation, { success: WebsiteCreation }),
-  Rpc.make(WEBSITE_METHODS.websiteAddress, { success: OwnAddress, error: WebsiteUnavailable }),
+  Rpc.make(WEBSITE_METHODS.websiteAddress, {
+    payload: OwnAddressOf,
+    success: OwnAddress,
+    error: WebsiteUnavailable,
+  }),
   Rpc.make(WEBSITE_METHODS.websiteSetAddress, {
     payload: SetOwnAddress,
     success: OwnAddress,
     error: WebsiteUnavailable,
   }),
   Rpc.make(WEBSITE_METHODS.websiteRemoveAddress, {
+    payload: OwnAddressOf,
     success: OwnAddress,
     error: WebsiteUnavailable,
   }),

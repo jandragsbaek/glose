@@ -32,6 +32,7 @@ import {
   decodeExisting,
   decodeListed,
   filePath,
+  domainPending,
   liveAddress,
   manifestOf,
   PAGE,
@@ -71,8 +72,11 @@ export class Website extends Context.Service<
     ) => Effect.Effect<void, WebsiteUnavailable | PublicationExists | StorageError>;
     readonly creation: Stream.Stream<WebsiteCreation>;
     readonly create: (input: CreateWebsite) => Effect.Effect<void>;
-    readonly address: Effect.Effect<OwnAddress, WebsiteUnavailable>;
-    readonly setAddress: (domain: string | null) => Effect.Effect<OwnAddress, WebsiteUnavailable>;
+    readonly address: (repository: string) => Effect.Effect<OwnAddress, WebsiteUnavailable>;
+    readonly setAddress: (
+      repository: string,
+      domain: string | null,
+    ) => Effect.Effect<OwnAddress, WebsiteUnavailable>;
   }
 >()("glose/website/Website") {}
 
@@ -201,6 +205,7 @@ interface Watched {
   readonly sha: string;
   readonly post: SitePost;
   readonly record: PublicationRecord;
+  readonly probe: boolean;
 }
 
 const watch = Effect.fn("Website.watch")(function* (ctx: WebsiteContext, watched: Watched) {
@@ -209,6 +214,7 @@ const watch = Effect.fn("Website.watch")(function* (ctx: WebsiteContext, watched
     repository: watched.repository,
     sha: watched.sha,
     url: dispatch.url,
+    probe: watched.probe,
   });
   if (outcome.kind !== "online") {
     yield* SubscriptionRef.set(ctx.status, {
@@ -230,7 +236,8 @@ const send = Effect.fn("Website.send")(function* (ctx: WebsiteContext, post: Sit
   if (site === null) return yield* unavailable("not-chosen");
   const { repository } = site;
   const written = yield* manifestOf(ctx, repository);
-  const live = liveAddress(yield* pagesOf(ctx, repository).pipe(Effect.orElseSucceed(() => null)));
+  const pages = yield* pagesOf(ctx, repository).pipe(Effect.orElseSucceed(() => null));
+  const live = liveAddress(pages);
   const manifest = live === null ? written : { ...written, url: live };
   if (manifest.url !== site.url) {
     yield* ctx.settings.setSiteGitHub({ ...site, url: manifest.url }).pipe(Effect.ignore);
@@ -250,7 +257,7 @@ const send = Effect.fn("Website.send")(function* (ctx: WebsiteContext, post: Sit
   const record: PublicationRecord = { date: post.date, file, url: dispatch.url };
   return yield* FiberHandle.run(
     ctx.watch,
-    watch(ctx, { dispatch, repository, sha, post, record }),
+    watch(ctx, { dispatch, repository, sha, post, record, probe: !domainPending(pages) }),
   ).pipe(Effect.asVoid);
 });
 
@@ -272,8 +279,8 @@ export const make = Effect.gen(function* () {
     send: (post) => send(ctx, post),
     creation: SubscriptionRef.changes(ctx.creation),
     create: (input) => startCreating(ctx, input),
-    address: address(ctx),
-    setAddress: (domain) => setAddress(ctx, domain),
+    address: (repository) => address(ctx, repository),
+    setAddress: (repository, domain) => setAddress(ctx, repository, domain),
   });
 });
 

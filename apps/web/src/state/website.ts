@@ -31,9 +31,13 @@ export const createWebsiteAtom = GloseClient.mutation(RPC_METHODS.websiteCreate)
 
 export const ADDRESS_KEYS = ["website-address"] as const;
 
-export const websiteAddressAtom = GloseClient.query(RPC_METHODS.websiteAddress, undefined, {
-  reactivityKeys: ADDRESS_KEYS,
-});
+export const websiteAddressAtom = Atom.family((repository: string) =>
+  GloseClient.query(
+    RPC_METHODS.websiteAddress,
+    { repository },
+    { reactivityKeys: [...ADDRESS_KEYS, repository] },
+  ),
+);
 
 export const setAddressAtom = GloseClient.mutation(RPC_METHODS.websiteSetAddress);
 

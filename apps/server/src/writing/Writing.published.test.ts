@@ -211,7 +211,7 @@ it.layer(NodeServices.layer)("Writing publications", (it) => {
           send: (post) => Effect.sync(() => void sent.push(post)),
           creation: Stream.empty,
           create: () => Effect.die("not created here"),
-          address: Effect.die("no address here"),
+          address: () => Effect.die("no address here"),
           setAddress: () => Effect.die("no address here"),
         });
         yield* TestClock.setTime(new Date(2026, 11, 3, 9, 30).getTime());
@@ -265,7 +265,7 @@ it.layer(NodeServices.layer)("Writing publications", (it) => {
         send: (post) => Effect.sync(() => void sent.push(post)),
         creation: Stream.empty,
         create: () => Effect.die("not created here"),
-        address: Effect.die("no address here"),
+        address: () => Effect.die("no address here"),
         setAddress: () => Effect.die("no address here"),
       });
       yield* Effect.gen(function* () {

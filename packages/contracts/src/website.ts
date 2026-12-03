@@ -97,7 +97,10 @@ export const DomainName = Schema.String.pipe(
   Schema.check(Schema.makeFilter((value: string) => domainOf(value) === value)),
 );
 
-export const SetOwnAddress = Schema.Struct({ domain: DomainName });
+export const OwnAddressOf = Schema.Struct({ repository: Schema.String });
+export type OwnAddressOf = typeof OwnAddressOf.Type;
+
+export const SetOwnAddress = Schema.Struct({ repository: Schema.String, domain: DomainName });
 export type SetOwnAddress = typeof SetOwnAddress.Type;
 
 export const OwnAddress = Schema.Union([

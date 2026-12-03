@@ -24,8 +24,10 @@ import { CopyDetails } from "./WebsiteStatus.tsx";
 const RECHECK_MS = 60_000;
 
 function AddressForm({
+  repository,
   onProblem,
 }: {
+  readonly repository: string;
   readonly onProblem: (reason: WebsiteUnavailableReason | null) => void;
 }) {
   const t = useT();
@@ -43,7 +45,7 @@ function AddressForm({
     if (domain === null) return;
     setBusy(true);
     onProblem(null);
-    const exit = await set({ payload: { domain }, reactivityKeys: ADDRESS_KEYS });
+    const exit = await set({ payload: { repository, domain }, reactivityKeys: ADDRESS_KEYS });
     setBusy(false);
     if (!Exit.isSuccess(exit)) onProblem(websiteFailureOf(exit));
   };
@@ -90,7 +92,10 @@ function AddressNow({
   const remove = useAtomSet(removeAddressAtom, { mode: "promiseExit" });
   const removeIt = async () => {
     onProblem(null);
-    const exit = await remove({ payload: undefined, reactivityKeys: ADDRESS_KEYS });
+    const exit = await remove({
+      payload: { repository: website.repository },
+      reactivityKeys: ADDRESS_KEYS,
+    });
     if (!Exit.isSuccess(exit)) onProblem(websiteFailureOf(exit));
   };
   const removeButton = (
@@ -99,7 +104,9 @@ function AddressNow({
     </button>
   );
 
-  if (address._tag === "None") return <AddressForm onProblem={onProblem} />;
+  if (address._tag === "None") {
+    return <AddressForm repository={website.repository} onProblem={onProblem} />;
+  }
   if (address._tag === "Waiting") {
     return (
       <>
@@ -168,8 +175,8 @@ function AddressResult({
 
 export function OwnAddressPanel({ website }: { readonly website: WebsiteOnGitHub }) {
   const t = useT();
-  const result = useAtomValue(websiteAddressAtom);
-  const refresh = useAtomRefresh(websiteAddressAtom);
+  const result = useAtomValue(websiteAddressAtom(website.repository));
+  const refresh = useAtomRefresh(websiteAddressAtom(website.repository));
   const [problem, setProblem] = useState<WebsiteUnavailableReason | null>(null);
   const waiting = AsyncResult.isSuccess(result) && result.value._tag === "Waiting";
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- a timer that asks GitHub again while the new address waits for its certificate

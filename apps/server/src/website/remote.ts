@@ -176,11 +176,12 @@ export interface Commit {
   readonly repository: string;
   readonly sha: string;
   readonly url: string;
+  readonly probe: boolean;
 }
 
 export const untilOnline = Effect.fn("Website.untilOnline")(function* (
   ctx: WebsiteContext,
-  { repository, sha, url }: Commit,
+  { repository, sha, url, probe }: Commit,
 ) {
   const start = yield* Clock.currentTimeMillis;
   const since = Effect.map(Clock.currentTimeMillis, (now) => Duration.millis(now - start));
@@ -198,7 +199,7 @@ export const untilOnline = Effect.fn("Website.untilOnline")(function* (
         (noRuns && Duration.isGreaterThanOrEqualTo(yield* since, NO_RUN_GRACE));
       if (!built) continue;
     }
-    if (yield* answers(ctx, url)) return { kind: "online" } satisfies Outcome;
+    if (!probe || (yield* answers(ctx, url))) return { kind: "online" } satisfies Outcome;
   }
   return { kind: "timed-out", detail: timedOutDetail(url, sha, built) } satisfies Outcome;
 });
@@ -215,6 +216,9 @@ export const pagesOf = Effect.fn("Website.pages")(function* (
 });
 
 export const isSecure = (pages: Pages) => pages.https_certificate?.state === "approved";
+
+export const domainPending = (pages: Pages | null) =>
+  pages !== null && (pages.cname ?? null) !== null && !isSecure(pages);
 
 export const liveAddress = (pages: Pages | null): string | null => {
   const html = pages?.html_url ?? null;
