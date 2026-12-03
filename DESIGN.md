@@ -2216,8 +2216,12 @@ Reference's gloss in the right margin beside its line, and the AI review's flags
   Beside the Desk), then in Write "Cite a Note"
   (secondary with a Key Cap, ⌘K or Ctrl+K) and "Ask the AI to check" (quiet); in Preview the post's
   path in Courier 12px Mute and "Write to site" (primary; "Choose your site" until a site folder is
-  set). When the two do not fit on one row, the second drops under the first as one row. A
-  one-line note under the bar reports the AI review or the Publication.
+  set), with "Published elsewhere…" (quiet) before them while the piece is not published. A post
+  marked as published elsewhere shows, in their place, a 16px Verdigris check and "Published 28
+  Nov" in 600 14px, and "Open on website" (secondary, External Link icon) when it has an address.
+  When the two do not fit on one row, the second drops under the first as one row. A one-line
+  note under the bar reports the AI review or the Publication; for a post published elsewhere it
+  says so in Write and Preview, with "Remove publish mark" as a link button.
 - **Leaf:** the title as a borderless 700 30px field over a Strong Hairline (Lapis on focus,
   Rubric with the field error when taken), a meta line in Mute 13px with the type, words,
   References and, when there are any, Web links on the left and the format keys on the right
@@ -2467,9 +2471,13 @@ outside or Esc closes it.
 
 ### Writing Sheets
 
-Two sheets on the Sheet pattern. **Your Bridgetown site:** a sentence, the Site folder field with
+Four sheets on the Sheet pattern. **Your Bridgetown site:** a sentence, the Site folder field with
 its hint and the field error line, "Use this folder" (primary) and Cancel. **Replace the post in
-your site?:** what is lost, "Replace it" (secondary) and "Keep it" (quiet, focused).
+your site?:** what is lost, "Replace it" (secondary) and "Keep it" (quiet, focused). **Published
+elsewhere:** a sentence, the date published (a date field, today) and the web address
+(optional), each with its hint and field error line, "Mark as published" (primary) and Cancel.
+**Remove the publish mark?:** that the post on the site stays, "Remove the mark" (secondary) and
+"Keep it" (quiet, focused).
 
 ### Key Cap
 

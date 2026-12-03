@@ -16,3 +16,4 @@ export const dayDate = new Intl.DateTimeFormat("en-GB", {
   month: "short",
   year: "numeric",
 });
+export const dayMonth = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });

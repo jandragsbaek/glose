@@ -6,7 +6,7 @@ import type {
   WritingProjectType,
 } from "@glose/contracts";
 import type { PencilGroup, PencilRule } from "../../domain/pencil.ts";
-import { numbers, count, list, shortDate, longDate } from "./format.ts";
+import { numbers, count, list, shortDate, longDate, dayMonth } from "./format.ts";
 
 export type FormatKeys = {
   readonly bold: string;
@@ -209,6 +209,27 @@ export const writingMessages = {
     replace: "Replace it",
     keep: "Keep it",
     publishFailed: "Glose could not write the post. Try again.",
+    publishedElsewhere: "Published elsewhere…",
+    markTitle: "Published elsewhere",
+    markBody:
+      "Did the post reach your site another way? Mark it as published here. Glose does not write to your site.",
+    markDate: "Date published",
+    markDateHint: "The date your site shows.",
+    markDateError: "Type the date the post was published.",
+    markUrl: "Web address",
+    markUrlHint: "Lets you open the post from Glose.",
+    markUrlError: "Type a web address, such as example.com/my-post.",
+    markSave: "Mark as published",
+    markFailed: "Glose could not save the mark. Try again.",
+    openPost: "Open on website",
+    publishedElsewhereNote: (date: Date) =>
+      `Published elsewhere on ${dayMonth.format(date)}. Changes here do not change the post on your site.`,
+    removeMark: "Remove publish mark",
+    clearTitle: "Remove the publish mark?",
+    clearBody:
+      "Glose shows this piece as not published again. The post on your site stays as it is.",
+    clearConfirm: "Remove the mark",
+    clearFailed: "Glose could not remove the mark. Try again.",
     focus: "Focus",
     focusTitle: "Hide everything but your text",
     leaveFocus: "Leave Focus",

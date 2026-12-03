@@ -1,98 +1,18 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { localDay, type WritingProjectFields } from "@glose/contracts";
+import { localDay } from "@glose/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as TestClock from "effect/testing/TestClock";
 
-import * as ServerConfig from "../config.ts";
 import * as Graph from "../vault/Graph.ts";
-import * as Server from "../server.ts";
-import * as Settings from "../settings/Settings.ts";
-import { writeCredentials } from "../testkit/credentials.ts";
-import { makeDirs } from "../testkit/services.ts";
-import { type Answer, FAKE_OPENAI, makeFakeOpenAi } from "../testkit/openai.ts";
+import { type Answer, FAKE_OPENAI } from "../testkit/openai.ts";
+import { NOTE, POST, setUp } from "../testkit/writing.ts";
 import { Writing } from "./Writing.ts";
 
 const EPOCH_DAY = localDay(0);
 const DAY = 24 * 60 * 60 * 1000;
-
-const NEWPORT = [
-  "---",
-  "glose: source",
-  "author-family: Newport",
-  "author-given: Cal",
-  "title: Deep Work",
-  "first-published: 2016",
-  "publisher: Grand Central Publishing",
-  "---",
-  "",
-].join("\n");
-
-const NOTE = "Busyness is a proxy for productivity";
-
-const POST: WritingProjectFields = {
-  title: "A busy day is not a productive day",
-  type: "blog-post",
-  language: "en",
-  referenceForm: "footnotes",
-  citationStyle: "chicago",
-  body: `Newport has a name for this.[[${NOTE}]]{p. 64}`,
-  tries: [],
-};
-
-const signIn = (dirs: { readonly dataDir: string }) =>
-  writeCredentials(dirs, {
-    hostId: "urn:uuid:host-1",
-    active: "user-1",
-    accounts: [
-      {
-        subject: "user-1",
-        email: "writer@example.com",
-        clientId: "oaiapp_1",
-        tokens: {
-          idToken: "id-1",
-          accessToken: "access-1",
-          refreshToken: "refresh-1",
-          expiresAt: 4_000_000_000_000,
-          scopes: ["chatgpt.tokens.use.direct"],
-        },
-        planNoticeSeen: true,
-      },
-    ],
-  });
-
-const setUp = (signedIn = false) =>
-  Effect.gen(function* () {
-    const dirs = yield* makeDirs;
-    if (signedIn) yield* signIn(dirs);
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const fake = yield* makeFakeOpenAi;
-    const vaultFolder = path.join(dirs.homeDir, "Glose");
-    const site = path.join(dirs.homeDir, "blog");
-    yield* fs.makeDirectory(path.join(site, "src"), { recursive: true });
-    const layer = Server.layerApp.pipe(
-      Layer.provide(fake.layer),
-      Layer.provide(NodeServices.layer),
-      Layer.provide(ServerConfig.layerTest(dirs)),
-    );
-    yield* Effect.gen(function* () {
-      yield* (yield* Settings.Settings).completeSetup({
-        language: "en",
-        vaultFolder,
-        action: "create",
-      });
-      yield* fs.writeFileString(path.join(vaultFolder, "Newport 2016 Deep Work.md"), NEWPORT);
-      yield* fs.writeFileString(
-        path.join(vaultFolder, `${NOTE}.md`),
-        `---\nglose: note\nsource: "[[Newport 2016 Deep Work]]"\npage: "64"\n---\n\nBusyness stands in for productivity.\n`,
-      );
-    }).pipe(Effect.provide(layer));
-    return { dirs, fake, vaultFolder, site, layer };
-  });
 
 it.layer(NodeServices.layer)("Writing", (it) => {
   it.effect("keeps a Writing project as Markdown in the Writing folder, outside the Graph", () =>
@@ -170,64 +90,6 @@ it.layer(NodeServices.layer)("Writing", (it) => {
           ]);
         }).pipe(Effect.provide(layer));
       }).pipe(Effect.scoped),
-  );
-
-  it.effect("publishes a Blog post into the Bridgetown site and asks before replacing it", () =>
-    Effect.gen(function* () {
-      const { site, layer } = yield* setUp();
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      yield* TestClock.setTime(new Date(2026, 10, 13, 9, 30).getTime());
-      yield* Effect.gen(function* () {
-        const writing = yield* Writing;
-        const settings = yield* Settings.Settings;
-        const post = yield* writing.create(POST);
-
-        const notSet = yield* writing.publish({ id: post.id, replace: false }).pipe(Effect.flip);
-        assert.strictEqual(notSet._tag, "SiteFolderNotSet");
-        const notBridgetown = yield* settings
-          .setSiteFolder(path.join(site, "src"))
-          .pipe(Effect.flip);
-        assert.deepStrictEqual(
-          [notBridgetown._tag, "reason" in notBridgetown ? notBridgetown.reason : null],
-          ["SiteFolderUnavailable", "not-bridgetown"],
-        );
-        yield* settings.setSiteFolder(site);
-
-        const record = yield* writing.publish({ id: post.id, replace: false });
-        const file = path.join(
-          site,
-          "src",
-          "_posts",
-          "2026-11-13-a-busy-day-is-not-a-productive-day.md",
-        );
-        assert.deepStrictEqual(record, { date: "2026-11-13", file });
-        assert.strictEqual(
-          yield* fs.readFileString(file),
-          [
-            "---",
-            "layout: post",
-            'title: "A busy day is not a productive day"',
-            "date: 2026-11-13",
-            "---",
-            "",
-            "Newport has a name for this.[^1]",
-            "",
-            "[^1]: Cal Newport, *Deep Work* (Grand Central Publishing, 2016), 64.",
-            "",
-          ].join("\n"),
-        );
-        assert.deepStrictEqual((yield* writing.get(post.id)).published, record);
-
-        yield* TestClock.adjust("1 day");
-        const exists = yield* writing.publish({ id: post.id, replace: false }).pipe(Effect.flip);
-        assert.deepStrictEqual(
-          [exists._tag, "file" in exists ? exists.file : null],
-          ["PublicationExists", file],
-        );
-        assert.deepStrictEqual(yield* writing.publish({ id: post.id, replace: true }), record);
-      }).pipe(Effect.provide(layer));
-    }).pipe(Effect.scoped),
   );
 
   it.effect("keeps the AI's review to what the app can show", () =>

@@ -1,4 +1,4 @@
-import { numbers, count, list, shortDate, longDate } from "./format.ts";
+import { numbers, count, list, shortDate, longDate, dayMonth } from "./format.ts";
 import type { Messages } from "../en.ts";
 import type { FormatKeys } from "../en/writing.ts";
 
@@ -198,6 +198,27 @@ export const writingMessages: Pick<Messages, "writing"> = {
     replace: "Erstat det",
     keep: "Behold det",
     publishFailed: "Glose kunne ikke skrive indlægget. Prøv igen.",
+    publishedElsewhere: "Udgivet et andet sted…",
+    markTitle: "Udgivet et andet sted",
+    markBody:
+      "Kom indlægget på dit websted på en anden måde? Markér det som udgivet her. Glose skriver ikke til dit websted.",
+    markDate: "Udgivelsesdato",
+    markDateHint: "Datoen, som dit websted viser.",
+    markDateError: "Skriv datoen, hvor indlægget blev udgivet.",
+    markUrl: "Webadresse",
+    markUrlHint: "Så kan du åbne indlægget fra Glose.",
+    markUrlError: "Skriv en webadresse, fx example.com/mit-indlaeg.",
+    markSave: "Markér som udgivet",
+    markFailed: "Glose kunne ikke gemme markeringen. Prøv igen.",
+    openPost: "Åbn på webstedet",
+    publishedElsewhereNote: (date: Date) =>
+      `Udgivet et andet sted den ${dayMonth.format(date)}. Ændringer her ændrer ikke indlægget på dit websted.`,
+    removeMark: "Fjern udgivelsesmærket",
+    clearTitle: "Fjern udgivelsesmærket?",
+    clearBody:
+      "Glose viser igen teksten som ikke udgivet. Indlægget på dit websted forbliver, som det er.",
+    clearConfirm: "Fjern mærket",
+    clearFailed: "Glose kunne ikke fjerne mærket. Prøv igen.",
     focus: "Fokus",
     focusTitle: "Skjul alt undtagen din tekst",
     leaveFocus: "Forlad Fokus",

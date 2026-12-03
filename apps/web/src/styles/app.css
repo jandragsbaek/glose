@@ -6742,6 +6742,22 @@ textarea.properties__input {
   font-size: 13px;
 }
 
+.desk-bar__published {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.desk-bar__published-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--verdigris);
+  stroke-width: 1.8;
+}
+
 .desk-bar__path {
   max-width: 34ch;
   overflow: hidden;

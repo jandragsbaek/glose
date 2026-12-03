@@ -19,3 +19,5 @@ export const reviewWritingAtom = GloseClient.mutation(RPC_METHODS.writingReview)
 export const tryWordsAtom = GloseClient.mutation(RPC_METHODS.writingTryWords);
 export const publishWritingAtom = GloseClient.mutation(RPC_METHODS.writingPublish);
 export const setSiteFolderAtom = GloseClient.mutation(RPC_METHODS.settingsSetSiteFolder);
+export const markPublishedAtom = GloseClient.mutation(RPC_METHODS.writingMarkPublished);
+export const clearPublishedAtom = GloseClient.mutation(RPC_METHODS.writingClearPublished);
