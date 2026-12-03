@@ -213,8 +213,7 @@ const write = Effect.fn("Writing.write")(function* (
   return written.value;
 });
 
-const get = Effect.fn("Writing.get")(function* (deps: WritingDeps, id: string) {
-  const folder = yield* deps.writingFolder;
+const getIn = Effect.fn("Writing.getIn")(function* (deps: WritingDeps, folder: string, id: string) {
   const notFound = new WritingProjectNotFound({ id });
   if (!isFileName(id)) return yield* notFound;
   if (!(yield* deps.fs.exists(fileOf(deps, folder, id)).pipe(Effect.mapError(storageError)))) {
@@ -226,6 +225,9 @@ const get = Effect.fn("Writing.get")(function* (deps: WritingDeps, id: string) {
     onSome: Effect.succeed,
   });
 });
+
+const get = (deps: WritingDeps, id: string) =>
+  deps.writingFolder.pipe(Effect.flatMap((folder) => getIn(deps, folder, id)));
 
 const freeName = Effect.fn("Writing.freeName")(function* (
   deps: WritingDeps,
@@ -357,12 +359,10 @@ const recordOnline = (deps: WritingDeps, { folder, id, record }: Sent) =>
 
 const sendToWebsite = Effect.fn("Writing.sendToWebsite")(function* (
   deps: WritingDeps,
-  project: WritingProject,
-  replace: boolean,
+  { folder, project, replace }: { folder: string; project: WritingProject; replace: boolean },
 ) {
   const date = project.published?.date ?? localDay(yield* Clock.currentTimeMillis);
   const references = yield* resolve(deps, project.body);
-  const folder = yield* deps.writingFolder;
   yield* deps.website.send({
     id: project.id,
     title: project.title,
@@ -379,7 +379,8 @@ const publish = Effect.fn("Writing.publish")(function* (
   deps: WritingDeps,
   { id, replace }: PublishInput,
 ) {
-  const project = yield* get(deps, id);
+  const folder = yield* deps.writingFolder;
+  const project = yield* getIn(deps, folder, id);
   if (project.type !== "blog-post") {
     return yield* new PublicationNotReady({ type: project.type });
   }
@@ -388,7 +389,7 @@ const publish = Effect.fn("Writing.publish")(function* (
   }
   const { siteFolder, siteGitHub } = (yield* deps.settings.get).settings;
   if (siteGitHub !== undefined && siteGitHub !== null) {
-    return yield* sendToWebsite(deps, project, replace);
+    return yield* sendToWebsite(deps, { folder, project, replace });
   }
   if (siteFolder === undefined || siteFolder === null) return yield* new SiteFolderNotSet();
   return yield* writeToFolder(deps, project, { siteFolder, replace });
