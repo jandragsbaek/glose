@@ -14,6 +14,9 @@ import * as Recall from "./Recall.ts";
 const decodeReviewLine = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ card: Schema.String })),
 );
+const decodeRating = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ rating: Schema.String })),
+);
 
 const NOTE = "Retrieval practice strengthens memory";
 const MINUTE = 60_000;
@@ -92,6 +95,35 @@ it.layer(NodeServices.layer)("Recall", (it) => {
         assert.strictEqual(done.next, null);
         assert.deepStrictEqual(done.counts, { new: 0, learning: 0, review: 0 });
         assert.strictEqual(done.nextLearningDue, null);
+      }),
+    ),
+  );
+
+  it.effect("takes the last Review back out of the log, so its Card is new again", () =>
+    withVault(({ cards, recall, computerId, read }) =>
+      Effect.gen(function* () {
+        const card = yield* makeCard(cards, "What strengthens memory?");
+        yield* recall.review({ file: card.file, rating: "good", answerMs: 4200 });
+        yield* TestClock.adjust(MINUTE);
+        const second = yield* recall.review({ file: card.file, rating: "again", answerMs: 900 });
+        assert.deepStrictEqual(second, { card: card.id ?? "", at: NOON + MINUTE });
+
+        yield* recall.undo(second);
+        const log = yield* read(`.glose/recall/reviews/${computerId}/2026-11.jsonl`);
+        assert.deepStrictEqual(
+          log
+            .trim()
+            .split("\n")
+            .map((line) => decodeRating(line).rating),
+          ["good"],
+        );
+        const queue = yield* recall.queue;
+        assert.strictEqual(queue.next?.state, "learning");
+        assert.isAbove(queue.next?.due.good ?? 0, NOON + DAY);
+
+        yield* recall.undo({ card: card.id ?? "", at: NOON });
+        assert.strictEqual(yield* read(`.glose/recall/reviews/${computerId}/2026-11.jsonl`), "");
+        assert.strictEqual((yield* recall.queue).next?.state, "new");
       }),
     ),
   );

@@ -128,8 +128,8 @@ Decided, the Sources page (November 2026):
 - A Source file holds `added` (a date, `2026-11-13`), written when Glose creates the Source. A
   Source without it counts from the file's creation time, else its last change; Glose writes that
   date into the file the next time it saves the Source.
-- Not yet: a Kind (book, article, lesson, video) column and filter. Articles and Course lessons
-  exist now (see "Decided, Articles and Course lessons").
+- The register has a Kind column (Book, Article, Course lesson, Video) and a Kind filter beside
+  the Reading step filter (December 2026).
 
 ## Writing projects
 
@@ -699,8 +699,12 @@ Decided, the Review queue (November 2026):
   After Recalled it asks "How did it go?" with With effort (Hard), Normal (Good) and At once
   (Easy), and Back. Each button that rates shows when the Card would come back. The log and FSRS
   keep Anki's names: `again`, `hard`, `good`, `easy`. The price is one more click per Review.
-- Not yet: undo of the last Review, leeches (Cards forgotten often), fitting
-  FSRS parameters to the log, retention numbers, and the order new Cards start in.
+- Undo the last Review (December 2026): after a rating, the Review screen's bar shows "Undo the
+  last Review" (Ctrl+Z, ⌘Z on a Mac). It takes that Review's line out of this computer's log, so
+  the Card is scheduled as if it was never rated and comes back in the queue. One step only, and
+  only for a Review made on this visit to the screen; a wrong click is not worth keeping.
+- Not yet: leeches (Cards forgotten often), fitting FSRS parameters to the log, retention
+  numbers, and the order new Cards start in.
 
 ## Probe and Review
 
@@ -1470,7 +1474,7 @@ the Person) and chose that a Person is written like a Note, with the Link tools 
   publisher, and a paragraph as "para. 8" (APA, Harvard) or "par. 8" (Chicago). A missing journal,
   site or course warns, as a missing publisher does for a book.
 - Not yet: PDF, copying a course's images (an image the file names but Glose did not copy shows as a
-  line saying so), the Kind column on the Sources page, Cards from Passages, and editing the text.
+  line saying so), Cards from Passages, and editing the text.
 
 ## Decided, a simpler Add Source (November 2026)
 
@@ -1681,9 +1685,10 @@ Sheet keeps the book's Reading Stage, adds one new mark to the Markdown, and nee
 - Dictation: the ChatGPT plan route does not allow the transcription API ("Audio/video input, the
   Files upload API, and the transcription API are not supported by this flow", OpenAI's preview
   limitations, November 2026). So the user dictates with the computer's own dictation (macOS
-  dictation, Windows voice typing with Windows + H), which writes into the Reasoning box. An
-  in-app recorder needs another transcriber (a local model, or an API key) and is not decided.
-- Not yet: reading a finished Probe again from the step bar, and an in-app recorder.
+  dictation, Windows voice typing with Windows + H), which writes into the Reasoning box.
+- Cut (December 2026): an in-app recorder. It needs another transcriber (a local model, or an API
+  key), and the computer's own dictation already does the work.
+- Not yet: reading a finished Probe again from the step bar.
 
 ## Decided, Probe question forms and talk (November 2026)
 
@@ -2009,13 +2014,8 @@ Taken from learnharness: the user thinks out loud, by typing or by dictation, an
 
 - What is the source of a note that holds the user's own idea, or that combines several notes?
   (Partly answered: a new Note from blank may rest on a kept web page, or have no Source yet.)
-- Is the exact location (page number, timestamp) required on every note, or only when the note is
-  cited? For now a Note's page is optional.
-- Does each user have a separate Vault and separate records?
-- Which reference system does the university require?
-- How does the tool check that a quote matches the source when it does not have the full text of the book?
 - Beyond the Blog post help decided above (Notes to cite, flags, quote and page checks, closing questions), may the AI suggest other words or point at weak sentences?
-- When a note changes, what happens to the cards made from it?
-- Does the AI see the book text, or only the user's free text plus what the model already knows?
+- When a note changes, what happens to the cards made from it? (Partly answered: its Cards'
+  Checks run again; see "Decided, Card Checks".)
 - What exactly are the richer note types (author, work, period, concept)? (Partly answered: a
   Person; see "Decided, a Person".)

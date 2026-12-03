@@ -87,3 +87,9 @@ export const RecordReview = Schema.Struct({
   answerMs: Schema.Int.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0))),
 });
 export type RecordReview = typeof RecordReview.Type;
+
+export const RecordedReview = Schema.Struct({
+  card: Schema.String,
+  at: Schema.Number,
+});
+export type RecordedReview = typeof RecordedReview.Type;

@@ -16,7 +16,9 @@ import {
 import { useT } from "../i18n/I18n.tsx";
 import { RECALL_KEYS, recordReviewAtom, reviewQueueAtom } from "../state/recall.ts";
 import { AiText } from "./NoteText.tsx";
+import { Key } from "./Key.tsx";
 import { Flourish, Notice, SkeletonPanel, StorageProblem } from "./ui.tsx";
+import { isUndoKey, type ReviewReceipt, UndoButton, useUndoReview } from "./ReviewUndo.tsx";
 
 const leftToday = (counts: ReviewQueue["counts"]) => counts.new + counts.learning + counts.review;
 
@@ -83,16 +85,22 @@ export function ReviewScreen() {
   const t = useT();
   const navigate = useNavigate();
   const queue = useAtomValue(reviewQueueAtom);
+  const undo = useUndoReview();
   const stop = () => void navigate({ to: "/recall" });
 
-  // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- a key listener, not state: Esc leaves the Review from anywhere on the screen.
+  // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- a key listener, not state: Esc leaves the Review and Ctrl+Z (⌘Z) undoes the last one, from anywhere on the screen.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) stop();
+      if (event.defaultPrevented) return;
+      if (event.key === "Escape") stop();
+      else if (isUndoKey(event) && undo.canUndo) {
+        event.preventDefault();
+        void undo.undo();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [stop]);
+  }, [stop, undo]);
 
   const value = AsyncResult.isSuccess(queue) ? queue.value : null;
   const left = value === null ? 0 : leftToday(value.counts);
@@ -108,20 +116,28 @@ export function ReviewScreen() {
             </>
           )}
         </p>
-        {value !== null && value.next === null ? null : (
-          <button type="button" className="button" aria-keyshortcuts="Escape" onClick={stop}>
-            {t.review.stop} <Key>{t.review.keys.escape}</Key>
-          </button>
-        )}
+        <div className="review__actions">
+          <UndoButton undo={undo} />
+          {value !== null && value.next === null ? null : (
+            <button type="button" className="button" aria-keyshortcuts="Escape" onClick={stop}>
+              {t.review.stop} <Key>{t.review.keys.escape}</Key>
+            </button>
+          )}
+        </div>
       </header>
       <main className="review__desk">
-        <Desk />
+        {undo.failed ? (
+          <Notice tone="error">
+            <p>{t.review.undoFailed}</p>
+          </Notice>
+        ) : null}
+        <Desk receipt={undo} />
       </main>
     </div>
   );
 }
 
-function Desk() {
+function Desk({ receipt }: { readonly receipt: ReviewReceipt }) {
   const t = useT();
   const queue = useAtomValue(reviewQueueAtom);
   const refresh = useAtomRefresh(reviewQueueAtom);
@@ -153,6 +169,7 @@ function Desk() {
             item={value.next}
             now={value.now}
             edges={Math.min(MAX_EDGES, leftToday(value.counts) - 1)}
+            receipt={receipt}
           />
         </div>
       ),
@@ -174,14 +191,6 @@ function Edges({ count }: { readonly count: number }) {
   );
 }
 
-function Key({ children }: { readonly children: ReactNode }) {
-  return (
-    <kbd className="key" aria-hidden="true">
-      {children}
-    </kbd>
-  );
-}
-
 type Step = "question" | "answer" | "recalled";
 
 type Action = "show" | "recalled" | "back" | Rating;
@@ -194,7 +203,7 @@ const KEYS: Record<Step, Readonly<Record<string, Action>>> = {
   recalled: { "1": "hard", "2": "good", "3": "easy", Backspace: "back" },
 };
 
-function useRecordReview(file: ReviewCard["card"]["file"]) {
+function useRecordReview(file: ReviewCard["card"]["file"], receipt: ReviewReceipt) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const record = useAtomSet(recordReviewAtom, { mode: "promiseExit" });
@@ -208,6 +217,7 @@ function useRecordReview(file: ReviewCard["card"]["file"]) {
   const rate = async (rating: Rating) => {
     setBusy(true);
     setFailed(false);
+    receipt.rating();
     const exit = await record({
       payload: {
         file,
@@ -216,6 +226,7 @@ function useRecordReview(file: ReviewCard["card"]["file"]) {
       },
       reactivityKeys: RECALL_KEYS.queue,
     });
+    receipt.settled(Exit.isFailure(exit) ? null : exit.value);
     if (Exit.isFailure(exit)) {
       setBusy(false);
       setFailed(true);
@@ -397,15 +408,18 @@ function Leaf({
   item,
   now,
   edges,
+  receipt,
 }: {
   readonly item: ReviewCard;
   readonly now: number;
   readonly edges: number;
+  readonly receipt: ReviewReceipt;
 }) {
   const t = useT();
   const { card } = item;
   const [step, setStep] = useState<Step>("question");
-  const { busy, failed, rate } = useRecordReview(card.file);
+  const { busy: recording, failed, rate } = useRecordReview(card.file, receipt);
+  const busy = recording || receipt.busy;
   const promptId = useId();
   const questionRef = useRef<HTMLHeadingElement>(null);
   const promptRef = useRef<HTMLParagraphElement>(null);
@@ -426,7 +440,7 @@ function Leaf({
 
   return (
     <>
-      <div className={busy ? "review__pile review__pile--leaving" : "review__pile"}>
+      <div className={recording ? "review__pile review__pile--leaving" : "review__pile"}>
         <LeafCard item={item} step={step} questionRef={questionRef} />
         <Edges count={edges} />
       </div>

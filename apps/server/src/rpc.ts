@@ -202,6 +202,7 @@ const recallHandlers = ({ passages, cards, checks, recall }: RpcServices) =>
     [RPC_METHODS.cardsDelete]: ({ file }) => cards.remove(file),
     [RPC_METHODS.recallQueue]: () => recall.queue,
     [RPC_METHODS.recallReview]: (input) => recall.review(input),
+    [RPC_METHODS.recallUndoReview]: (input) => recall.undo(input),
   }) satisfies Handlers;
 
 const writingHandlers = ({ versions, writing }: RpcServices) =>

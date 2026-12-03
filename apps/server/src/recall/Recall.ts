@@ -2,6 +2,7 @@ import {
   type Card,
   CardNotFound,
   VaultFolderNotSet,
+  type RecordedReview,
   type RecordReview,
   recallSettings,
   type ReviewQueue,
@@ -17,6 +18,7 @@ import * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
 
 import * as Cards from "../cards/Cards.ts";
+import { writeFileAtomic } from "../storage.ts";
 import * as VaultFolder from "../vault/VaultFolder.ts";
 import * as Settings from "../settings/Settings.ts";
 import {
@@ -42,7 +44,10 @@ export class Recall extends Context.Service<
   Recall,
   {
     readonly queue: Effect.Effect<ReviewQueue, VaultError>;
-    readonly review: (input: RecordReview) => Effect.Effect<void, CardNotFound | VaultError>;
+    readonly review: (
+      input: RecordReview,
+    ) => Effect.Effect<RecordedReview, CardNotFound | VaultError>;
+    readonly undo: (input: RecordedReview) => Effect.Effect<void, VaultError>;
   }
 >()("glose/recall/Recall") {}
 
@@ -203,6 +208,30 @@ const reviewIn = (recaller: Recaller, lock: Semaphore.Semaphore) =>
       yield* appendReview(recaller, { dir, log, review });
       const logKey = yield* readLogs(recaller, folder).pipe(Effect.mapError(storageError));
       keepReplay(recaller, { before, log, logKey, review });
+      return { card: id, at };
+    },
+    (effect) => lock.withPermit(effect),
+  );
+
+const undoIn = (recaller: Recaller, lock: Semaphore.Semaphore) =>
+  Effect.fn("Recall.undo")(
+    function* ({ card, at }: RecordedReview) {
+      const { fs, path } = recaller;
+      const folder = yield* vaultFolderOf(recaller);
+      const log = path.join(
+        reviewsFolder(recaller, folder),
+        yield* recaller.settings.computerId,
+        logFileName(at),
+      );
+      if (!(yield* fs.exists(log).pipe(Effect.mapError(storageError)))) return;
+      const lines = (yield* fs.readFileString(log).pipe(Effect.mapError(storageError))).split("\n");
+      const index = lines.findLastIndex((line) => {
+        const review = parseReviews(line)[0];
+        return review?.card === card && review.at === at;
+      });
+      if (index === -1) return;
+      lines.splice(index, 1);
+      yield* writeFileAtomic(fs, log, lines.join("\n")).pipe(Effect.mapError(storageError));
     },
     (effect) => lock.withPermit(effect),
   );
@@ -241,6 +270,7 @@ export const make = Effect.gen(function* () {
       return queueFrom(yield* recaller.cards.list);
     }).pipe((effect) => lock.withPermit(effect), Effect.withSpan("Recall.queue")),
     review: reviewIn(recaller, lock),
+    undo: undoIn(recaller, lock),
   });
 });
 

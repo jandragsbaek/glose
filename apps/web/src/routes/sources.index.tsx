@@ -1,34 +1,27 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
-import type { Source } from "@glose/contracts";
+import { SourceKind } from "@glose/contracts";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Check, ChevronDown, Plus, Search, TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
 
-import {
-  CallNumber,
-  Page,
-  Panel,
-  SkeletonPanel,
-  Spine,
-  StorageProblem,
-} from "../components/ui.tsx";
+import { CallNumber, Page, Panel, SkeletonPanel, StorageProblem } from "../components/ui.tsx";
 import {
   type CitationFilter,
   filterRecords,
   groupRecords,
+  type KindFilter,
   type ReadingFilter,
   type RegisterGroupKey,
   type RegisterOrder,
   type SourceRecord,
   sourceRecords,
 } from "../domain/register.ts";
-import { coursesOf, shelfOf } from "../domain/course.ts";
 import { onDesk } from "../domain/source.ts";
 import { authorOf, Desk } from "../components/Desk.tsx";
+import { Courses } from "../components/Courses.tsx";
 import { ReadingMarks } from "../components/ReadingMarks.tsx";
 import { useLanguage, useT } from "../i18n/I18n.tsx";
-import { courseFilesAtom } from "../state/courses.ts";
 import { graphAtom, sourcesAtom } from "../state/vault.ts";
 
 export const Route = createFileRoute("/sources/")({
@@ -40,6 +33,7 @@ export const Route = createFileRoute("/sources/")({
 const ORDERS: ReadonlyArray<RegisterOrder> = ["added", "call", "author"];
 const READING_FILTERS: ReadonlyArray<ReadingFilter> = ["all", "in-progress", "done"];
 const CITATION_FILTERS: ReadonlyArray<CitationFilter> = ["all", "ready", "missing"];
+const KIND_FILTERS: ReadonlyArray<KindFilter> = ["all", ...SourceKind.literals];
 
 function SourcesPage() {
   const t = useT();
@@ -93,67 +87,31 @@ function SourcesPage() {
   );
 }
 
-function Courses({ sources }: { readonly sources: ReadonlyArray<Source> }) {
-  const t = useT();
-  const files = AsyncResult.getOrElse(useAtomValue(courseFilesAtom), () => []);
-  const courses = coursesOf(sources, files);
-  if (courses.length === 0) return null;
-  return (
-    <Panel title={t.course.courses} initial="accent" meta={t.course.coursesMeta(courses.length)}>
-      <div className="panel__body">
-        <ul className="courses">
-          {courses.map((course) => {
-            const read = course.lessons.filter((lesson) => lesson.readingStep === "done").length;
-            const teacher = [course.givenName, course.familyName].filter(Boolean).join(" ");
-            const params = { courseName: course.name };
-            return (
-              <li key={course.key} className="courses__item">
-                <Spine source={course} />
-                <div>
-                  <h3 className="courses__name">
-                    <Link to="/courses/$courseName" params={params}>
-                      {course.name}
-                    </Link>
-                  </h3>
-                  <p className="courses__line">{teacher}</p>
-                  <p className="courses__line">
-                    {t.course.courseLine(
-                      course.lessons.length,
-                      read,
-                      shelfOf(course.lessons, course.lessonsAWeek).next,
-                    )}
-                  </p>
-                  <p className="courses__action">
-                    <Link
-                      to="/courses/$courseName"
-                      params={params}
-                      className="button button--small"
-                      aria-label={t.course.courseLabel(course.name)}
-                    >
-                      {t.course.openCourse}
-                    </Link>
-                  </p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </Panel>
-  );
-}
-
 const useRegisterFilters = () => {
   const [text, setText] = useState("");
   const [order, setOrder] = useState<RegisterOrder>("added");
   const [reading, setReading] = useState<ReadingFilter>("all");
   const [citation, setCitation] = useState<CitationFilter>("all");
+  const [kind, setKind] = useState<KindFilter>("all");
   const clear = () => {
     setText("");
     setReading("all");
     setCitation("all");
+    setKind("all");
   };
-  return { text, setText, order, setOrder, reading, setReading, citation, setCitation, clear };
+  return {
+    text,
+    setText,
+    order,
+    setOrder,
+    reading,
+    setReading,
+    citation,
+    setCitation,
+    kind,
+    setKind,
+    clear,
+  };
 };
 
 type RegisterFilterState = ReturnType<typeof useRegisterFilters>;
@@ -162,12 +120,12 @@ function Register({ records }: { readonly records: ReadonlyArray<SourceRecord> }
   const t = useT();
   const navigate = useNavigate();
   const { source: selectedId } = Route.useSearch();
-  const ids = { find: useId(), order: useId(), reading: useId(), citation: useId() };
+  const ids = { find: useId(), order: useId() };
   const filters = useRegisterFilters();
-  const { text, order, reading, citation } = filters;
+  const { text, order, reading, citation, kind } = filters;
 
   const locale = useLanguage();
-  const matching = filterRecords(records, { text, reading, citation }, locale);
+  const matching = filterRecords(records, { text, reading, citation, kind }, locale);
   const groups = groupRecords(matching, order, locale);
   const selected = records.find((record) => record.source.id === selectedId);
   const select = (id: string | null) =>
@@ -213,7 +171,7 @@ function Register({ records }: { readonly records: ReadonlyArray<SourceRecord> }
             </label>
           ))}
         </fieldset>
-        <RegisterFilters ids={ids} filters={filters} />
+        <RegisterFilters filters={filters} />
         <SelectionHint selected={selected} onClear={() => select(null)} />
       </form>
       <RegisterGroups
@@ -226,57 +184,72 @@ function Register({ records }: { readonly records: ReadonlyArray<SourceRecord> }
   );
 }
 
-function RegisterFilters({
-  ids,
-  filters,
+function FilterSelect<A extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  name,
 }: {
-  readonly ids: { readonly reading: string; readonly citation: string };
-  readonly filters: RegisterFilterState;
+  readonly label: string;
+  readonly options: ReadonlyArray<A>;
+  readonly value: A;
+  readonly onChange: (value: A) => void;
+  readonly name: (option: A) => string;
 }) {
+  const id = useId();
+  return (
+    <>
+      <label className="sr-only" htmlFor={id}>
+        {label}
+      </label>
+      <span className="select">
+        <select
+          id={id}
+          className="input"
+          value={value}
+          onChange={(event) => {
+            const chosen = options.find((option) => option === event.target.value);
+            if (chosen !== undefined) onChange(chosen);
+          }}
+        >
+          {options.map((option) => (
+            <option key={option} value={option}>
+              {name(option)}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="select__icon" aria-hidden="true" />
+      </span>
+    </>
+  );
+}
+
+function RegisterFilters({ filters }: { readonly filters: RegisterFilterState }) {
   const t = useT();
-  const { reading, setReading, citation, setCitation } = filters;
   return (
     <div className="register-tools__filters">
-      <label className="sr-only" htmlFor={ids.reading}>
-        {t.sources.reading}
-      </label>
-      <span className="select">
-        <select
-          id={ids.reading}
-          className="input"
-          value={reading}
-          onChange={(event) =>
-            setReading(READING_FILTERS.find((option) => option === event.target.value) ?? "all")
-          }
-        >
-          {READING_FILTERS.map((option) => (
-            <option key={option} value={option}>
-              {t.sources.readingFilters[option]}
-            </option>
-          ))}
-        </select>
-        <ChevronDown className="select__icon" aria-hidden="true" />
-      </span>
-      <label className="sr-only" htmlFor={ids.citation}>
-        {t.sources.citation}
-      </label>
-      <span className="select">
-        <select
-          id={ids.citation}
-          className="input"
-          value={citation}
-          onChange={(event) =>
-            setCitation(CITATION_FILTERS.find((option) => option === event.target.value) ?? "all")
-          }
-        >
-          {CITATION_FILTERS.map((option) => (
-            <option key={option} value={option}>
-              {t.sources.citationFilters[option]}
-            </option>
-          ))}
-        </select>
-        <ChevronDown className="select__icon" aria-hidden="true" />
-      </span>
+      <FilterSelect
+        label={t.sources.kind}
+        options={KIND_FILTERS}
+        value={filters.kind}
+        onChange={filters.setKind}
+        name={(option) => (option === "all" ? t.sources.anyKind : t.kinds.one[option])}
+      />
+      <FilterSelect
+        label={t.sources.reading}
+        options={READING_FILTERS}
+        value={filters.reading}
+        onChange={filters.setReading}
+        name={(option) => t.sources.readingFilters[option]}
+      />
+      <FilterSelect
+        label={t.sources.citation}
+        options={CITATION_FILTERS}
+        value={filters.citation}
+        onChange={filters.setCitation}
+        name={(option) => t.sources.citationFilters[option]}
+      />
     </div>
   );
 }
@@ -342,6 +315,7 @@ function RegisterGroups({
           <tr>
             <th scope="col">{t.sources.columns.call}</th>
             <th scope="col">{t.sources.columns.title}</th>
+            <th scope="col">{t.sources.columns.kind}</th>
             <th scope="col">{t.sources.columns.reading}</th>
             <th scope="col" className="register__num">
               {t.sources.columns.notes}
@@ -356,7 +330,7 @@ function RegisterGroups({
         {groups.map((group) => (
           <tbody key={group.id}>
             <tr className="register__group">
-              <th scope="rowgroup" colSpan={7}>
+              <th scope="rowgroup" colSpan={8}>
                 {groupLabel(group.key, group.records.length)}
               </th>
             </tr>
@@ -403,6 +377,7 @@ function RegisterRow({
         </Link>{" "}
         <span className="register__author">{authorOf(record)}</span>
       </th>
+      <td>{t.kinds.one[source.kind]}</td>
       <td>
         <ReadingMarks
           step={source.readingStep}
@@ -429,20 +404,27 @@ function RegisterRow({
         shared={shared}
         onToggle={() => onSelect(isSelected ? null : source.id)}
       />
-      <td>
-        {record.missing.length === 0 ? (
-          <span className="register__ready">
-            <Check className="register__cite-icon" aria-hidden="true" />
-            {t.sources.ready}
-          </span>
-        ) : (
-          <span className="register__missing">
-            <TriangleAlert className="register__cite-icon" aria-hidden="true" />
-            {t.sources.missing(record.missing)}
-          </span>
-        )}
-      </td>
+      <CitationCell missing={record.missing} />
     </tr>
+  );
+}
+
+function CitationCell({ missing }: { readonly missing: SourceRecord["missing"] }) {
+  const t = useT();
+  return (
+    <td>
+      {missing.length === 0 ? (
+        <span className="register__ready">
+          <Check className="register__cite-icon" aria-hidden="true" />
+          {t.sources.ready}
+        </span>
+      ) : (
+        <span className="register__missing">
+          <TriangleAlert className="register__cite-icon" aria-hidden="true" />
+          {t.sources.missing(missing)}
+        </span>
+      )}
+    </td>
   );
 }
 

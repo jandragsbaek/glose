@@ -151,10 +151,10 @@ describe("filterRecords", () => {
   it("finds a Source by its title, its author or its call number", () => {
     assert.deepStrictEqual(
       [
-        ids({ text: "deep", reading: "all", citation: "all" }),
-        ids({ text: "ørsted", reading: "all", citation: "all" }),
-        ids({ text: "csi 1990", reading: "all", citation: "all" }),
-        ids({ text: "cal newport", reading: "all", citation: "all" }),
+        ids({ text: "deep", reading: "all", citation: "all", kind: "all" }),
+        ids({ text: "ørsted", reading: "all", citation: "all", kind: "all" }),
+        ids({ text: "csi 1990", reading: "all", citation: "all", kind: "all" }),
+        ids({ text: "cal newport", reading: "all", citation: "all", kind: "all" }),
       ],
       [["Deep Work"], ["Aanden i Naturen"], ["Flow"], ["Deep Work"]],
     );
@@ -163,10 +163,28 @@ describe("filterRecords", () => {
   it("keeps the Sources in progress, or those missing data for a Citation", () => {
     assert.deepStrictEqual(
       [
-        ids({ text: "", reading: "in-progress", citation: "all" }),
-        ids({ text: "", reading: "all", citation: "missing" }),
+        ids({ text: "", reading: "in-progress", citation: "all", kind: "all" }),
+        ids({ text: "", reading: "all", citation: "missing", kind: "all" }),
       ],
       [["On Writing Well"], ["On Writing Well"]],
+    );
+  });
+
+  it("keeps the Sources of one kind", () => {
+    const article = source(
+      "Attention Restoration",
+      { familyName: "Kaplan", firstPublished: 1995, added: new Date(2026, 10, 20) },
+      { kind: "article" },
+    );
+    const byKind = sourceRecords([NEWPORT, article], GRAPH);
+    const kinds = (kind: Parameters<typeof filterRecords>[1]["kind"]) =>
+      filterRecords(byKind, { text: "", reading: "all", citation: "all", kind }, "da").map(
+        (record) => record.source.id,
+      );
+
+    assert.deepStrictEqual(
+      [kinds("article"), kinds("book"), kinds("video")],
+      [["Attention Restoration"], ["Deep Work"], []],
     );
   });
 });

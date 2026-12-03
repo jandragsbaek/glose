@@ -69,6 +69,8 @@ export const recallMessages = {
     doneToday: "You reviewed every Card due today. More come back tomorrow.",
     backToRecall: "Back to Recall",
     failed: "Glose could not keep this Review. Try again.",
+    undo: "Undo the last Review",
+    undoFailed: "Glose could not undo the last Review. Try again.",
   },
   cards: {
     extraction: "Card Extraction",

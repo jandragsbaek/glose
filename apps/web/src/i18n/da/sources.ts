@@ -75,6 +75,8 @@ export const sourceMessages: Pick<
       call: "Opstillingssignatur",
       author: "Forfatter",
     },
+    kind: "Slags",
+    anyKind: "Alle slags",
     reading: "Læsning",
     readingFilters: {
       all: "Alle læsetrin",
@@ -96,6 +98,7 @@ export const sourceMessages: Pick<
     columns: {
       call: "Opstillingssignatur",
       title: "Titel",
+      kind: "Slags",
       reading: "Læsning",
       notes: "Noter",
       located: "Med placering",

@@ -70,6 +70,8 @@ export const sourceMessages = {
       call: "Call number",
       author: "Author",
     },
+    kind: "Kind",
+    anyKind: "Any kind",
     reading: "Reading",
     readingFilters: {
       all: "Any Reading step",
@@ -91,6 +93,7 @@ export const sourceMessages = {
     columns: {
       call: "Call number",
       title: "Title",
+      kind: "Kind",
       reading: "Reading",
       notes: "Notes",
       located: "With a Location",
