@@ -100,6 +100,7 @@ it.layer(NodeServices.layer)("Writing publications", (it) => {
           assert.notInclude(yield* fs.readFileString(file), "published");
 
           const written = yield* writing.publish({ id: post.id, replace: false });
+          assert.deepStrictEqual((yield* writing.clearPublished(post.id)).published, written);
           const again = yield* writing
             .markPublished({ id: post.id, date: "2026-11-28", url: null })
             .pipe(Effect.flip);
@@ -142,6 +143,50 @@ it.layer(NodeServices.layer)("Writing publications", (it) => {
         assert.deepStrictEqual(read.published, { date: "2026-11-28", file: null, url: null });
         yield* writing.save({ ...post, body: `${POST.body} Edited.` });
         assert.include(yield* fs.readFileString(file), "published: 2026-11-28\n");
+      }).pipe(Effect.provide(layer));
+    }).pipe(Effect.scoped),
+  );
+  it.effect("keeps a mark made while the piece is saved", () =>
+    Effect.gen(function* () {
+      const { layer } = yield* setUp();
+      yield* Effect.gen(function* () {
+        const writing = yield* Writing;
+        const post = yield* writing.create(POST);
+        const edits = Array.from({ length: 8 }, (_, n) =>
+          writing.save({ ...post, body: `${POST.body} Edit ${n}.` }),
+        );
+        yield* Effect.all(
+          [...edits, writing.markPublished({ id: post.id, date: "2026-11-28", url: null })],
+          { concurrency: "unbounded" },
+        );
+        assert.strictEqual((yield* writing.get(post.id)).published?.date, "2026-11-28");
+      }).pipe(Effect.provide(layer));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("reads a wrong publish date or an empty address as missing, and keeps the piece", () =>
+    Effect.gen(function* () {
+      const { vaultFolder, layer } = yield* setUp();
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      yield* Effect.gen(function* () {
+        const writing = yield* Writing;
+        const post = yield* writing.create(POST);
+        const file = path.join(vaultFolder, "Writing", `${post.id}.md`);
+        const markdown = yield* fs.readFileString(file);
+        const typed = (lines: string) =>
+          fs.writeFileString(
+            file,
+            markdown.replace("reference-form: footnotes\n", `reference-form: footnotes\n${lines}`),
+          );
+        yield* typed("published: 2026-13-01\n");
+        assert.isNull((yield* writing.get(post.id)).published);
+        yield* typed("published: 2026-11-28\npublished-url:\n");
+        assert.deepStrictEqual((yield* writing.get(post.id)).published, {
+          date: "2026-11-28",
+          file: null,
+          url: null,
+        });
       }).pipe(Effect.provide(layer));
     }).pipe(Effect.scoped),
   );

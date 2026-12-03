@@ -233,26 +233,25 @@ interface DeskNoteProps {
   readonly shown: ShownReview | null;
   readonly onShowQuestions: (() => void) | null;
   readonly publish: PublishState;
-  readonly published: PublicationRecord | null;
-  readonly onRemoveMark: () => void;
 }
 
-function ElsewhereNote({
+export function ElsewhereNote({
   published,
   onRemoveMark,
 }: {
-  readonly published: PublicationRecord;
+  readonly published: PublicationRecord | null;
   readonly onRemoveMark: () => void;
 }) {
   const t = useT();
+  if (!isPublishedElsewhere(published)) return null;
   return (
-    <>
+    <p className="desk-note" role="status">
       <Check className="desk-note__icon desk-note__icon--done" aria-hidden="true" />
       {t.writing.publishedElsewhereNote(dayDate(published.date))}{" "}
       <button type="button" className="link-button" aria-haspopup="dialog" onClick={onRemoveMark}>
         {t.writing.removeMark}
       </button>
-    </>
+    </p>
   );
 }
 
@@ -279,8 +278,7 @@ function ReviewedNote({
   );
 }
 
-function DeskNoteText(props: DeskNoteProps) {
-  const { reviewState, shown, onShowQuestions, publish, published, onRemoveMark } = props;
+function DeskNoteText({ reviewState, shown, onShowQuestions, publish }: DeskNoteProps) {
   const t = useT();
   if (publish.kind === "written") {
     return (
@@ -300,9 +298,6 @@ function DeskNoteText(props: DeskNoteProps) {
   }
   if (reviewState === "done" && shown !== null) {
     return <ReviewedNote shown={shown} onShowQuestions={onShowQuestions} />;
-  }
-  if (reviewState !== "off" && reviewState !== "failed" && isPublishedElsewhere(published)) {
-    return <ElsewhereNote published={published} onRemoveMark={onRemoveMark} />;
   }
   if (reviewState === "off") {
     return (
@@ -324,14 +319,13 @@ function DeskNoteText(props: DeskNoteProps) {
 }
 
 export function DeskNote(props: DeskNoteProps) {
-  const { reviewState, publish, published } = props;
+  const { reviewState, publish } = props;
   if (
     reviewState !== "off" &&
     reviewState !== "failed" &&
     reviewState !== "done" &&
     publish.kind !== "written" &&
-    publish.kind !== "failed" &&
-    !isPublishedElsewhere(published)
+    publish.kind !== "failed"
   ) {
     return null;
   }

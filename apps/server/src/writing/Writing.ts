@@ -43,6 +43,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 
 import * as ChatGpt from "../chatgpt/ChatGpt.ts";
 import { Responses } from "../chatgpt/Responses.ts";
@@ -384,6 +385,7 @@ const clearPublished = Effect.fn("Writing.clearPublished")(function* (
   id: string,
 ) {
   const project = yield* get(deps, id);
+  if (!isPublishedElsewhere(project.published)) return project;
   const folder = yield* deps.writingFolder;
   return yield* write(deps, folder, { id, content: { ...project, published: null } }).pipe(
     Effect.mapError(storageError),
@@ -466,14 +468,15 @@ export const make = Effect.gen(function* () {
     aiAccess: aiAccessOf(chatGpt, responses),
   };
 
+  const writes = yield* Semaphore.make(1);
   return Writing.of({
     list: list(deps),
     get: (id) => get(deps, id),
     create: (fields) => create(deps, fields),
-    save: (input) => save(deps, input),
-    publish: (input) => publish(deps, input),
-    markPublished: (input) => markPublished(deps, input),
-    clearPublished: (id) => clearPublished(deps, id),
+    save: (input) => writes.withPermit(save(deps, input)),
+    publish: (input) => writes.withPermit(publish(deps, input)),
+    markPublished: (input) => writes.withPermit(markPublished(deps, input)),
+    clearPublished: (id) => writes.withPermit(clearPublished(deps, id)),
     review: (id) => review(deps, id),
     tryWords: (input) => tryWords(deps, input),
   });

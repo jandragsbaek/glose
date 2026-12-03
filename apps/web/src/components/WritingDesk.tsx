@@ -2,7 +2,7 @@ import { webLinkCount, type WritingProject } from "@glose/contracts";
 import { TriangleAlert } from "lucide-react";
 
 import { ProseEditor } from "./ProseEditor.tsx";
-import { dayDate, DeskBar, DeskNote, isMac, saveLabel } from "./WritingDeskBar.tsx";
+import { dayDate, DeskBar, DeskNote, ElsewhereNote, isMac, saveLabel } from "./WritingDeskBar.tsx";
 import { CiteSlip, isDeskCiteKey } from "./WritingCite.tsx";
 import { type DeskActions, type DeskState, today, useDesk } from "./WritingDeskState.ts";
 import { Checks, Questions, ReviewFlags, ReferenceGlosses } from "./WritingMargins.tsx";
@@ -60,9 +60,8 @@ function DeskTop({ desk, act }: DeskParts) {
         shown={desk.shown}
         onShowQuestions={mode === "write" ? () => desk.setMode("proof") : null}
         publish={desk.publish}
-        published={desk.published}
-        onRemoveMark={() => desk.setSheet("clear")}
       />
+      <ElsewhereNote published={desk.published} onRemoveMark={() => desk.setSheet("clear")} />
     </>
   );
 }

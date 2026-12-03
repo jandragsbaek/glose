@@ -19,9 +19,10 @@ type CheckedMark =
 
 const checkMark = (date: string, url: string): CheckedMark => {
   const address = url.trim() === "" ? null : webAddress(url);
+  const badAddress = url.trim() !== "" && (address === null || !URL.canParse(address));
   const errors: ReadonlyArray<MarkError> = [
     ...(isDay(date) ? [] : (["date"] as const)),
-    ...(url.trim() !== "" && address === null ? (["url"] as const) : []),
+    ...(badAddress ? (["url"] as const) : []),
   ];
   return errors.length > 0 ? { ok: false, errors } : { ok: true, mark: { date, url: address } };
 };
