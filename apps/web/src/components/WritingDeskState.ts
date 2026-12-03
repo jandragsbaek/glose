@@ -15,7 +15,7 @@ import * as Cause from "effect/Cause";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { graphReferences, hugWord, proseWords, referenceLead } from "../domain/writing.ts";
 import { useT } from "../i18n/I18n.tsx";
@@ -37,6 +37,7 @@ import { useDeskLayout } from "./WritingLayout.tsx";
 import { shownReview, useMarginPlacement } from "./WritingMargins.tsx";
 import type { OverviewHandle } from "./WritingOverview.tsx";
 import { movePencilMemory, useDeskPencil } from "./WritingPencil.tsx";
+import { useWebsiteStatus } from "./WebsiteStatus.tsx";
 import { useWritingSave } from "./WritingSave.ts";
 import { useDeskWebLink } from "./WritingWebLink.tsx";
 
@@ -157,7 +158,16 @@ function useDeskData() {
   const publishWriting = useAtomSet(publishWritingAtom, { mode: "promiseExit" });
   const markPublished = useAtomSet(markPublishedAtom, { mode: "promiseExit" });
   const clearPublished = useAtomSet(clearPublishedAtom, { mode: "promiseExit" });
-  return { sources, settings, reviewWriting, publishWriting, markPublished, clearPublished };
+  const websiteStatus = useWebsiteStatus();
+  return {
+    sources,
+    settings,
+    reviewWriting,
+    publishWriting,
+    markPublished,
+    clearPublished,
+    websiteStatus,
+  };
 }
 
 type DeskCore = DeskBasics &
@@ -165,8 +175,12 @@ type DeskCore = DeskBasics &
   ReturnType<typeof useDeskTools> &
   ReturnType<typeof useDeskData>;
 
+const isSending = (publish: PublishState, status: DeskCore["websiteStatus"], id: string) =>
+  publish.kind === "sent" && status?._tag === "Building" && status.id === id;
+
 const deskView = (core: DeskCore) => {
   const { graph, sources, settings, fields, review, reviewedBody, published, saveState, t } = core;
+  const { websiteStatus, publish, savedId } = core;
   const lookup = graph === null || sources === null ? null : graphReferences(graph.nodes, sources);
   const references =
     lookup === null ? unresolvedReferences(fields.body) : resolveWith(fields.body, lookup);
@@ -188,6 +202,8 @@ const deskView = (core: DeskCore) => {
     shortcut: isMac() ? "⌘K" : "Ctrl+K",
     titleError: saveState === "taken" ? t.writing.titleTaken : null,
     siteFolder: settings?.settings.siteFolder ?? null,
+    website: settings?.settings.siteGitHub ?? null,
+    sent: isSending(publish, websiteStatus, savedId.current),
     postFile: postFileName(published?.date ?? today(), fields.title),
   };
 };
@@ -232,13 +248,20 @@ const runPublishOf = (desk: DeskState) => async (replace: boolean) => {
     reactivityKeys: WRITING_KEYS.list,
   });
   if (Exit.isSuccess(exit)) {
-    desk.setPublished(exit.value);
-    setPublish({ kind: "written", file: fileNameOf(exit.value.file ?? desk.postFile) });
+    const outcome = exit.value;
+    if (outcome._tag === "Sent") {
+      setPublish({ kind: "sent" });
+      return;
+    }
+    desk.setPublished(outcome.record);
+    setPublish({ kind: "written", file: fileNameOf(outcome.record.file ?? desk.postFile) });
     return;
   }
   const error = Cause.findErrorOption(exit.cause);
   const tag = Option.isSome(error) ? error.value._tag : null;
-  if (tag === "SiteFolderNotSet" || tag === "SiteFolderUnavailable") {
+  if (Option.isSome(error) && error.value._tag === "WebsiteUnavailable") {
+    setPublish({ kind: "not-sent", reason: error.value.reason });
+  } else if (tag === "SiteFolderNotSet" || tag === "SiteFolderUnavailable") {
     setPublish({ kind: "idle" });
     setSheet("site");
   } else if (Option.isSome(error) && error.value._tag === "PublicationExists") {
@@ -351,12 +374,24 @@ const deskActions = (desk: DeskState) => {
 
 export type DeskActions = ReturnType<typeof deskActions>;
 
+function useWebsiteOnline({ websiteStatus, savedId, setPublished, setPublish }: DeskCore) {
+  const online =
+    websiteStatus?._tag === "Online" && websiteStatus.id === savedId.current ? websiteStatus : null;
+  // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- takes the Publication from the server's website stream into the desk's published state, which marking and clearing also change
+  useEffect(() => {
+    if (online === null) return;
+    setPublished(online.record);
+    setPublish((now) => (now.kind === "sent" ? { kind: "idle" } : now));
+  }, [online, setPublished, setPublish]);
+}
+
 export function useDesk(project: WritingProject, onRenamed: (id: string) => void) {
   const basics = useDeskBasics(project, onRenamed);
   const states = useDeskStates(project);
   const tools = useDeskTools(project.id, basics, states);
   const data = useDeskData();
   const core: DeskCore = { ...basics, ...states, ...tools, ...data };
+  useWebsiteOnline(core);
   const desk: DeskState = { ...core, ...deskView(core) };
   return { desk, act: deskActions(desk) };
 }

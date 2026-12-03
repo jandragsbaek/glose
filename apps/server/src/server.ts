@@ -39,6 +39,7 @@ import * as Vaults from "./settings/Vaults.ts";
 import * as GitHub from "./github/GitHub.ts";
 import * as Git from "./versions/Git.ts";
 import * as Versions from "./versions/Versions.ts";
+import * as Website from "./website/Website.ts";
 import * as Writing from "./writing/Writing.ts";
 
 const layerRpcRoute = RpcServer.layerHttp({
@@ -80,7 +81,7 @@ export const layerAppWith = (webPages: Layer.Layer<WebPages.WebPages>) =>
         Videos.layer,
         Recall.layer,
         webPages,
-        Layer.mergeAll(Versions.layer, Setup.layer).pipe(
+        Layer.mergeAll(Versions.layer, Setup.layer, Website.layer).pipe(
           Layer.provide(Git.layer),
           Layer.provideMerge(GitHub.layer),
         ),

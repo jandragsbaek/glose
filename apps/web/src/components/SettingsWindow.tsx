@@ -1,6 +1,6 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import type { Language } from "@glose/contracts";
+import type { Language, WebsiteOnGitHub } from "@glose/contracts";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   type LucideIcon,
@@ -23,6 +23,7 @@ import { BackupPanel } from "./Backup.tsx";
 import { ChatGptConnection } from "./ChatGptConnection.tsx";
 import { TextPanel } from "./TextPanel.tsx";
 import { Panel } from "./ui.tsx";
+import { WebsiteSheet } from "./WebsiteSheet.tsx";
 import { SiteFolderSheet } from "./WritingSheets.tsx";
 
 export const SETTINGS_SECTIONS = [
@@ -338,7 +339,7 @@ function SettingsPages({
         </Panel>
       </SettingsPage>
       <SettingsPage section="site" idPrefix={idPrefix} shown={shown}>
-        <SitePanel folder={current?.siteFolder ?? null} />
+        <SitePanel folder={current?.siteFolder ?? null} website={current?.siteGitHub ?? null} />
       </SettingsPage>
     </>
   );
@@ -374,30 +375,111 @@ function LanguagePanel({ chosen }: { readonly chosen: Language | null | undefine
   );
 }
 
-function SitePanel({ folder }: { readonly folder: string | null }) {
+type SiteSheet = "folder" | "website" | null;
+
+function WebsiteFacts({ website }: { readonly website: WebsiteOnGitHub }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
-  const opener = useRef<HTMLButtonElement>(null);
+  return (
+    <dl className="facts">
+      <dt>{t.website.name}</dt>
+      <dd>
+        <strong>{website.name}</strong>
+      </dd>
+      <dt>{t.website.address}</dt>
+      <dd>
+        <a href={website.url} target="_blank" rel="noreferrer">
+          {website.url.replace(/^https:\/\//u, "")}
+        </a>
+      </dd>
+      <dt>{t.website.keptOn}</dt>
+      <dd>{t.website.keptOnGitHub(website.repository)}</dd>
+    </dl>
+  );
+}
+
+function SiteNow({
+  folder,
+  website,
+  open,
+}: {
+  readonly folder: string | null;
+  readonly website: WebsiteOnGitHub | null;
+  readonly open: (sheet: Exclude<SiteSheet, null>) => void;
+}) {
+  const t = useT();
+  if (website !== null) {
+    return (
+      <>
+        <WebsiteFacts website={website} />
+        <p className="field__hint">{t.website.hint}</p>
+        <p className="button-row">
+          <button type="button" className="button" onClick={() => open("website")}>
+            {t.website.change}
+          </button>
+          <button type="button" className="link-button" onClick={() => open("folder")}>
+            {t.website.useFolder}
+          </button>
+        </p>
+      </>
+    );
+  }
+  if (folder !== null) {
+    return (
+      <>
+        <code className="call settings-window__path">{folder}</code>
+        <p className="field__hint">{t.settings.siteHint}</p>
+        <p className="button-row">
+          <button type="button" className="button" onClick={() => open("folder")}>
+            {t.writing.chooseSite}
+          </button>
+          <button type="button" className="link-button" onClick={() => open("website")}>
+            {t.website.useGitHub}
+          </button>
+        </p>
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="empty">{t.settings.siteNotChosen}</p>
+      <p className="field__hint">{t.website.notChosenHint}</p>
+      <p className="button-row">
+        <button type="button" className="button button--primary" onClick={() => open("website")}>
+          {t.website.connect}
+        </button>
+        <button type="button" className="button" onClick={() => open("folder")}>
+          {t.website.folder}
+        </button>
+      </p>
+    </>
+  );
+}
+
+function SitePanel({
+  folder,
+  website,
+}: {
+  readonly folder: string | null;
+  readonly website: WebsiteOnGitHub | null;
+}) {
+  const t = useT();
+  const [sheet, setSheet] = useState<SiteSheet>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const done = () => {
-    setOpen(false);
-    requestAnimationFrame(() => opener.current?.focus());
+    setSheet(null);
+    requestAnimationFrame(() => panel.current?.querySelector("button")?.focus());
   };
   return (
     <Panel title={t.settings.site} initial="accent" level={3}>
-      <div className="panel__body field">
-        {folder === null ? (
-          <p className="empty">{t.settings.siteNotChosen}</p>
-        ) : (
-          <code className="call settings-window__path">{folder}</code>
-        )}
-        <p className="field__hint">{t.settings.siteHint}</p>
-        <p>
-          <button ref={opener} type="button" className="button" onClick={() => setOpen(true)}>
-            {t.writing.chooseSite}
-          </button>
-        </p>
+      <div className="panel__body field" ref={panel}>
+        <SiteNow folder={folder} website={website} open={setSheet} />
       </div>
-      {open ? <SiteFolderSheet initial={folder ?? ""} onDone={done} onClose={done} /> : null}
+      {sheet === "folder" ? (
+        <SiteFolderSheet initial={folder ?? ""} onDone={done} onClose={done} />
+      ) : null}
+      {sheet === "website" ? (
+        <WebsiteSheet onDone={done} onUseFolder={() => setSheet("folder")} onClose={done} />
+      ) : null}
     </Panel>
   );
 }

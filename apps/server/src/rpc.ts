@@ -23,6 +23,7 @@ import * as Settings from "./settings/Settings.ts";
 import * as Setup from "./settings/Setup.ts";
 import * as Vaults from "./settings/Vaults.ts";
 import * as Versions from "./versions/Versions.ts";
+import * as Website from "./website/Website.ts";
 import * as Writing from "./writing/Writing.ts";
 
 type Handlers = Partial<RpcGroup.HandlersFrom<RpcGroup.Rpcs<typeof GloseRpcGroup>>>;
@@ -47,6 +48,7 @@ interface RpcServices {
   readonly versions: Versions.Versions["Service"];
   readonly github: GitHub.GitHub["Service"];
   readonly writing: Writing.Writing["Service"];
+  readonly website: Website.Website["Service"];
   readonly readingLists: ReadingLists.ReadingLists["Service"];
   readonly courses: Courses.Courses["Service"];
 }
@@ -123,7 +125,7 @@ const readingHandlers = ({ sessions, courses, readingLists, catalog }: RpcServic
     [RPC_METHODS.catalogSearch]: ({ query }) => catalog.search(query),
   }) satisfies Handlers;
 
-const accountHandlers = ({ chatGpt, github }: RpcServices) =>
+const accountHandlers = ({ chatGpt, github, website }: RpcServices) =>
   ({
     [RPC_METHODS.chatgptWatch]: () => chatGpt.status,
     [RPC_METHODS.chatgptConnect]: (input) => chatGpt.connect(input),
@@ -135,6 +137,9 @@ const accountHandlers = ({ chatGpt, github }: RpcServices) =>
     [RPC_METHODS.githubCancel]: () => github.cancel,
     [RPC_METHODS.githubDisconnect]: () => github.disconnect,
     [RPC_METHODS.githubRepositories]: () => github.repositories,
+    [RPC_METHODS.websiteWatch]: () => website.status,
+    [RPC_METHODS.websiteSites]: () => website.sites,
+    [RPC_METHODS.websiteChoose]: ({ repository }) => website.choose(repository),
   }) satisfies Handlers;
 
 const sessionHandlers = ({ sessions }: RpcServices) =>
@@ -223,6 +228,7 @@ export const layer = GloseRpcGroup.toLayer(
       versions: yield* Versions.Versions,
       github: yield* GitHub.GitHub,
       writing: yield* Writing.Writing,
+      website: yield* Website.Website,
       readingLists: yield* ReadingLists.ReadingLists,
       courses: yield* Courses.Courses,
     };

@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { RecallSettingsFile } from "./recall.ts";
+import { WebsiteOnGitHub } from "./website.ts";
 
 export const Language = Schema.Literals(["en", "da"]);
 export type Language = typeof Language.Type;
@@ -15,6 +16,7 @@ export const Settings = Schema.Struct({
   language: Schema.NullOr(Language),
   vaultFolder: Schema.NullOr(Schema.String),
   siteFolder: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  siteGitHub: Schema.optionalKey(Schema.NullOr(WebsiteOnGitHub)),
   vaults: Schema.optionalKey(Schema.Array(KnownVault)),
 });
 export type Settings = typeof Settings.Type;

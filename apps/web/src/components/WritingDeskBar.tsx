@@ -2,6 +2,8 @@ import {
   isPublishedElsewhere,
   POSTS_FOLDER,
   type PublicationRecord,
+  type WebsiteOnGitHub,
+  type WebsiteUnavailableReason,
   type WritingProjectFields,
 } from "@glose/contracts";
 import { Link } from "@tanstack/react-router";
@@ -19,6 +21,8 @@ export type PublishState =
   | { readonly kind: "idle" }
   | { readonly kind: "writing" }
   | { readonly kind: "written"; readonly file: string }
+  | { readonly kind: "sent" }
+  | { readonly kind: "not-sent"; readonly reason: WebsiteUnavailableReason }
   | { readonly kind: "failed" };
 
 export const isMac = () =>
@@ -42,6 +46,8 @@ interface DeskBarProps {
   readonly reviewing: boolean;
   readonly onReview: () => void;
   readonly siteFolder: string | null;
+  readonly website: WebsiteOnGitHub | null;
+  readonly sent: boolean;
   readonly postFile: string;
   readonly publishing: boolean;
   readonly onPublish: () => void;
@@ -192,10 +198,52 @@ function PublishedElsewhereTools({ published }: { readonly published: Publicatio
   );
 }
 
+function websiteLabel(t: Messages, props: DeskBarProps, website: WebsiteOnGitHub) {
+  if (props.sent) {
+    return (
+      <>
+        <Check className="button__icon" aria-hidden="true" />
+        {t.website.sent}
+      </>
+    );
+  }
+  return props.publishing ? t.website.sending : t.website.publishTo(website.name);
+}
+
+function WebsiteTools(props: DeskBarProps & { readonly website: WebsiteOnGitHub }) {
+  const { website, publishing, sent, onPublish, published, onMarkElsewhere } = props;
+  const t = useT();
+  return (
+    <>
+      {published === null ? (
+        <button
+          type="button"
+          className="button button--quiet"
+          aria-haspopup="dialog"
+          onClick={onMarkElsewhere}
+        >
+          {t.writing.publishedElsewhere}
+        </button>
+      ) : (
+        <PublishedElsewhereTools published={published} />
+      )}
+      <button
+        type="button"
+        className="button button--primary"
+        disabled={publishing || sent}
+        onClick={onPublish}
+      >
+        {websiteLabel(t, props, website)}
+      </button>
+    </>
+  );
+}
+
 function PublishTools(props: DeskBarProps) {
   const { siteFolder, postFile, publishing, onPublish, published, onMarkElsewhere } = props;
   const t = useT();
   if (isPublishedElsewhere(published)) return <PublishedElsewhereTools published={published} />;
+  if (props.website !== null) return <WebsiteTools {...props} website={props.website} />;
   return (
     <>
       {published === null ? (
@@ -234,6 +282,8 @@ interface DeskNoteProps {
   readonly onShowQuestions: (() => void) | null;
   readonly publish: PublishState;
 }
+
+const PROBLEM_KINDS: ReadonlySet<PublishState["kind"]> = new Set(["failed", "not-sent"]);
 
 export function ElsewhereNote({
   published,
@@ -288,6 +338,22 @@ function DeskNoteText({ reviewState, shown, onShowQuestions, publish }: DeskNote
       </>
     );
   }
+  if (publish.kind === "not-sent") {
+    return (
+      <>
+        <TriangleAlert className="desk-note__icon" aria-hidden="true" />
+        {t.website.notSent[publish.reason]}
+        {publish.reason === "not-chosen" || publish.reason === "not-connected" ? (
+          <>
+            {" "}
+            <OpenSettingsButton section="site" className="link-button">
+              {t.website.openSettings}
+            </OpenSettingsButton>
+          </>
+        ) : null}
+      </>
+    );
+  }
   if (publish.kind === "failed") {
     return (
       <>
@@ -325,14 +391,14 @@ export function DeskNote(props: DeskNoteProps) {
     reviewState !== "failed" &&
     reviewState !== "done" &&
     publish.kind !== "written" &&
-    publish.kind !== "failed"
+    !PROBLEM_KINDS.has(publish.kind)
   ) {
     return null;
   }
   return (
     <p
       className={
-        reviewState === "off" || reviewState === "failed" || publish.kind === "failed"
+        reviewState === "off" || reviewState === "failed" || PROBLEM_KINDS.has(publish.kind)
           ? "desk-note desk-note--problem"
           : "desk-note"
       }

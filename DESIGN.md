@@ -1001,8 +1001,8 @@ and the Backup panel.
 
 The running foot of the window, as the foot of a printed page carries the folio: Paper, a
 Hairline above, 28px tall (32px left and 12px right padding), Mute 13px with tabular numerals.
-The left end is free for later status. At the right end sit the Updates button and then the
-Versions item.
+The left end is free for later status. At the right end sit the Website item (only after a Blog
+post was sent to a website on GitHub), the Updates button and then the Versions item.
 
 The Updates button is always the next step for the app's own updates, and exists only in the
 desktop app where it can replace itself. At rest it is a 16px refresh icon alone (named "Check
@@ -1041,6 +1041,19 @@ Hairline (Fira Code 12.5px/1.6, wrapping, eight lines high before it scrolls), a
 Verdigris check and "Copied" for 2s. It fades in and rises 4px in
 160ms on the shared ease-out; Esc and a click outside close it.
 
+The Website item ("Status bar dispatch", chosen on the decision page in December 2026): a 16px
+globe icon and "Bogreolen · being built…" ("Bogreolen · bygges…") with an 8px Lapis dot while
+GitHub builds the site; "Bogreolen · online 14:32" with a 16px Verdigris check once the post's
+address answers; a Rubric triangle and "Bogreolen · not built" in 600 when the build fails or
+Glose stops waiting. Its panel is the Versions panel's leaf, headed "Your website": Facts for the
+Blog post, Now (Sent, Being built and On your website as a list: a 14px Verdigris check for a
+step done, a 10px Lapis dot with a 3px Lapis ring for the step now, a hollow Strong Hairline
+ring for the rest, "about a minute" in Mute beside Being built) and the Address in Courier 12px
+Mute (a link once online, then "Open on website" as a secondary button). A failure takes the
+rubric Initial, the reason in 600 with "The last version is still online, and your text is safe
+here.", then Try again (primary) and Copy details (link button). A failure opens the panel by
+itself, so it is never only a small item at the foot of the window.
+
 ### Settings Window
 
 All settings in one window over the page the user is on, like a small bound volume laid on the
@@ -1070,6 +1083,12 @@ holds it: `?settings=<section>` on any page with the rail (not the Review focus 
   and its title an `h3` under the window's `h2`. The sections: Interface language (choice
   rows), Appearance (the Appearance Panel), Text (the Text Panel), Vault (the path as a Call Number label that
   wraps, and a Meta hint), Backup (the Backup Panel), ChatGPT and Your website. A sheet opened from a panel opens over the window.
+  Your website with a website on GitHub is a Facts list (Website, Address as a link, Kept on
+  "GitHub · owner/repo"), a Meta hint, then "Change website…" (secondary) and "Write to a folder
+  on this computer instead" (link button); with nothing chosen, "Connect a website on GitHub"
+  (primary) and "Folder on this computer". "Connect your website" is a sheet in two steps: the
+  Backup sheet's GitHub code, then the repositories that hold `glose-site.json` as Repository Rows
+  (the site's name, its address and repository in Meta, "Ready for Glose" with a check).
 - **Spine and pages:** the window opens at the section in the address. A click on a spine section
   puts it in the address (replacing the entry, so Back does not walk the sections) and shows it
   from its top. Each time a section is shown it takes focus, so the first Tab goes to its first
@@ -2216,7 +2235,10 @@ Reference's gloss in the right margin beside its line, and the AI review's flags
   Beside the Desk), then in Write "Cite a Note"
   (secondary with a Key Cap, ⌘K or Ctrl+K) and "Ask the AI to check" (quiet); in Preview the post's
   path in Courier 12px Mute and "Write to site" (primary; "Choose your site" until a site folder is
-  set), with "Published elsewhere…" (quiet) before them while the piece is not published. A post
+  set), with "Published elsewhere…" (quiet) before them while the piece is not published. With a
+  website on GitHub there is no path: "Publish to Bogreolen" (primary), "Sending…" while Glose
+  commits, then a disabled "Sent" with a check until the Website item says online; a published
+  piece keeps "Published 3 Dec" and "Open on website" before it. A post
   marked as published elsewhere shows, in their place, a 16px Verdigris check and "Published 28
   Nov" in 600 14px, and "Open on website" (secondary, External Link icon) when it has an address.
   When the two do not fit on one row, the second drops under the first as one row. A one-line

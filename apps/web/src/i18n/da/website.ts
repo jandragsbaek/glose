@@ -1,0 +1,72 @@
+import type { Messages } from "../en.ts";
+import { clockTime } from "./format.ts";
+
+export const websiteMessages: Pick<Messages, "website"> = {
+  website: {
+    onGitHub: "Websted på GitHub",
+    folder: "Mappe på denne computer",
+    name: "Websted",
+    address: "Adresse",
+    keptOn: "Ligger på",
+    keptOnGitHub: (repository: string) => `GitHub · ${repository}`,
+    hint: "Glose sender et blogindlæg til dette websted, når du udgiver. Webstedets design ligger på GitHub, ikke i Glose.",
+    notChosenHint:
+      "Udgiv til et websted på GitHub, der er sat op til Glose, eller skriv blogindlæg i en mappe med et websted på denne computer.",
+    connect: "Forbind et websted på GitHub",
+    change: "Skift websted…",
+    useFolder: "Skriv i en mappe på denne computer i stedet",
+    useGitHub: "Brug et websted på GitHub i stedet",
+    sheetTitle: "Forbind dit websted",
+    intro:
+      "Glose udgiver til et websted, du har på GitHub. Log først ind på GitHub. Så kan Glose nå alle dine repositories, og skriver kun i webstedets mappe med indlæg.",
+    codeIntro: "Skriv denne kode på GitHub. Glose fortsætter af sig selv.",
+    choose:
+      "Vælg det websted, Glose sender dine blogindlæg til. Et websted står på listen, når det er sat op til Glose.",
+    ready: "Klar til Glose",
+    none: "Ingen af dine repositories på GitHub er sat op til Glose endnu. Den, der satte dit websted op, lægger en glose-site.json-fil i det.",
+    listFailed: "Glose kunne ikke læse dine repositories på GitHub.",
+    use: (name: string) => `Brug ${name}`,
+    chooseFailed: {
+      "not-chosen": "Vælg et websted først.",
+      "not-connected": "Glose er ikke længere logget ind på GitHub. Forbind GitHub igen.",
+      "no-access": "Din GitHub-konto kan ikke udgive til dette websted.",
+      "not-set-up": "Dette websted er ikke sat op til Glose.",
+      offline: "Glose kunne ikke nå GitHub. Prøv igen, når du er online.",
+      failed: "Glose kunne ikke forbinde webstedet. Prøv igen.",
+    },
+    publishTo: (name: string) => `Udgiv på ${name}`,
+    sending: "Sender…",
+    sent: "Sendt",
+    notSent: {
+      "not-chosen": "Ikke sendt. Vælg dit websted i Indstillinger.",
+      "not-connected": "Ikke sendt. Glose er ikke længere logget ind på GitHub.",
+      "no-access":
+        "Ikke sendt. Glose kan ikke udgive til dit websted. Spørg den, der satte dit websted op.",
+      "not-set-up":
+        "Ikke sendt. Dit websted er ikke længere sat op til Glose. Spørg den, der satte dit websted op.",
+      offline: "Ikke sendt. Glose kunne ikke nå GitHub. Prøv igen, når du er online.",
+      failed: "Ikke sendt. Noget gik galt på GitHub. Prøv igen.",
+    },
+    openSettings: "Åbn Indstillinger",
+    building: (site: string) => `${site} · bygges…`,
+    online: (site: string, at: Date) => `${site} · online ${clockTime.format(at)}`,
+    notBuilt: (site: string) => `${site} · ikke bygget`,
+    panelTitle: "Dit websted",
+    post: "Blogindlæg",
+    now: "Nu",
+    stepSent: "Sendt",
+    stepBuilding: "Bygges",
+    stepOnline: "På dit websted",
+    aboutAMinute: "cirka et minut",
+    keepWriting: "Du kan skrive videre. Glose siger til, når det er på dit websted.",
+    onlineSince: (at: Date) => `På dit websted siden ${clockTime.format(at)}`,
+    openOnWebsite: "Åbn på webstedet",
+    buildFailed: "Sendt, men dit websted kunne ikke bygges.",
+    timedOut: "Sendt, men Glose holdt op med at vente på dit websted.",
+    stillSafe: "Den forrige udgave er stadig online, og din tekst er i sikkerhed her.",
+    tryAgain: "Prøv igen",
+    copyDetails: "Kopiér detaljer",
+    copied: "Kopieret",
+    statusTitle: "Dit websted: det seneste blogindlæg, du udgav",
+  },
+};

@@ -1,9 +1,6 @@
 import {
-  AI_TRY_WORDS,
   type AskTryWords,
   VaultFolderNotSet,
-  keepTryWords,
-  MAX_SUGGESTED_WORDS,
   linkKey,
   type MarkPublished,
   POSTS_FOLDER,
@@ -11,6 +8,7 @@ import {
   PublicationNotReady,
   type PublicationRecord,
   PublishedElsewhere,
+  type PublishOutcome,
   postFileName,
   renderBlogPost,
   resolveReferences,
@@ -31,7 +29,7 @@ import {
   toFileName,
   TryWords,
   TryWordsUnavailable,
-  tryWordCount,
+  type WebsiteUnavailable,
   localDay,
 } from "@glose/contracts";
 import * as Clock from "effect/Clock";
@@ -42,17 +40,18 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import type * as Redacted from "effect/Redacted";
-import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import * as ChatGpt from "../chatgpt/ChatGpt.ts";
 import { Responses } from "../chatgpt/Responses.ts";
-import { askStructured, strictObject } from "../chatgpt/structured.ts";
+import { askStructured } from "../chatgpt/structured.ts";
 import * as Graph from "../vault/Graph.ts";
 import * as Sources from "../vault/Sources.ts";
 import * as Settings from "../settings/Settings.ts";
 import { writeFileAtomic } from "../storage.ts";
 import { writeKeepingFields } from "../vault/frontmatter.ts";
+import * as Website from "../website/Website.ts";
+import { tryWords } from "./writingTryWords.ts";
 import {
   parseWritingFile,
   renderWritingFile,
@@ -90,8 +89,9 @@ export class Writing extends Context.Service<
       readonly id: string;
       readonly replace: boolean;
     }) => Effect.Effect<
-      PublicationRecord,
+      PublishOutcome,
       | WritingProjectNotFound
+      | WebsiteUnavailable
       | SiteFolderNotSet
       | SiteFolderUnavailable
       | PublicationExists
@@ -121,25 +121,6 @@ export class Writing extends Context.Service<
 const MARKDOWN = ".md";
 
 const storageError = (cause: unknown) => new StorageError({ detail: String(cause) });
-
-export const TRY_WORDS_INSTRUCTIONS = `You help a person who writes in their own words. They chose a word, or a few words, in one of their sentences and want other ways to say just that part.
-
-You never write, rewrite or continue their sentence. You suggest only what could stand in place of the chosen words.
-
-Suggest up to ${MAX_SUGGESTED_WORDS} replacements. Each one:
-- replaces only the chosen words, so the sentence still reads correctly with it in their place (grammar, tense, number, article);
-- keeps the tone of the sentence, and keeps its meaning or offers a nearby shade of it;
-- is at most ${AI_TRY_WORDS} words, with no quotes and none of the words around it;
-- is not one of the tries the writer already has;
-- is in the language of the sentence.
-
-The most useful replacement comes first.`;
-
-const TRY_WORDS_SCHEMA = strictObject({
-  words: { type: "array", items: { type: "string" } },
-});
-
-const decodeTryWords = Schema.decodeUnknownEffect(Schema.fromJsonString(TryWords));
 
 const writingFolderOf = (settings: Settings.Settings["Service"], path: Path.Path) =>
   settings.get.pipe(
@@ -178,6 +159,8 @@ interface WritingDeps {
   readonly responses: Responses["Service"];
   readonly writingFolder: ReturnType<typeof writingFolderOf>;
   readonly aiAccess: ReturnType<typeof aiAccessOf>;
+  readonly website: Website.Website["Service"];
+  readonly writes: Semaphore.Semaphore;
 }
 
 interface ProjectWrite {
@@ -314,20 +297,14 @@ const save = Effect.fn("Writing.save")(function* (
   return saved;
 });
 
-const publish = Effect.fn("Writing.publish")(function* (
+type PublishInput = { readonly id: string; readonly replace: boolean };
+
+const writeToFolder = Effect.fn("Writing.writeToFolder")(function* (
   deps: WritingDeps,
-  { id, replace }: { readonly id: string; readonly replace: boolean },
+  project: WritingProject,
+  { siteFolder, replace }: { readonly siteFolder: string; readonly replace: boolean },
 ) {
   const { fs, path } = deps;
-  const project = yield* get(deps, id);
-  if (project.type !== "blog-post") {
-    return yield* new PublicationNotReady({ type: project.type });
-  }
-  if (isPublishedElsewhere(project.published)) {
-    return yield* new PublishedElsewhere();
-  }
-  const { siteFolder } = (yield* deps.settings.get).settings;
-  if (siteFolder === undefined || siteFolder === null) return yield* new SiteFolderNotSet();
   const source = path.join(siteFolder, POSTS_FOLDER[0]);
   const isFolder = yield* fs.stat(source).pipe(
     Effect.map((info) => info.type === "Directory"),
@@ -358,7 +335,58 @@ const publish = Effect.fn("Writing.publish")(function* (
   yield* write(deps, folder, { id: project.id, content: { ...project, published: record } }).pipe(
     Effect.mapError(storageError),
   );
-  return record;
+  return { _tag: "Written", record } satisfies PublishOutcome;
+});
+
+const recordOnline = (deps: WritingDeps, id: string, record: PublicationRecord) =>
+  deps.writes
+    .withPermit(
+      Effect.gen(function* () {
+        const project = yield* get(deps, id);
+        const folder = yield* deps.writingFolder;
+        yield* write(deps, folder, { id, content: { ...project, published: record } }).pipe(
+          Effect.mapError(storageError),
+        );
+      }),
+    )
+    .pipe(Effect.catch((error) => Effect.logWarning("Publication not recorded", error)));
+
+const sendToWebsite = Effect.fn("Writing.sendToWebsite")(function* (
+  deps: WritingDeps,
+  project: WritingProject,
+  replace: boolean,
+) {
+  const date = project.published?.date ?? localDay(yield* Clock.currentTimeMillis);
+  const references = yield* resolve(deps, project.body);
+  yield* deps.website.send({
+    id: project.id,
+    title: project.title,
+    date,
+    markdown: renderBlogPost(project, references, date),
+    replace,
+    previous: project.published?.file ?? null,
+    onOnline: (record) => recordOnline(deps, project.id, record),
+  });
+  return { _tag: "Sent" } satisfies PublishOutcome;
+});
+
+const publish = Effect.fn("Writing.publish")(function* (
+  deps: WritingDeps,
+  { id, replace }: PublishInput,
+) {
+  const project = yield* get(deps, id);
+  if (project.type !== "blog-post") {
+    return yield* new PublicationNotReady({ type: project.type });
+  }
+  if (isPublishedElsewhere(project.published)) {
+    return yield* new PublishedElsewhere();
+  }
+  const { siteFolder, siteGitHub } = (yield* deps.settings.get).settings;
+  if (siteGitHub !== undefined && siteGitHub !== null) {
+    return yield* sendToWebsite(deps, project, replace);
+  }
+  if (siteFolder === undefined || siteFolder === null) return yield* new SiteFolderNotSet();
+  return yield* writeToFolder(deps, project, { siteFolder, replace });
 });
 
 const markPublished = Effect.fn("Writing.markPublished")(function* (
@@ -421,42 +449,12 @@ const review = Effect.fn("Writing.review")(function* (deps: WritingDeps, id: str
   return keptReview(answer, { project, notes, cited });
 });
 
-const tryWords = Effect.fn("Writing.tryWords")(function* (deps: WritingDeps, input: AskTryWords) {
-  if (tryWordCount(input.text) > AI_TRY_WORDS) {
-    return yield* new TryWordsUnavailable({ reason: "too-long" });
-  }
-  const { token, model } = yield* deps.aiAccess.pipe(
-    Effect.mapError((reason) => new TryWordsUnavailable({ reason })),
-  );
-  const answer = yield* askStructured(deps.responses, {
-    token,
-    model,
-    instructions: TRY_WORDS_INSTRUCTIONS,
-    input: [
-      `=== The sentence (language: ${input.language}) ===`,
-      input.sentence,
-      "",
-      "=== The chosen words ===",
-      input.text,
-      "",
-      "=== The tries the writer already has ===",
-      ...input.tries,
-    ].join("\n"),
-    name: "try_words",
-    schema: TRY_WORDS_SCHEMA,
-    decode: decodeTryWords,
-  }).pipe(
-    Effect.tapError((error) => Effect.logWarning("Try words failed", error)),
-    Effect.mapError(() => new TryWordsUnavailable({ reason: "failed" })),
-  );
-  return { words: keepTryWords(answer.words, input.text, input.tries) };
-});
-
 export const make = Effect.gen(function* () {
   const path = yield* Path.Path;
   const settings = yield* Settings.Settings;
   const chatGpt = yield* ChatGpt.ChatGpt;
   const responses = yield* Responses;
+  const writes = yield* Semaphore.make(1);
   const deps: WritingDeps = {
     fs: yield* FileSystem.FileSystem,
     path,
@@ -466,9 +464,10 @@ export const make = Effect.gen(function* () {
     responses,
     writingFolder: writingFolderOf(settings, path),
     aiAccess: aiAccessOf(chatGpt, responses),
+    website: yield* Website.Website,
+    writes,
   };
 
-  const writes = yield* Semaphore.make(1);
   return Writing.of({
     list: list(deps),
     get: (id) => get(deps, id),
