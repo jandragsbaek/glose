@@ -724,6 +724,26 @@ button.rail__link {
   font-size: 13px;
 }
 
+/* Your own address: one line with its state icon, Lapis while waiting, Verdigris once secure. */
+.own-address__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
+}
+
+.own-address__icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+
+.own-address__icon--done {
+  color: var(--verdigris);
+}
+
 .website-steps {
   display: grid;
   gap: 8px;
@@ -5232,6 +5252,10 @@ textarea.properties__input {
 
 .settings-window__page:focus {
   outline: none;
+}
+
+.settings-window__page > .panel + .panel {
+  margin-top: 20px;
 }
 
 .settings-window__fieldset {

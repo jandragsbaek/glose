@@ -133,13 +133,8 @@ import {
   WritingReviewUnavailable,
 } from "./writing.ts";
 import { AskTryWords, TryWords, TryWordsUnavailable } from "./tries.ts";
-import {
-  ChooseWebsite,
-  PublishOutcome,
-  WebsiteOnGitHub,
-  WebsiteStatus,
-  WebsiteUnavailable,
-} from "./website.ts";
+import { PublishOutcome, WebsiteUnavailable } from "./website.ts";
+import { WEBSITE_METHODS, WebsiteRpcGroup } from "./websiteRpc.ts";
 
 export const RPC_METHODS = {
   serverInfo: "server.info",
@@ -198,9 +193,7 @@ export const RPC_METHODS = {
   githubCancel: "github.cancel",
   githubDisconnect: "github.disconnect",
   githubRepositories: "github.repositories",
-  websiteWatch: "website.watch",
-  websiteSites: "website.sites",
-  websiteChoose: "website.choose",
+  ...WEBSITE_METHODS,
   sessionsFind: "sessions.find",
   sessionsStart: "sessions.start",
   sessionsWatch: "sessions.watch",
@@ -501,16 +494,6 @@ export const GloseRpcGroup = RpcGroup.make(
     success: Schema.Array(GitHubRepository),
     error: RemoteRefused,
   }),
-  Rpc.make(RPC_METHODS.websiteWatch, { success: WebsiteStatus, stream: true }),
-  Rpc.make(RPC_METHODS.websiteSites, {
-    success: Schema.Array(WebsiteOnGitHub),
-    error: WebsiteUnavailable,
-  }),
-  Rpc.make(RPC_METHODS.websiteChoose, {
-    payload: ChooseWebsite,
-    success: SettingsView,
-    error: Schema.Union([WebsiteUnavailable, StorageError]),
-  }),
   Rpc.make(RPC_METHODS.sessionsFind, {
     payload: FindSession,
     success: Schema.NullOr(Session),
@@ -747,4 +730,4 @@ export const GloseRpcGroup = RpcGroup.make(
     success: WritingProject,
     error: Schema.Union([WritingProjectNotFound, VaultFolderNotSet, StorageError]),
   }),
-);
+).merge(WebsiteRpcGroup);

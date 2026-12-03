@@ -1,0 +1,8 @@
+<% case design
+   when "anbefaling" %>
+<p class="rating"><% 5.times do |i| %><% if i < rating %><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="--tilt: <%= [-6, 4, -2, 7, -4][i] %>deg"><path d="M12 3.5c4.8-.2 8.6 3.6 8.4 8.3-.2 4.6-3.9 8.3-8.6 8.2C7.2 20 3.6 16.3 3.7 11.8 3.8 7.2 7.6 3.7 12 3.5z" class="on"/></svg><% else %><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" style="--tilt: <%= [-6, 4, -2, 7, -4][i] %>deg"><path d="M12 3.8c4.6-.1 8.3 3.5 8.1 8-.2 4.5-3.8 8-8.3 7.9-4.5-.1-8-3.7-7.9-8.1.1-4.3 3.7-7.7 8.1-7.8z" class="off"/></svg><% end %><% end %><span><%= rating %> af 5</span></p>
+<% when "klaedebind" %>
+<span class="rating"><span class="loz" aria-hidden="true"><% 5.times do |i| %><b<%= safe(' class="on"') if i < rating %>></b><% end %></span><span><%= rating %> af 5</span></span>
+<% else %>
+<p class="rating"><span class="knots" aria-hidden="true"><% 5.times do |i| %><i<%= safe(' class="on"') if i < rating %>></i><% end %></span><span><%= rating %> af 5</span></p>
+<% end %>

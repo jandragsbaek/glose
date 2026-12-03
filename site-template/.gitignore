@@ -1,0 +1,7 @@
+output/
+.bridgetown-cache/
+.bridgetown-metadata
+.bundle/
+vendor/
+tmp/
+.DS_Store

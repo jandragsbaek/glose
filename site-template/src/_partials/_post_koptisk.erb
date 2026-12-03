@@ -1,0 +1,29 @@
+<main id="indhold" class="post">
+  <header class="post-head">
+    <p class="station"><span><time datetime="<%= iso_date post.date %>"><%= danish_date post.date %></time> · <%= reading_time body %></span></p>
+    <h1><%= post.data.title %></h1>
+    <% if book %><p class="by"><%= book_about book %></p><% end %>
+  </header>
+  <div class="side">
+    <% if book || rating || verdict || cover %>
+      <aside class="slip" aria-labelledby="bogen">
+        <h2 id="bogen">Bogen</h2>
+        <% if cover %><img class="cover" src="<%= cover %>" alt="Forsiden af <%= book && book["title"] ? book["title"] : post.data.title %>"><% end %>
+        <% if book %>
+          <dl>
+            <% if book["author"] %><dt>Af</dt><dd><%= book["author"] %></dd><% end %>
+            <% if book["title"] %><dt>Titel</dt><dd><i><%= book["title"] %></i></dd><% end %>
+            <% if book["publisher"] %><dt>Forlag</dt><dd><%= book["publisher"] %></dd><% end %>
+            <% if book["year"] %><dt>Udkom</dt><dd><%= book["year"] %></dd><% end %>
+          </dl>
+        <% end %>
+        <% if rating %><%= render "rating", rating: rating %><% end %>
+        <% if verdict %><p class="verdict"><%= verdict %></p><% end %>
+      </aside>
+    <% end %>
+    <% if notes %>
+      <aside class="slip notes" aria-labelledby="noter"><h2 id="noter">Noter</h2><%= notes %></aside>
+    <% end %>
+  </div>
+  <div class="prose"><%= body %></div>
+</main>

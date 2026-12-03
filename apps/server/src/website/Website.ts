@@ -1,32 +1,53 @@
 import {
+  type CreateWebsite,
+  type OwnAddress,
   PublicationExists,
   type PublicationRecord,
-  type RemoteRefused,
-  SITE_MANIFEST,
-  SiteManifest,
+  type SiteManifest,
   type SettingsView,
   type StorageError,
   sitePostFile,
   sitePostPath,
   sitePostUrl,
+  type WebsiteCreation,
   type WebsiteOnGitHub,
   type WebsiteStatus,
-  WebsiteUnavailable,
+  type WebsiteUnavailable,
 } from "@glose/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FiberHandle from "effect/FiberHandle";
 import * as HttpClient from "effect/http/HttpClient";
-import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
 import type * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
-import { GitHub, type RestAnswer, type RestRequest } from "../github/GitHub.ts";
+import { GitHub, type RestAnswer } from "../github/GitHub.ts";
 import * as Settings from "../settings/Settings.ts";
+import { address, setAddress } from "./address.ts";
+import { startCreating } from "./create.ts";
+import {
+  decodeCommitted,
+  decodeExisting,
+  decodeListed,
+  filePath,
+  domainPending,
+  liveAddress,
+  manifestOf,
+  PAGE,
+  pagesOf,
+  repoPath,
+  rest,
+  siteOf,
+  unavailable,
+  untilOnline,
+  type WebsiteContext,
+} from "./remote.ts";
+
+export { PAGES_A_RECORDS } from "./address.ts";
+export { COPY_GIVE_UP, COPY_POLL, TEMPLATE } from "./create.ts";
+export { GIVE_UP, NO_RUN_GRACE, POLL } from "./remote.ts";
 
 export interface SitePost {
   readonly id: string;
@@ -49,92 +70,15 @@ export class Website extends Context.Service<
     readonly send: (
       post: SitePost,
     ) => Effect.Effect<void, WebsiteUnavailable | PublicationExists | StorageError>;
+    readonly creation: Stream.Stream<WebsiteCreation>;
+    readonly create: (input: CreateWebsite) => Effect.Effect<void>;
+    readonly address: (repository: string) => Effect.Effect<OwnAddress, WebsiteUnavailable>;
+    readonly setAddress: (
+      repository: string,
+      domain: string | null,
+    ) => Effect.Effect<OwnAddress, WebsiteUnavailable>;
   }
 >()("glose/website/Website") {}
-
-export const POLL = Duration.seconds(10);
-export const NO_RUN_GRACE = Duration.seconds(90);
-export const GIVE_UP = Duration.minutes(20);
-
-const PAGE = 100;
-const OK_CONCLUSIONS: ReadonlySet<string> = new Set(["success", "skipped", "neutral"]);
-
-const Contents = Schema.Struct({ content: Schema.String, sha: Schema.String });
-const Existing = Schema.Struct({ sha: Schema.String });
-const Listed = Schema.Array(
-  Schema.Struct({
-    full_name: Schema.String,
-    permissions: Schema.optionalKey(Schema.Struct({ push: Schema.Boolean })),
-  }),
-);
-const Committed = Schema.Struct({
-  commit: Schema.Struct({ sha: Schema.String }),
-  content: Schema.Struct({ sha: Schema.String }),
-});
-const Runs = Schema.Struct({
-  workflow_runs: Schema.Array(
-    Schema.Struct({
-      name: Schema.optionalKey(Schema.NullOr(Schema.String)),
-      status: Schema.NullOr(Schema.String),
-      conclusion: Schema.NullOr(Schema.String),
-      html_url: Schema.String,
-    }),
-  ),
-});
-const decodeContents = Schema.decodeUnknownEffect(Contents);
-const decodeExisting = Schema.decodeUnknownEffect(Existing);
-const decodeListed = Schema.decodeUnknownEffect(Listed);
-const decodeCommitted = Schema.decodeUnknownEffect(Committed);
-const decodeRuns = Schema.decodeUnknownEffect(Runs);
-const decodeManifestJson = Schema.decodeUnknownEffect(Schema.fromJsonString(SiteManifest));
-
-const unavailable = (reason: WebsiteUnavailable["reason"]) => new WebsiteUnavailable({ reason });
-
-const reasonOf = (error: RemoteRefused): WebsiteUnavailable["reason"] => {
-  if (error.reason === "github-not-connected") return "not-connected";
-  return error.reason === "unreachable" ? "offline" : "failed";
-};
-
-const repoPath = (repository: string) => repository.split("/").map(encodeURIComponent).join("/");
-
-const filePath = (path: string) => path.split("/").map(encodeURIComponent).join("/");
-
-interface WebsiteContext {
-  readonly github: GitHub["Service"];
-  readonly settings: Settings.Settings["Service"];
-  readonly http: HttpClient.HttpClient;
-  readonly status: SubscriptionRef.SubscriptionRef<WebsiteStatus>;
-  readonly watch: FiberHandle.FiberHandle<void, never>;
-  readonly sent: Map<string, string>;
-}
-
-const rest = (ctx: WebsiteContext, request: RestRequest) =>
-  ctx.github.rest(request).pipe(Effect.mapError((error) => unavailable(reasonOf(error))));
-
-const manifestOf = Effect.fn("Website.manifest")(function* (
-  ctx: WebsiteContext,
-  repository: string,
-) {
-  const answer = yield* rest(ctx, {
-    method: "GET",
-    path: `/repos/${repoPath(repository)}/contents/${SITE_MANIFEST}`,
-  });
-  if (answer.status === 404) return yield* unavailable("not-set-up");
-  if (answer.status === 403) return yield* unavailable("no-access");
-  if (answer.status !== 200) return yield* unavailable("failed");
-  const file = yield* decodeContents(answer.body).pipe(
-    Effect.mapError(() => unavailable("not-set-up")),
-  );
-  return yield* decodeManifestJson(Buffer.from(file.content, "base64").toString("utf8")).pipe(
-    Effect.mapError(() => unavailable("not-set-up")),
-  );
-});
-
-const siteOf = (repository: string, manifest: SiteManifest): WebsiteOnGitHub => ({
-  repository,
-  name: manifest.name,
-  url: manifest.url,
-});
 
 const repositories = Effect.fn("Website.repositories")(function* (ctx: WebsiteContext) {
   const all: Array<string> = [];
@@ -255,112 +199,49 @@ const commit = Effect.fn("Website.commit")(function* (ctx: WebsiteContext, sendi
 
 type Dispatch = Extract<WebsiteStatus, { readonly _tag: "Building" }>;
 
-type RunsState =
-  | { readonly kind: "waiting"; readonly runs: number | null }
-  | { readonly kind: "built" }
-  | { readonly kind: "failed"; readonly detail: string };
-
-const runsState = Effect.fn("Website.runs")(function* (
-  ctx: WebsiteContext,
-  repository: string,
-  sha: string,
-) {
-  const answer = yield* rest(ctx, {
-    method: "GET",
-    path: `/repos/${repoPath(repository)}/actions/runs`,
-    query: { head_sha: sha },
-  }).pipe(Effect.orElseSucceed((): RestAnswer => ({ status: 0, body: null })));
-  const runs =
-    answer.status === 200
-      ? yield* decodeRuns(answer.body).pipe(
-          Effect.map((decoded) => decoded.workflow_runs),
-          Effect.orElseSucceed(() => null),
-        )
-      : null;
-  if (runs === null) return { kind: "waiting", runs: null } satisfies RunsState;
-  const failed = runs.find(
-    (run) => run.status === "completed" && !OK_CONCLUSIONS.has(run.conclusion ?? ""),
-  );
-  if (failed !== undefined) {
-    const name = failed.name ?? "build";
-    const conclusion = failed.conclusion ?? "unknown";
-    return {
-      kind: "failed",
-      detail: `GitHub Actions run "${name}" ended as ${conclusion}: ${failed.html_url}`,
-    } satisfies RunsState;
-  }
-  if (runs.length > 0 && runs.every((run) => run.status === "completed")) {
-    return { kind: "built" } satisfies RunsState;
-  }
-  return { kind: "waiting", runs: runs.length } satisfies RunsState;
-});
-
-const answers = (ctx: WebsiteContext, url: string) =>
-  ctx.http.execute(HttpClientRequest.get(url)).pipe(
-    Effect.timeout("30 seconds"),
-    Effect.map((response) => response.status === 200),
-    Effect.orElseSucceed(() => false),
-  );
-
 interface Watched {
   readonly dispatch: Dispatch;
   readonly repository: string;
   readonly sha: string;
   readonly post: SitePost;
   readonly record: PublicationRecord;
+  readonly probe: boolean;
 }
-
-const timedOutDetail = ({ dispatch, sha }: Watched, built: boolean) =>
-  built
-    ? `The website was built, but ${dispatch.url} did not answer within ${Duration.format(GIVE_UP)}.`
-    : `GitHub Actions did not finish building commit ${sha} within ${Duration.format(GIVE_UP)}.`;
 
 const watch = Effect.fn("Website.watch")(function* (ctx: WebsiteContext, watched: Watched) {
   const { dispatch } = watched;
-  const start = yield* Clock.currentTimeMillis;
-  const since = Effect.map(Clock.currentTimeMillis, (now) => Duration.millis(now - start));
-  let built = false;
-  while (Duration.isLessThan(yield* since, GIVE_UP)) {
-    yield* Effect.sleep(POLL);
-    if (!built) {
-      const state = yield* runsState(ctx, watched.repository, watched.sha);
-      if (state.kind === "failed") {
-        const reason = "build-failed";
-        yield* SubscriptionRef.set(ctx.status, {
-          ...dispatch,
-          _tag: "NotOnline",
-          reason,
-          detail: state.detail,
-        });
-        return;
-      }
-      const noRuns = state.kind === "waiting" && state.runs === 0;
-      built =
-        state.kind === "built" ||
-        (noRuns && Duration.isGreaterThanOrEqualTo(yield* since, NO_RUN_GRACE));
-      if (!built) continue;
-    }
-    if (yield* answers(ctx, dispatch.url)) {
-      yield* watched.post.onOnline(watched.record);
-      const onlineAt = yield* Clock.currentTimeMillis;
-      const online = { ...dispatch, _tag: "Online", onlineAt, record: watched.record } as const;
-      yield* SubscriptionRef.set(ctx.status, online);
-      return;
-    }
-  }
-  yield* SubscriptionRef.set(ctx.status, {
-    ...dispatch,
-    _tag: "NotOnline",
-    reason: "timed-out",
-    detail: timedOutDetail(watched, built),
+  const outcome = yield* untilOnline(ctx, {
+    repository: watched.repository,
+    sha: watched.sha,
+    url: dispatch.url,
+    probe: watched.probe,
   });
+  if (outcome.kind !== "online") {
+    yield* SubscriptionRef.set(ctx.status, {
+      ...dispatch,
+      _tag: "NotOnline",
+      reason: outcome.kind,
+      detail: outcome.detail,
+    });
+    return;
+  }
+  yield* watched.post.onOnline(watched.record);
+  const onlineAt = yield* Clock.currentTimeMillis;
+  const online = { ...dispatch, _tag: "Online", onlineAt, record: watched.record } as const;
+  yield* SubscriptionRef.set(ctx.status, online);
 });
 
 const send = Effect.fn("Website.send")(function* (ctx: WebsiteContext, post: SitePost) {
   const site = (yield* ctx.settings.get).settings.siteGitHub ?? null;
   if (site === null) return yield* unavailable("not-chosen");
   const { repository } = site;
-  const manifest = yield* manifestOf(ctx, repository);
+  const written = yield* manifestOf(ctx, repository);
+  const pages = yield* pagesOf(ctx, repository).pipe(Effect.orElseSucceed(() => null));
+  const live = liveAddress(pages);
+  const manifest = live === null ? written : { ...written, url: live };
+  if (manifest.url !== site.url) {
+    yield* ctx.settings.setSiteGitHub({ ...site, url: manifest.url }).pipe(Effect.ignore);
+  }
   const path = sitePostPath(manifest, post.date, post.title);
   const file = sitePostFile(repository, path);
   const sha = yield* commit(ctx, { target: { repository, manifest, path, file }, post });
@@ -376,7 +257,7 @@ const send = Effect.fn("Website.send")(function* (ctx: WebsiteContext, post: Sit
   const record: PublicationRecord = { date: post.date, file, url: dispatch.url };
   return yield* FiberHandle.run(
     ctx.watch,
-    watch(ctx, { dispatch, repository, sha, post, record }),
+    watch(ctx, { dispatch, repository, sha, post, record, probe: !domainPending(pages) }),
   ).pipe(Effect.asVoid);
 });
 
@@ -388,12 +269,18 @@ export const make = Effect.gen(function* () {
     status: yield* SubscriptionRef.make<WebsiteStatus>({ _tag: "Idle" }),
     watch: yield* FiberHandle.make<void, never>(),
     sent: new Map(),
+    creation: yield* SubscriptionRef.make<WebsiteCreation>({ _tag: "Idle" }),
+    creating: yield* FiberHandle.make<void, never>(),
   };
   return Website.of({
     status: SubscriptionRef.changes(ctx.status),
     sites: sites(ctx),
     choose: (repository) => choose(ctx, repository),
     send: (post) => send(ctx, post),
+    creation: SubscriptionRef.changes(ctx.creation),
+    create: (input) => startCreating(ctx, input),
+    address: (repository) => address(ctx, repository),
+    setAddress: (repository, domain) => setAddress(ctx, repository, domain),
   });
 });
 

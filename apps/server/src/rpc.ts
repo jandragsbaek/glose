@@ -1,5 +1,12 @@
-import { GloseRpcGroup, PageRefused, publicSession, RPC_METHODS } from "@glose/contracts";
+import {
+  GloseRpcGroup,
+  PageRefused,
+  publicSession,
+  RPC_METHODS,
+  type WebsiteCreation,
+} from "@glose/contracts";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import type * as RpcGroup from "effect/rpc/RpcGroup";
 import * as Stream from "effect/Stream";
 
@@ -140,6 +147,16 @@ const accountHandlers = ({ chatGpt, github, website }: RpcServices) =>
     [RPC_METHODS.websiteWatch]: () => website.status,
     [RPC_METHODS.websiteSites]: () => website.sites,
     [RPC_METHODS.websiteChoose]: ({ repository }) => website.choose(repository),
+    [RPC_METHODS.websiteCreate]: (input) => website.create(input),
+    [RPC_METHODS.websiteCreation]: () =>
+      website.creation.pipe(
+        Stream.runHead,
+        Effect.map(Option.getOrElse((): WebsiteCreation => ({ _tag: "Idle" }))),
+      ),
+    [RPC_METHODS.websiteAddress]: ({ repository }) => website.address(repository),
+    [RPC_METHODS.websiteSetAddress]: ({ repository, domain }) =>
+      website.setAddress(repository, domain),
+    [RPC_METHODS.websiteRemoveAddress]: ({ repository }) => website.setAddress(repository, null),
   }) satisfies Handlers;
 
 const sessionHandlers = ({ sessions }: RpcServices) =>

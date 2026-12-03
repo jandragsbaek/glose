@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <% home = resource.relative_url == relative_url("/") %>
+  <title><%= home || data.title.to_s.empty? ? site_name : "#{data.title} · #{site_name}" %></title>
+  <link rel="alternate" type="application/atom+xml" title="<%= site_name %>" href="<%= relative_url "/feed.xml" %>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="<%= font_stylesheet %>">
+  <link rel="stylesheet" href="<%= relative_url "/css/base.css" %>">
+  <link rel="stylesheet" href="<%= relative_url "/css/#{design}.css" %>">
+</head>
+<body class="<%= design %>">
+  <a class="skip" href="#indhold">Gå til indholdet</a>
+  <%= render "frame_#{design}", content: yield %>
+</body>
+</html>

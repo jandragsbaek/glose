@@ -1,0 +1,8 @@
+{
+  "glose": 1,
+  "name": "Min hjemmeside",
+  "url": "https://example.github.io/",
+  "posts": "src/_posts",
+  "postUrl": "/{year}/{month}/{day}/{slug}/",
+  "design": "anbefaling"
+}
