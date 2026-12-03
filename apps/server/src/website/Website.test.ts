@@ -306,6 +306,27 @@ it.layer(NodeServices.layer)("Website", (it) => {
       ),
   );
 
+  it.effect("keeps waiting while GitHub cannot say how the build went", () =>
+    withWebsite(({ service, answer, requests, post, status, tick }) =>
+      Effect.gen(function* () {
+        answer("GET", `${CONTENTS}/glose-site.json`, ok(manifestFile(MANIFEST)));
+        answer(
+          "PUT",
+          `${CONTENTS}/${POST_PATH}`,
+          ok({ commit: { sha: "commit-1" }, content: { sha: "blob-1" } }),
+        );
+        answer("GET", `${API}/repos/${REPO}/actions/runs`, { status: 502, body: null });
+        answer("GET", POST_URL, ok("<html></html>"));
+
+        yield* service.send(post());
+        yield* Effect.forEach([4, 5, 6, 7, 8, 9, 10, 11, 12, 13], tick, { discard: true });
+
+        assert.strictEqual((yield* status)._tag, "Building");
+        assert.isUndefined(requests.find((request) => request.url === POST_URL));
+      }),
+    ),
+  );
+
   it.effect("asks before replacing a post Glose did not send, and updates its own", () =>
     withWebsite(({ service, answer, requests, post }) =>
       Effect.gen(function* () {

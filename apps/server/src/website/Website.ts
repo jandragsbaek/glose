@@ -256,7 +256,7 @@ const commit = Effect.fn("Website.commit")(function* (ctx: WebsiteContext, sendi
 type Dispatch = Extract<WebsiteStatus, { readonly _tag: "Building" }>;
 
 type RunsState =
-  | { readonly kind: "waiting"; readonly runs: number }
+  | { readonly kind: "waiting"; readonly runs: number | null }
   | { readonly kind: "built" }
   | { readonly kind: "failed"; readonly detail: string };
 
@@ -274,9 +274,10 @@ const runsState = Effect.fn("Website.runs")(function* (
     answer.status === 200
       ? yield* decodeRuns(answer.body).pipe(
           Effect.map((decoded) => decoded.workflow_runs),
-          Effect.orElseSucceed(() => []),
+          Effect.orElseSucceed(() => null),
         )
-      : [];
+      : null;
+  if (runs === null) return { kind: "waiting", runs: null } satisfies RunsState;
   const failed = runs.find(
     (run) => run.status === "completed" && !OK_CONCLUSIONS.has(run.conclusion ?? ""),
   );

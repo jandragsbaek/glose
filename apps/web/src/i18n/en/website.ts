@@ -65,7 +65,7 @@ export const websiteMessages = {
     buildFailed: "Sent, but your website could not be built.",
     timedOut: "Sent, but Glose stopped waiting for your website.",
     stillSafe: "The last version is still online, and your text is safe here.",
-    tryAgain: "Try again",
+    publishAgain: "Publish it again from Preview when you are ready.",
     copyDetails: "Copy details",
     copied: "Copied",
     statusTitle: "Your website: the latest Blog post you published",

@@ -1051,7 +1051,7 @@ step done, a 10px Lapis dot with a 3px Lapis ring for the step now, a hollow Str
 ring for the rest, "about a minute" in Mute beside Being built) and the Address in Courier 12px
 Mute (a link once online, then "Open on website" as a secondary button). A failure takes the
 rubric Initial, the reason in 600 with "The last version is still online, and your text is safe
-here.", then Try again (primary) and Copy details (link button). A failure opens the panel by
+here. Publish it again from Preview when you are ready.", then Copy details (link button). A failure opens the panel by
 itself, so it is never only a small item at the foot of the window.
 
 ### Settings Window

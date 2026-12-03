@@ -253,7 +253,7 @@ website, publishing a Blog post to it, and the Website item; the book review is 
   repository), and the site's content inside the Vault (the Vault is private; a free Pages site
   needs a public repository).
 - The contract: a `glose-site.json` at the root of the website's repository, written by whoever
-  sets the site up. Built: `glose` (1), `name`, `url` (https), `branch` (optional; the
+  sets the site up. Built: `glose` (1), `name`, `url` (https, a path allowed for a project site such as `https://owner.github.io/repo/`), `branch` (optional; the
   repository's default branch without it), `posts` (a folder inside the repository) and
   `postUrl` (the post's path on the site with `{year}`, `{month}`, `{day}` and `{slug}`). The file
   name is `{date}-{slug}.md`, as for a folder. Later, with the book review: images folder and its
@@ -280,8 +280,9 @@ website, publishing a Blog post to it, and the Website item; the book review is 
   the file gets `published`, and the Preview bar shows "Published <date>" and "Open on website".
 - Sent but not online is its own state, never published. A failed build: "Sent, but your
   website could not be built. The last version is still online, and your text is safe here."
-  The status bar item turns Rubric with its icon; the panel offers Try again and Copy details
-  (a plain report, as for a failed sync). Offline: nothing is sent; try again later. A revoked
+  The status bar item turns Rubric with its icon; the panel says to publish again from Preview
+  and offers Copy details (a plain report, as for a failed sync). It has no Try again of its own:
+  after a Vault or website change it could send another piece, or send to another site. Offline: nothing is sent; try again later. A revoked
   sign-in: "Connect GitHub again". No access or a broken `glose-site.json`: ask the person who
   set up the website, with Copy details. Publishing again updates the same file; a file Glose
   did not write asks first, as today.
@@ -290,7 +291,9 @@ website, publishing a Blog post to it, and the Website item; the book review is 
   without asking. A retry after a failed build updates the file Glose sent in this run; a file
   Glose did not send asks first, as for a folder. Glose watches the Actions runs for its commit
   every 10 seconds; with no run after 90 seconds it asks the post's address straight away; it
-  stops after 20 minutes. Only the latest Blog post sent is watched, and only while Glose runs.
+  stops after 20 minutes. Only the latest Blog post sent is watched, and only while Glose runs. The record goes into the
+  Vault the post was sent from; a piece renamed while its website builds gets no record (the
+  next publish sends it again).
 - Risk chosen knowingly: the status bar is small and far from the text, so a failed build may go
   unseen. A failure opens the Website panel by itself, and the publish button is back.
 - Cut for now: removing a Blog post from the website in Glose, an offline queue, several

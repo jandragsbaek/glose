@@ -13,7 +13,9 @@ export const isRepositoryFolder = (value: string): boolean =>
 
 const RepositoryFolder = Schema.String.pipe(Schema.check(Schema.makeFilter(isRepositoryFolder)));
 
-const SiteAddress = Schema.Trim.pipe(Schema.check(Schema.isPattern(/^https:\/\/[^\s/?#]+\/?$/u)));
+const SiteAddress = Schema.Trim.pipe(
+  Schema.check(Schema.isPattern(/^https:\/\/[^\s/?#]+(?:\/[^\s?#]*)?$/u)),
+);
 
 const PostAddress = Schema.String.pipe(Schema.check(Schema.isPattern(/^\/[^\s]*$/u)));
 

@@ -247,4 +247,45 @@ it.layer(NodeServices.layer)("Writing publications", (it) => {
         );
       }).pipe(Effect.scoped),
   );
+
+  it.effect("records a Blog post that goes online in the Vault it was sent from", () =>
+    Effect.gen(function* () {
+      const { dirs, vaultFolder, layer } = yield* setUp();
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const sent: Array<SitePost> = [];
+      const website = Layer.succeed(Website, {
+        status: Stream.empty,
+        sites: Effect.succeed([]),
+        choose: () => Effect.die("not chosen here"),
+        send: (post) => Effect.sync(() => void sent.push(post)),
+      });
+      yield* Effect.gen(function* () {
+        const writing = yield* Writing;
+        const settings = yield* Settings.Settings;
+        yield* settings.setSiteGitHub({
+          repository: "bogreolen/bogreolen.github.io",
+          name: "Bogreolen",
+          url: "https://bogreolen.github.io",
+        });
+        const post = yield* writing.create(POST);
+        yield* writing.publish({ id: post.id, replace: false });
+        const other = path.join(dirs.homeDir, "Other");
+        yield* settings.completeSetup({ language: "en", vaultFolder: other, action: "create" });
+        yield* writing.create(POST);
+
+        const record = { date: "2026-12-03", file: "github.com/a/b/post.md", url: null };
+        yield* (sent[0] ?? assert.fail("not sent")).onOnline(record);
+
+        const file = (folder: string) => path.join(folder, "Writing", `${post.id}.md`);
+        assert.include(yield* fs.readFileString(file(vaultFolder)), "published: 2026-12-03");
+        assert.notInclude(yield* fs.readFileString(file(other)), "published");
+      }).pipe(
+        Effect.provide(
+          Layer.effect(Writing, make).pipe(Layer.provide(website), Layer.provide(layer)),
+        ),
+        Effect.provide(layer),
+      );
+    }).pipe(Effect.scoped),
+  );
 });

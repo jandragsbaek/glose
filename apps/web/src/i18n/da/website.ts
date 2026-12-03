@@ -64,7 +64,7 @@ export const websiteMessages: Pick<Messages, "website"> = {
     buildFailed: "Sendt, men dit websted kunne ikke bygges.",
     timedOut: "Sendt, men Glose holdt op med at vente på dit websted.",
     stillSafe: "Den forrige udgave er stadig online, og din tekst er i sikkerhed her.",
-    tryAgain: "Prøv igen",
+    publishAgain: "Udgiv det igen fra Forhåndsvisning, når du er klar.",
     copyDetails: "Kopiér detaljer",
     copied: "Kopieret",
     statusTitle: "Dit websted: det seneste blogindlæg, du udgav",

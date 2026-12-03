@@ -338,15 +338,19 @@ const writeToFolder = Effect.fn("Writing.writeToFolder")(function* (
   return { _tag: "Written", record } satisfies PublishOutcome;
 });
 
-const recordOnline = (deps: WritingDeps, id: string, record: PublicationRecord) =>
+interface Sent {
+  readonly folder: string;
+  readonly id: string;
+  readonly record: PublicationRecord;
+}
+
+const recordOnline = (deps: WritingDeps, { folder, id, record }: Sent) =>
   deps.writes
     .withPermit(
       Effect.gen(function* () {
-        const project = yield* get(deps, id);
-        const folder = yield* deps.writingFolder;
-        yield* write(deps, folder, { id, content: { ...project, published: record } }).pipe(
-          Effect.mapError(storageError),
-        );
+        const project = yield* read(deps, folder, id);
+        if (Option.isNone(project)) return;
+        yield* write(deps, folder, { id, content: { ...project.value, published: record } });
       }),
     )
     .pipe(Effect.catch((error) => Effect.logWarning("Publication not recorded", error)));
@@ -358,6 +362,7 @@ const sendToWebsite = Effect.fn("Writing.sendToWebsite")(function* (
 ) {
   const date = project.published?.date ?? localDay(yield* Clock.currentTimeMillis);
   const references = yield* resolve(deps, project.body);
+  const folder = yield* deps.writingFolder;
   yield* deps.website.send({
     id: project.id,
     title: project.title,
@@ -365,7 +370,7 @@ const sendToWebsite = Effect.fn("Writing.sendToWebsite")(function* (
     markdown: renderBlogPost(project, references, date),
     replace,
     previous: project.published?.file ?? null,
-    onOnline: (record) => recordOnline(deps, project.id, record),
+    onOnline: (record) => recordOnline(deps, { folder, id: project.id, record }),
   });
   return { _tag: "Sent" } satisfies PublishOutcome;
 });

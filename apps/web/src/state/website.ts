@@ -20,5 +20,3 @@ export const websiteSitesAtom = Atom.family((login: string) =>
 );
 
 export const chooseWebsiteAtom = GloseClient.mutation(RPC_METHODS.websiteChoose);
-
-export const websiteSheetAtom = Atom.make(false).pipe(Atom.keepAlive);

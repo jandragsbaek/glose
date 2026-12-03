@@ -1,12 +1,11 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import type { WebsiteStatus } from "@glose/contracts";
-import * as Exit from "effect/Exit";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Check, Copy, ExternalLink, Globe, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { useT } from "../i18n/I18n.tsx";
-import { publishWritingAtom, WRITING_KEYS } from "../state/writing.ts";
+import { staleWritingAtom } from "../state/writing.ts";
 import { websiteStatusAtom } from "../state/website.ts";
 import { Panel } from "./ui.tsx";
 
@@ -80,16 +79,6 @@ function CopyDetails({ detail }: { readonly detail: string }) {
 
 function NotOnline({ status }: { readonly status: Extract<Shown, { _tag: "NotOnline" }> }) {
   const t = useT();
-  const publish = useAtomSet(publishWritingAtom, { mode: "promiseExit" });
-  const [busy, setBusy] = useState(false);
-  const retry = async () => {
-    setBusy(true);
-    const exit = await publish({
-      payload: { id: status.id, replace: false },
-      reactivityKeys: WRITING_KEYS.list,
-    });
-    if (Exit.isFailure(exit)) setBusy(false);
-  };
   return (
     <div className="website-status__problem">
       <p className="website-status__problem-text">
@@ -98,18 +87,10 @@ function NotOnline({ status }: { readonly status: Extract<Shown, { _tag: "NotOnl
           <strong>
             {status.reason === "build-failed" ? t.website.buildFailed : t.website.timedOut}
           </strong>{" "}
-          {t.website.stillSafe}
+          {t.website.stillSafe} {t.website.publishAgain}
         </span>
       </p>
-      <p className="button-row">
-        <button
-          type="button"
-          className="button button--primary"
-          disabled={busy}
-          onClick={() => void retry()}
-        >
-          {t.website.tryAgain}
-        </button>
+      <p>
         <CopyDetails detail={`${status.title}\n${status.url}\n${status.detail}`} />
       </p>
     </div>
@@ -190,6 +171,12 @@ export function WebsiteItem() {
   const panel = useRef<HTMLDivElement>(null);
   const status = useWebsiteStatus();
   const failedAt = status?._tag === "NotOnline" ? status.sentAt : null;
+  const onlineAt = status?._tag === "Online" ? status.onlineAt : null;
+  const stale = useAtomSet(staleWritingAtom);
+  // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- the server saved the Publication when the post went online; the Writing projects list reads it again
+  useEffect(() => {
+    if (onlineAt !== null) stale();
+  }, [onlineAt, stale]);
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- opens the DOM popover when a build fails, so a failure is never only a small item in the status bar
   useEffect(() => {
     if (failedAt !== null && panel.current?.matches(":popover-open") === false) {
