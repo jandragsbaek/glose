@@ -27,7 +27,7 @@ import {
   ReadingListRef,
   ReadingPageDecision,
 } from "./readingList.ts";
-import { RecordReview, ReviewQueue } from "./recall.ts";
+import { RecordedReview, RecordReview, ReviewQueue } from "./recall.ts";
 import { CreateNote, ExtendNote, PageDecision, PageRefused, StartResearch } from "./research.ts";
 import { ServerInfo } from "./server.ts";
 import {
@@ -227,6 +227,7 @@ export const RPC_METHODS = {
   cardsDelete: "cards.delete",
   recallQueue: "recall.queue",
   recallReview: "recall.review",
+  recallUndoReview: "recall.undoReview",
   versionsWatch: "versions.watch",
   versionsEndDay: "versions.endDay",
   versionsBackUpToGitHub: "versions.backUpToGitHub",
@@ -647,8 +648,10 @@ export const GloseRpcGroup = RpcGroup.make(
   Rpc.make(RPC_METHODS.recallQueue, { success: ReviewQueue, error: VaultErrors }),
   Rpc.make(RPC_METHODS.recallReview, {
     payload: RecordReview,
+    success: RecordedReview,
     error: Schema.Union([CardNotFound, VaultFolderNotSet, StorageError]),
   }),
+  Rpc.make(RPC_METHODS.recallUndoReview, { payload: RecordedReview, error: VaultErrors }),
   Rpc.make(RPC_METHODS.versionsWatch, { success: VersionsStatus, stream: true }),
   Rpc.make(RPC_METHODS.versionsEndDay, { payload: EndDay }),
   Rpc.make(RPC_METHODS.versionsBackUpToGitHub, { payload: BackUpToGitHub, error: RemoteRefused }),

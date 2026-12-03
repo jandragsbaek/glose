@@ -1,4 +1,4 @@
-import type { GraphView, Source } from "@glose/contracts";
+import type { GraphView, Source, SourceKind } from "@glose/contracts";
 
 import { callNumber, type MissingDetail, missingDetails } from "./source.ts";
 
@@ -54,11 +54,13 @@ export const sourceRecords = (
 export type RegisterOrder = "added" | "call" | "author";
 export type ReadingFilter = "all" | "in-progress" | "done";
 export type CitationFilter = "all" | "ready" | "missing";
+export type KindFilter = "all" | SourceKind;
 
 export interface RegisterQuery {
   readonly text: string;
   readonly reading: ReadingFilter;
   readonly citation: CitationFilter;
+  readonly kind: KindFilter;
 }
 
 const matchesText = (record: SourceRecord, needle: string, locale: string) => {
@@ -84,6 +86,7 @@ export const filterRecords = (
       (query.reading === "all" ||
         (query.reading === "done") === (record.source.readingStep === "done")) &&
       (query.citation === "all" || (query.citation === "missing") === record.missing.length > 0) &&
+      (query.kind === "all" || query.kind === record.source.kind) &&
       matchesText(record, needle, locale),
   );
 };

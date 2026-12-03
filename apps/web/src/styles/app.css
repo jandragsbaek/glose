@@ -3902,7 +3902,9 @@ textarea.properties__input {
   padding: 12px 32px;
 }
 
-.review__bar > .button {
+.review__actions {
+  display: flex;
+  gap: 8px;
   justify-self: end;
 }
 

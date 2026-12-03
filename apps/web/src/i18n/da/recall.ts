@@ -58,6 +58,8 @@ export const recallMessages: Pick<Messages, "recall" | "review" | "cards" | "sco
     doneToday: "Du har gennemgået alle kort for i dag. Flere kommer igen i morgen.",
     backToRecall: "Tilbage til Genkaldelse",
     failed: "Glose kunne ikke gemme gennemgangen. Prøv igen.",
+    undo: "Fortryd den sidste gennemgang",
+    undoFailed: "Glose kunne ikke fortryde den sidste gennemgang. Prøv igen.",
   },
   cards: {
     extraction: "Kortudtræk",

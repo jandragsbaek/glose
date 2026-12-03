@@ -10,3 +10,5 @@ export const reviewQueueAtom = GloseClient.query(RPC_METHODS.recallQueue, undefi
 });
 
 export const recordReviewAtom = GloseClient.mutation(RPC_METHODS.recallReview);
+
+export const undoReviewAtom = GloseClient.mutation(RPC_METHODS.recallUndoReview);
