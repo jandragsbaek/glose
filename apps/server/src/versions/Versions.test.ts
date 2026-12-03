@@ -60,6 +60,7 @@ const withVault = <A, E>(
       repository: () => Effect.succeed(remote),
       repositories: Effect.succeed([]),
       gitConfig: Effect.succeed({}),
+      rest: () => Effect.die("no GitHub REST calls here"),
     });
     const deps = Layer.mergeAll(
       Settings.layer,

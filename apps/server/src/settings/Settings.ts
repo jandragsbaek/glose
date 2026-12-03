@@ -7,6 +7,7 @@ import {
   type SettingsView,
   SiteFolderUnavailable,
   StorageError,
+  type WebsiteOnGitHub,
 } from "@glose/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -39,6 +40,7 @@ export class Settings extends Context.Service<
     readonly setSiteFolder: (
       siteFolder: string,
     ) => Effect.Effect<SettingsView, SiteFolderUnavailable | StorageError>;
+    readonly setSiteGitHub: (site: WebsiteOnGitHub) => Effect.Effect<SettingsView, StorageError>;
   }
 >()("glose/Settings") {}
 
@@ -107,6 +109,10 @@ const isFree = Effect.fn("Settings.isFree")(
 );
 
 const SUGGESTION_TRIES = 20;
+
+const withSite =
+  (site: Pick<SettingsData, "siteFolder" | "siteGitHub">) =>
+  (settings: SettingsData): SettingsData => ({ ...settings, ...site });
 
 const freeVaultFolder = Effect.fn("Settings.freeVaultFolder")(function* (
   fs: FileSystem.FileSystem,
@@ -234,8 +240,9 @@ export const make = Effect.gen(function* () {
       if (!(yield* isFolder(fs, path.join(folder, "src")))) {
         return yield* unavailable("not-bridgetown");
       }
-      return yield* update((settings) => ({ ...settings, siteFolder: path.resolve(folder) }));
+      return yield* update(withSite({ siteFolder: path.resolve(folder), siteGitHub: null }));
     }),
+    setSiteGitHub: (site) => update(withSite({ siteFolder: null, siteGitHub: site })),
   });
 });
 

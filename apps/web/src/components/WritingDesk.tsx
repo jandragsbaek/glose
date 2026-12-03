@@ -37,6 +37,8 @@ function DeskTop({ desk, act }: DeskParts) {
         reviewing={desk.reviewState === "running"}
         onReview={() => void act.runReview()}
         siteFolder={desk.siteFolder}
+        website={desk.website}
+        sent={desk.sent}
         postFile={desk.postFile}
         publishing={desk.publish.kind === "writing"}
         onPublish={() => void act.runPublish(false)}

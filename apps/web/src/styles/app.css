@@ -675,6 +675,102 @@ button.rail__link {
   margin-bottom: 14px;
 }
 
+/*
+ * The website item: the latest Blog post on its way to the website on GitHub. Sent, Being built
+ * and On your website as a short list; Lapis marks the step now, Verdigris the steps done.
+ */
+.website-status__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.website-status__done {
+  color: var(--verdigris);
+}
+
+.website-status__address {
+  font: 400 12px/1.45 var(--font-call);
+  color: var(--mute);
+}
+
+.website-status__problem {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.website-status__problem-text {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+}
+
+.website-status__warn {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--rubric);
+  stroke-width: 1.8;
+}
+
+.website-status__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.website-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.website-steps__step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.website-steps__step--todo {
+  color: var(--mute);
+}
+
+.website-steps__dot {
+  flex: none;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  margin: 0 2px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+}
+
+.website-steps__step--now .website-steps__dot {
+  border-color: var(--primary);
+  background: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
+.website-steps__check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--verdigris);
+  stroke-width: 2;
+}
+
+.website-steps__hint {
+  color: var(--mute);
+  font-size: 12.5px;
+}
+
 /* A failed sync: why, what to do, Sync now, and git's own words folded under Technical details. */
 .versions-problem:focus {
   outline: none;

@@ -37,8 +37,21 @@ export class GitHub extends Context.Service<
     readonly repository: (name: string) => Effect.Effect<string, RemoteRefused>;
     readonly repositories: Effect.Effect<ReadonlyArray<GitHubRepository>, RemoteRefused>;
     readonly gitConfig: Effect.Effect<Readonly<Record<string, string>>>;
+    readonly rest: (request: RestRequest) => Effect.Effect<RestAnswer, RemoteRefused>;
   }
 >()("glose/github/GitHub") {}
+
+export interface RestRequest {
+  readonly method: "GET" | "PUT";
+  readonly path: string;
+  readonly query?: Readonly<Record<string, string>>;
+  readonly body?: unknown;
+}
+
+export interface RestAnswer {
+  readonly status: number;
+  readonly body: unknown;
+}
 
 const Saved = Schema.Struct({ login: Schema.String, token: Schema.String });
 type Saved = typeof Saved.Type;
@@ -374,6 +387,25 @@ const repositories = Effect.fn("GitHub.repositories")(function* (ctx: GitHubCont
   return found.toSorted((a, b) => Number(b.vault) - Number(a.vault));
 });
 
+const rest = Effect.fn("GitHub.rest")(function* (ctx: GitHubContext, request: RestRequest) {
+  const saved = yield* signedIn(ctx);
+  const url = `${ctx.api.apiUrl}${request.path}`;
+  const base = request.method === "GET" ? HttpClientRequest.get(url) : HttpClientRequest.put(url);
+  const withQuery =
+    request.query === undefined ? base : HttpClientRequest.setUrlParams(base, request.query);
+  const full =
+    request.body === undefined
+      ? withQuery
+      : HttpClientRequest.bodyJsonUnsafe(withQuery, request.body);
+  const response = yield* apiRequest(ctx, saved.token, full).pipe(
+    Effect.tapError((error) => Effect.logWarning("GitHub did not answer", error)),
+    Effect.mapError(() => refused("unreachable")),
+  );
+  if (response.status === 401) return yield* unexpected(ctx, response);
+  const body = yield* response.json.pipe(Effect.orElseSucceed((): unknown => null));
+  return { status: response.status, body };
+});
+
 const disconnect = Effect.fn("GitHub.disconnect")(function* (ctx: GitHubContext) {
   yield* FiberHandle.clear(ctx.attempt);
   yield* writeSaved(ctx, null);
@@ -424,6 +456,7 @@ export const make = Effect.gen(function* () {
     disconnect: disconnect(ctx),
     repository: (name) => repository(ctx, name),
     repositories: repositories(ctx),
+    rest: (request) => rest(ctx, request),
     gitConfig: readSaved(ctx).pipe(
       Effect.map((saved) => gitConfigOf(ctx, saved)),
       Effect.orElseSucceed(() => ({})),

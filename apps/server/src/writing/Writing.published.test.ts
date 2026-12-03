@@ -2,12 +2,15 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as Settings from "../settings/Settings.ts";
 import { POST, setUp } from "../testkit/writing.ts";
-import { Writing } from "./Writing.ts";
+import { type SitePost, Website } from "../website/Website.ts";
+import { make, Writing } from "./Writing.ts";
 
 it.layer(NodeServices.layer)("Writing publications", (it) => {
   it.effect("publishes a Blog post into the Bridgetown site and asks before replacing it", () =>
@@ -32,14 +35,15 @@ it.layer(NodeServices.layer)("Writing publications", (it) => {
         );
         yield* settings.setSiteFolder(site);
 
-        const record = yield* writing.publish({ id: post.id, replace: false });
+        const outcome = yield* writing.publish({ id: post.id, replace: false });
         const file = path.join(
           site,
           "src",
           "_posts",
           "2026-11-13-a-busy-day-is-not-a-productive-day.md",
         );
-        assert.deepStrictEqual(record, { date: "2026-11-13", file, url: null });
+        const record = { date: "2026-11-13", file, url: null };
+        assert.deepStrictEqual(outcome, { _tag: "Written", record });
         assert.strictEqual(
           yield* fs.readFileString(file),
           [
@@ -63,7 +67,7 @@ it.layer(NodeServices.layer)("Writing publications", (it) => {
           [exists._tag, "file" in exists ? exists.file : null],
           ["PublicationExists", file],
         );
-        assert.deepStrictEqual(yield* writing.publish({ id: post.id, replace: true }), record);
+        assert.deepStrictEqual(yield* writing.publish({ id: post.id, replace: true }), outcome);
       }).pipe(Effect.provide(layer));
     }).pipe(Effect.scoped),
   );
@@ -99,14 +103,16 @@ it.layer(NodeServices.layer)("Writing publications", (it) => {
           assert.isNull(cleared.published);
           assert.notInclude(yield* fs.readFileString(file), "published");
 
-          const written = yield* writing.publish({ id: post.id, replace: false });
+          const outcome = yield* writing.publish({ id: post.id, replace: false });
+          assert.strictEqual(outcome._tag, "Written");
+          const written = outcome._tag === "Written" ? outcome.record : null;
           assert.deepStrictEqual((yield* writing.clearPublished(post.id)).published, written);
           const again = yield* writing
             .markPublished({ id: post.id, date: "2026-11-28", url: null })
             .pipe(Effect.flip);
           assert.deepStrictEqual(
             [again._tag, "file" in again ? again.file : null],
-            ["PublicationExists", written.file],
+            ["PublicationExists", written?.file],
           );
 
           const assignment = yield* writing.create({
@@ -188,6 +194,98 @@ it.layer(NodeServices.layer)("Writing publications", (it) => {
           url: null,
         });
       }).pipe(Effect.provide(layer));
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "sends a Blog post to the website on GitHub and records it only once it is online",
+    () =>
+      Effect.gen(function* () {
+        const { layer } = yield* setUp();
+        const sent: Array<SitePost> = [];
+        const sentAt = (index: number) => sent[index] ?? assert.fail(`post ${index} not sent`);
+        const website = Layer.succeed(Website, {
+          status: Stream.empty,
+          sites: Effect.succeed([]),
+          choose: () => Effect.die("not chosen here"),
+          send: (post) => Effect.sync(() => void sent.push(post)),
+        });
+        yield* TestClock.setTime(new Date(2026, 11, 3, 9, 30).getTime());
+        yield* Effect.gen(function* () {
+          const writing = yield* Writing;
+          yield* (yield* Settings.Settings).setSiteGitHub({
+            repository: "bogreolen/bogreolen.github.io",
+            name: "Bogreolen",
+            url: "https://bogreolen.github.io",
+          });
+          const post = yield* writing.create(POST);
+
+          assert.deepStrictEqual(yield* writing.publish({ id: post.id, replace: false }), {
+            _tag: "Sent",
+          });
+          assert.isNull((yield* writing.get(post.id)).published);
+          const first = sentAt(0);
+          assert.deepInclude(first, { date: "2026-12-03", previous: null });
+          assert.include(first.markdown, "[^1]: Cal Newport, *Deep Work*");
+
+          const record = {
+            date: "2026-12-03",
+            file: "github.com/bogreolen/bogreolen.github.io/src/_posts/2026-12-03-a-busy-day.md",
+            url: "https://bogreolen.github.io/2026/12/03/a-busy-day/",
+          };
+          yield* first.onOnline(record);
+          assert.deepStrictEqual((yield* writing.get(post.id)).published, record);
+
+          yield* TestClock.adjust("1 day");
+          yield* writing.publish({ id: post.id, replace: false });
+          assert.deepInclude(sentAt(1), { date: record.date, previous: record.file });
+        }).pipe(
+          Effect.provide(
+            Layer.effect(Writing, make).pipe(Layer.provide(website), Layer.provide(layer)),
+          ),
+          Effect.provide(layer),
+        );
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect("records a Blog post that goes online in the Vault it was sent from", () =>
+    Effect.gen(function* () {
+      const { dirs, vaultFolder, layer } = yield* setUp();
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const sent: Array<SitePost> = [];
+      const website = Layer.succeed(Website, {
+        status: Stream.empty,
+        sites: Effect.succeed([]),
+        choose: () => Effect.die("not chosen here"),
+        send: (post) => Effect.sync(() => void sent.push(post)),
+      });
+      yield* Effect.gen(function* () {
+        const writing = yield* Writing;
+        const settings = yield* Settings.Settings;
+        yield* settings.setSiteGitHub({
+          repository: "bogreolen/bogreolen.github.io",
+          name: "Bogreolen",
+          url: "https://bogreolen.github.io",
+        });
+        const post = yield* writing.create(POST);
+        yield* writing.publish({ id: post.id, replace: false });
+        const other = path.join(dirs.homeDir, "Other");
+        yield* settings.completeSetup({ language: "en", vaultFolder: other, action: "create" });
+        yield* writing.create(POST);
+
+        const record = { date: "2026-12-03", file: "github.com/a/b/post.md", url: null };
+        yield* (sent[0] ?? assert.fail("not sent")).onOnline(record);
+
+        const file = (folder: string) => path.join(folder, "Writing", `${post.id}.md`);
+        assert.include(yield* fs.readFileString(file(vaultFolder)), "published: 2026-12-03");
+        assert.notInclude(yield* fs.readFileString(file(other)), "published");
+      }).pipe(
+        Effect.provide(
+          Layer.effect(Writing, make).pipe(Layer.provide(website), Layer.provide(layer)),
+        ),
+        Effect.provide(layer),
+      );
     }).pipe(Effect.scoped),
   );
 });

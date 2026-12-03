@@ -30,6 +30,7 @@ import { Panel } from "./ui.tsx";
 import { VaultChooser } from "./Vaults.tsx";
 import { usePlaceWithin } from "./VaultPlace.tsx";
 import { VersionsProblem } from "./VersionsProblem.tsx";
+import { WebsiteItem } from "./WebsiteStatus.tsx";
 
 type On = Extract<VersionsStatus, { _tag: "On" }>;
 
@@ -52,6 +53,7 @@ export function StatusBar() {
         <VaultItem />
       </div>
       <div className="status-bar__end">
+        <WebsiteItem />
         <UpdatesItem />
         <VersionsItem />
       </div>

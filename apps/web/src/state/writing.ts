@@ -1,5 +1,6 @@
 import { RPC_METHODS } from "@glose/contracts";
 import * as Atom from "effect/reactivity/Atom";
+import * as Reactivity from "effect/reactivity/Reactivity";
 
 import { GloseClient } from "../rpc/client.ts";
 
@@ -21,3 +22,7 @@ export const publishWritingAtom = GloseClient.mutation(RPC_METHODS.writingPublis
 export const setSiteFolderAtom = GloseClient.mutation(RPC_METHODS.settingsSetSiteFolder);
 export const markPublishedAtom = GloseClient.mutation(RPC_METHODS.writingMarkPublished);
 export const clearPublishedAtom = GloseClient.mutation(RPC_METHODS.writingClearPublished);
+
+export const staleWritingAtom = GloseClient.runtime.fn<void>()(() =>
+  Reactivity.invalidate(WRITING_KEYS.list),
+);

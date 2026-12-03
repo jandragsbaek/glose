@@ -236,6 +236,73 @@ GPT Sol, Muse Wonder Full) and chosen with impeccable ("Bar and sheet"):
 - Cut: a "changed since publishing" state, checking or fetching the address, finding the post in
   the site's `src/_posts`, locking the text, and an action in "Your pieces".
 
+Decided, a website on GitHub (December 2026), after a three-model council (Claude Opus, GPT Sol,
+Muse Wonder Full) and chosen with impeccable ("Status bar dispatch"). Built: connecting the
+website, publishing a Blog post to it, and the Website item; the book review is not built yet:
+
+- Jan's girlfriend wants to publish Blog posts and book reviews to her own static website. She
+  uses no git, no terminal and no local site folder. Jan sets the website up once (repository,
+  design, GitHub Actions workflow, GitHub Pages); after that Glose publishes to it directly.
+- How: Glose sends the Blog post's Markdown to the website's repository on GitHub in one commit
+  through GitHub's contents API (one file, so one PUT; on a race with another commit it reads the
+  file again and tries once more). A cover photo, when it comes, needs the Git Data API (blobs,
+  tree, commit, then move the branch without force) to keep post and photo in one commit. The site's own Actions workflow builds it
+  and Pages serves it. No local checkout. Cut: a local clone pushed with the user's git (git on
+  macOS, a second folder with conflicts she cannot fix), Glose writing finished HTML to a
+  `gh-pages` branch (Glose would become a site generator, and the design would leave Jan's
+  repository), and the site's content inside the Vault (the Vault is private; a free Pages site
+  needs a public repository).
+- The contract: a `glose-site.json` at the root of the website's repository, written by whoever
+  sets the site up. Built: `glose` (1), `name`, `url` (https, a path allowed for a project site such as `https://owner.github.io/repo/`), `branch` (optional; the
+  repository's default branch without it), `posts` (a folder inside the repository) and
+  `postUrl` (the post's path on the site with `{year}`, `{month}`, `{day}` and `{slug}`). The file
+  name is `{date}-{slug}.md`, as for a folder. Later, with the book review: images folder and its
+  address, Markdown dialect and a layout for a book review. Glose reads it on connect and on each
+  publish, and writes only inside the posts folder it names.
+- Site generator: Bridgetown, as Jan's site, so the kramdown footnotes and side notes Glose
+  writes today work unchanged. Another generator comes later through the dialect field.
+- Connect: Settings, "Your website", gets "Website on GitHub" beside today's "Folder on this
+  computer". It signs in with the GitHub code, as Backup does, then lists the user's repositories
+  that hold `glose-site.json` ("Ready for Glose"). The website path allows a public repository
+  (Backup refuses one and keeps refusing it). The sheet says that the GitHub sign-in reaches all
+  of the user's repositories.
+- A book review is a Blog post about one book Source, not a new Writing project type. The Writing
+  project file gets `about: [[<Source>]]` and an optional `rating` (1 to 5). The published front
+  matter adds `book` (title, author, year, publisher from the Source), `rating` and `cover`. The
+  cover is the user's own photo, kept in the Vault and sent in the same commit. ISBN and a
+  Catalog cover come later. The English name for it must not be "review" alone (see Review in
+  GLOSSARY.md); Danish "anmeldelse" is free.
+- Publishing ("Status bar dispatch"): in Preview, "Publish to <site name>" sends the Blog post
+  and turns to "Sent" (Danish "Udgiv på <site name>", "Sendt"). The progress lives in the status bar beside Versions: "<site name> ·
+  being built…" with a Lapis dot, then "online 14:32". Its panel shows the Blog post, Sent →
+  Being built → On your website with times, the address, and the latest Blog posts. Glose checks
+  the Actions run for its commit, then asks the post's address, and only then calls it online:
+  the file gets `published`, and the Preview bar shows "Published <date>" and "Open on website".
+- Sent but not online is its own state, never published. A failed build: "Sent, but your
+  website could not be built. The last version is still online, and your text is safe here."
+  The status bar item turns Rubric with its icon; the panel says to publish again from Preview
+  and offers Copy details (a plain report, as for a failed sync). It has no Try again of its own:
+  after a Vault or website change it could send another piece, or send to another site. Offline: nothing is sent; try again later. A revoked
+  sign-in: "Connect GitHub again". No access or a broken `glose-site.json`: ask the person who
+  set up the website, with Copy details. Publishing again updates the same file; a file Glose
+  did not write asks first, as today.
+- The Publication record's `published-file` is `github.com/<owner>/<repo>/<path>`, so a Blog post on
+  the website is not read as "published elsewhere", and publishing again updates the same file
+  without asking. A retry after a failed build updates the file Glose sent in this run; a file
+  Glose did not send asks first, as for a folder. Glose watches the Actions runs for its commit
+  every 10 seconds; with no run after 90 seconds it asks the post's address straight away; it
+  stops after 20 minutes. Only the latest Blog post sent is watched, and only while Glose runs. The record goes into the
+  Vault the post was sent from; a piece renamed while its website builds gets no record (the
+  next publish sends it again).
+- Risk chosen knowingly: the status bar is small and far from the text, so a failed build may go
+  unseen. A failure opens the Website panel by itself, and the publish button is back.
+- Cut for now: removing a Blog post from the website in Glose, an offline queue, several
+  websites, scheduled posts, tags, images inside the text, Preview in the site's own design, a
+  GitHub App or fine-grained token, and setting up a custom domain.
+- Open for Jan: does she own the repository on her own GitHub account (suggested) or write to
+  Jan's as a collaborator; is a public repository acceptable (or GitHub Pro); the English term for
+  a book review; the rating scale; who gets GitHub's e-mails about a failed build.
+
 Decided, the Graph beside the desk (November 2026), chosen with impeccable ("Trail of Slips"):
 
 - A "Graph" toggle in the desk bar (⌘G, Ctrl+G off the Mac) splits the window down the middle:
@@ -401,7 +468,8 @@ the council chose "Fore-edge" (round 3: 8, passed at 9, 9), and Jan approved it:
   focus on the strip, a magnified preview on hover, and Rubric for flagged References.
 
 - Not yet: the University assignment's own flow and PDF, a Writing project of several files,
-  publishing straight into the site's git repository, removing the old post file when a published
+  publishing straight into the site's git repository (designed, see "Decided, a website on
+  GitHub"), removing the old post file when a published
   title changes, and the AI's suggestions shown while typing (today the writer asks for a review).
 
 ## Recall
