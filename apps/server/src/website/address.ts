@@ -104,9 +104,8 @@ const rebuild = Effect.fn("Website.rebuild")(function* (ctx: WebsiteContext, rep
     path: `/repos/${repoPath(repository)}/actions/workflows/${PAGES_WORKFLOW}/dispatches`,
     body: { ref },
   });
-  if (answer.status !== 204) {
-    yield* Effect.logWarning(`GitHub answered ${answer.status} when rebuilding ${repository}`);
-  }
+  if (answer.status !== 204) return yield* unavailable("failed");
+  return answer.status;
 });
 
 export const setAddress = Effect.fn("Website.setAddress")(function* (
@@ -122,8 +121,6 @@ export const setAddress = Effect.fn("Website.setAddress")(function* (
   });
   if (answer.status === 403 || answer.status === 404) return yield* unavailable("no-access");
   if (answer.status !== 204 && answer.status !== 200) return yield* unavailable("failed");
-  yield* rebuild(ctx, repository).pipe(
-    Effect.catch((error) => Effect.logWarning("Could not rebuild the website", error.reason)),
-  );
+  yield* rebuild(ctx, repository);
   return yield* address(ctx, repository);
 });

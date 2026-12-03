@@ -191,6 +191,11 @@ it.layer(NodeServices.layer)("Website: creating it and its own address", (it) =>
           pages,
           ok({ cname: "blog.bogreolen.dk", https_certificate: { state: "new" } }),
         );
+        answer("GET", `${API}/repos/${REPO}`, ok({ default_branch: "main" }));
+        answer("POST", `${API}/repos/${REPO}/actions/workflows/pages.yml/dispatches`, {
+          status: 204,
+          body: null,
+        });
 
         const set = yield* service.setAddress(REPO, "blog.bogreolen.dk");
         const detail = "detail" in set ? set.detail : "";

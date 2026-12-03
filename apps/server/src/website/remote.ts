@@ -196,7 +196,7 @@ export const untilOnline = Effect.fn("Website.untilOnline")(function* (
       const noRuns = state.kind === "waiting" && state.runs === 0;
       built =
         state.kind === "built" ||
-        (noRuns && Duration.isGreaterThanOrEqualTo(yield* since, NO_RUN_GRACE));
+        (probe && noRuns && Duration.isGreaterThanOrEqualTo(yield* since, NO_RUN_GRACE));
       if (!built) continue;
     }
     if (!probe || (yield* answers(ctx, url))) return { kind: "online" } satisfies Outcome;

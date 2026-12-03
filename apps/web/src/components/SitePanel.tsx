@@ -4,7 +4,12 @@ import { useRef, useState } from "react";
 import { useT } from "../i18n/I18n.tsx";
 import { OwnAddressPanel } from "./OwnAddressPanel.tsx";
 import { Panel } from "./ui.tsx";
-import { CreatingNow, useWebsiteCreation, WebsiteCreateSheet } from "./WebsiteCreateSheet.tsx";
+import {
+  CreatingNow,
+  NotCreatedNotice,
+  useWebsiteCreation,
+  WebsiteCreateSheet,
+} from "./WebsiteCreateSheet.tsx";
 import { WebsiteSheet } from "./WebsiteSheet.tsx";
 import { SiteFolderSheet } from "./WritingSheets.tsx";
 
@@ -103,8 +108,14 @@ export function SitePanel({
   const t = useT();
   const [sheet, setSheet] = useState<SiteSheet>(null);
   const creation = useWebsiteCreation();
+  const [leftRunning, setLeftRunning] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
+  const open = (next: Exclude<SiteSheet, null>) => {
+    if (next === "create") setLeftRunning(false);
+    setSheet(next);
+  };
   const done = () => {
+    if (sheet === "create" && creation._tag === "Creating") setLeftRunning(true);
     setSheet(null);
     requestAnimationFrame(() => panel.current?.querySelector("button")?.focus());
   };
@@ -112,10 +123,12 @@ export function SitePanel({
     <>
       <Panel title={t.settings.site} initial="accent" level={3}>
         <div className="panel__body field" ref={panel}>
-          {creation._tag === "Creating" && sheet !== "create" && website === null ? (
-            <CreatingNow creation={creation} />
-          ) : (
-            <SiteNow folder={folder} website={website} open={setSheet} />
+          {leftRunning && creation._tag === "NotCreated" ? (
+            <NotCreatedNotice creation={creation} />
+          ) : null}
+          {leftRunning && creation._tag === "Creating" ? <CreatingNow creation={creation} /> : null}
+          {leftRunning && creation._tag === "Creating" && website === null ? null : (
+            <SiteNow folder={folder} website={website} open={open} />
           )}
         </div>
         {sheet === "folder" ? (

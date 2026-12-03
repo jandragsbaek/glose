@@ -104,6 +104,23 @@ function DesignChoice({
   );
 }
 
+export function NotCreatedNotice({
+  creation,
+}: {
+  readonly creation: Extract<WebsiteCreation, { _tag: "NotCreated" }>;
+}) {
+  const t = useT();
+  return (
+    <div className="notice notice--warning" role="alert">
+      <Info className="notice__icon" aria-hidden="true" />
+      <div>
+        <p>{t.website.notCreated[creation.problem]}</p>
+        {creation.detail === "" ? null : <CopyDetails detail={creation.detail} />}
+      </div>
+    </div>
+  );
+}
+
 function Progress({
   creation,
   onAgain,
@@ -153,13 +170,7 @@ function Progress({
   }
   return (
     <>
-      <div className="notice notice--warning" role="alert">
-        <Info className="notice__icon" aria-hidden="true" />
-        <div>
-          <p>{t.website.notCreated[creation.problem]}</p>
-          {creation.detail === "" ? null : <CopyDetails detail={creation.detail} />}
-        </div>
-      </div>
+      <NotCreatedNotice creation={creation} />
       <SheetFoot>
         {AGAIN.has(creation.problem) ? (
           <button type="button" className="button button--primary" onClick={onAgain}>
