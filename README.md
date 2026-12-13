@@ -69,8 +69,8 @@ update itself there; run the script again for a new version.
 
 ### Linux workers without Node or pnpm
 
-On a glibc-based x86-64 Linux worker, use the toolchain wrapper in non-interactive shells and
-browser launchers:
+On a glibc-based x86-64 Linux worker, use the toolchain wrapper from inside the checkout in
+non-interactive shells and browser launchers:
 
 ```bash
 scripts/with-toolchain.sh pnpm install --frozen-lockfile

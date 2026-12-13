@@ -11,8 +11,11 @@ if [[ $(uname -s) != Linux || $(uname -m) != x86_64 ]]; then
   exit 1
 fi
 
-cd -- "$(dirname -- "$0")/.."
-root=$(pwd -P)
+root=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
+if [[ "$(pwd -P)/" != "$root/"* ]]; then
+  echo 'Run this wrapper from inside the Glose checkout.' >&2
+  exit 1
+fi
 toolchain="$root/.glose-toolchain"
 version=v2026.12.7
 mise="$toolchain/mise-$version"
