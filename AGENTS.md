@@ -19,3 +19,6 @@ mechanisms and may be adapted with its license. learnharness (AGPL-3.0) is a sou
 
 `pnpm dev` serves the same app in a browser, which is enough for most work. Electron needs a
 display and GTK; on a headless Linux node, check Electron-specific changes on a macOS node.
+On an x86-64 Linux worker without the pinned tools, prefix pnpm commands (including the
+browser launch command) with `scripts/with-toolchain.sh`. See the
+[Linux worker setup](README.md#linux-workers-without-node-or-pnpm).

@@ -67,6 +67,24 @@ update itself there; run the script again for a new version.
 | `GLOSE_DEV_SERVER_URL` | unset       | Makes the desktop app load this URL (dev)           |
 | `GLOSE_DATA_DIR`       | OS app data | Folder for computer settings and `chatgpt.json`     |
 
+### Linux workers without Node or pnpm
+
+On a glibc-based x86-64 Linux worker, use the toolchain wrapper in non-interactive shells and
+browser launchers:
+
+```bash
+scripts/with-toolchain.sh pnpm install --frozen-lockfile
+scripts/with-toolchain.sh pnpm check
+scripts/with-toolchain.sh pnpm dev
+```
+
+The wrapper needs Bash, curl, tar, gzip, and sha256sum, plus network access on the first run. It
+verifies its mise download and uses the Node and pnpm pins in `mise.toml`. Each checkout keeps
+these tools under its ignored `.glose-toolchain/` directory. Only the wrapped command and its
+children get the tools on PATH; no administrator access or shell setup is needed.
+
+Wrap `git commit` as well, so the pre-commit hook can find Node.
+
 ### ChatGPT on a headless node
 
 The ChatGPT sign-in returns to `http://127.0.0.1:1455/auth/callback` on the computer that runs
