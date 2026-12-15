@@ -77,7 +77,7 @@ export const givenName = (element: Element) =>
     element.getAttribute("title") ?? "",
   ].find((name) => name.trim() !== "") ?? "";
 
-export const nameOf = (element: Element): string => {
+const nameOf = (element: Element): string => {
   if (element.matches("[data-debug-secret]")) return "[hidden]";
   const named = givenName(element);
   if (named !== "") return clip(named);

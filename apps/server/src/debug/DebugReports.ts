@@ -154,7 +154,7 @@ const about = (version: string, vaultFolder: string | null, screenshot: boolean)
   screenshot,
 });
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const settings = yield* Settings.Settings;

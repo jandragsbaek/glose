@@ -21,6 +21,7 @@ import {
 } from "../state/github.ts";
 import { checkRemoteAtom } from "../state/vault.ts";
 import { ConnectStep, SheetFoot } from "./Backup.tsx";
+import { RemoteUrlForm } from "./BackupForms.tsx";
 import { Flourish, Notice } from "./ui.tsx";
 
 type Listing = AsyncResult.AsyncResult<ReadonlyArray<GitHubRepository>, unknown>;
@@ -328,53 +329,27 @@ function RemoteForm({
   readonly onCancel: () => void;
 }) {
   const t = useT();
-  const inputId = useId();
   const errorId = useId();
   const { url, setUrl, busy, problem, setProblem, submit } = useRemoteCheck(onChoose);
 
   return (
-    <form className="sheet__form" onSubmit={(event) => void submit(event)}>
-      <p>{t.setup.remote.remoteIntro}</p>
-      <div className="field">
-        <label className="field__label" htmlFor={inputId}>
-          {t.backup.remoteUrl}
-        </label>
-        <input
-          id={inputId}
-          className="input"
-          data-debug-secret=""
-          value={url}
-          required
-          autoFocus
-          spellCheck={false}
-          autoCapitalize="off"
-          placeholder={t.backup.remotePlaceholder}
-          aria-invalid={problem === null ? undefined : true}
-          aria-describedby={problem === null ? undefined : errorId}
-          onChange={(event) => {
-            setUrl(event.target.value);
-            if (problem !== null) setProblem(null);
-          }}
-        />
-        {problem === null ? null : (
+    <RemoteUrlForm
+      intro={t.setup.remote.remoteIntro}
+      url={url}
+      onUrl={setUrl}
+      busy={busy}
+      describedBy={problem === null ? undefined : errorId}
+      onEdit={() => setProblem(null)}
+      problem={
+        problem === null ? null : (
           <p className="field__error" id={errorId} role="alert">
             <CircleAlert className="call__icon" aria-hidden="true" />
             {problem === "failed" ? t.errors.unexpected : t.setup.remote.errors[problem]}
           </p>
-        )}
-      </div>
-      <SheetFoot>
-        <button
-          type="submit"
-          className="button button--primary"
-          disabled={busy || url.trim() === ""}
-        >
-          {busy ? t.backup.checking : t.backup.useThisRemote}
-        </button>
-        <button type="button" className="button button--quiet sheet__cancel" onClick={onCancel}>
-          {t.backup.cancel}
-        </button>
-      </SheetFoot>
-    </form>
+        )
+      }
+      onSubmit={submit}
+      onCancel={onCancel}
+    />
   );
 }

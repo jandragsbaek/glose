@@ -35,7 +35,7 @@ export const setRecording = (on: boolean) => {
   last = null;
 };
 
-export const errorLine = (error: unknown) => {
+const errorLine = (error: unknown) => {
   if (!(error instanceof Error)) return clip(String(error), 200);
   const stack = (error.stack ?? "").split("\n").slice(1, STACK_LINES).join("\n");
   return `${error.name}: ${clip(error.message, 200)}${stack === "" ? "" : `\n${stack}`}`;

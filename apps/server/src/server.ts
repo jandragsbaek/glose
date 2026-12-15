@@ -20,8 +20,8 @@ import * as ChatGpt from "./chatgpt/ChatGpt.ts";
 import * as Credentials from "./chatgpt/Credentials.ts";
 import * as Responses from "./chatgpt/Responses.ts";
 import * as ServerConfig from "./config.ts";
-import * as CourseVideoRoutes from "./vault/courseVideoRoutes.ts";
 import * as DebugReports from "./debug/DebugReports.ts";
+import * as CourseVideoRoutes from "./vault/courseVideoRoutes.ts";
 import * as Graph from "./vault/Graph.ts";
 import * as Notes from "./vault/Notes.ts";
 import * as Passages from "./vault/Passages.ts";
@@ -117,7 +117,7 @@ export const layerServices = layerApp.pipe(
   ]),
 );
 
-export const layerRoutes = Layer.mergeAll(
+const layerRoutes = Layer.mergeAll(
   layerRpcRoute,
   layerHealthRoute,
   CourseVideoRoutes.layer,
