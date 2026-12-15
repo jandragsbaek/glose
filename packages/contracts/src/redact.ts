@@ -48,12 +48,10 @@ const HOME_FOLDERS = new RegExp(
 const escape = (text: string) => text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, "\\$&");
 
 const withoutHome = (text: string, homeDir: string) => {
-  const home = homeDir.replace(/[/\\]+$/u, "");
-  if (home.length < 2) return text;
-  const pattern = home
-    .split(/[/\\]+/u)
-    .map(escape)
-    .join(SLASHES);
+  const parts = homeDir.split(/[/\\]+/u);
+  while (parts.at(-1) === "") parts.pop();
+  if (parts.join("/").length < 2) return text;
+  const pattern = parts.map(escape).join(SLASHES);
   return text.replaceAll(new RegExp(`${pattern}(?![\\w.-])`, "giu"), "~");
 };
 

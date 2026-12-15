@@ -24,6 +24,11 @@ describe("redact", () => {
     );
   });
 
+  it("hides a known home folder given with a trailing slash, and never the root", () => {
+    assert.strictEqual(redact("/srv/jan/Glose", "/srv/jan/"), "~/Glose");
+    assert.strictEqual(redact("/srv/jan/Glose", "/"), "/srv/jan/Glose");
+  });
+
   it("hides a known Windows home folder in any case", () => {
     assert.strictEqual(redact("d:\\data\\jan\\x.md", "D:\\Data\\Jan"), "~\\x.md");
   });
