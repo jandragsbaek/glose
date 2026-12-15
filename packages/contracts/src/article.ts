@@ -30,22 +30,46 @@ const linesOf = (markdown: string, offset: number): Line[] => {
 const blank = (line: Line | undefined) => line === undefined || line.text.trim() === "";
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([\w+-]*)/u;
-const HEADING = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/u;
+const HEADING_START = /^ {0,3}(#{1,6})(?![^ \t])/u;
 const RULE = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/u;
 const LIST = /^(\s*)([-*+]|\d{1,9}[.)])[ \t]+/u;
 const QUOTE = /^ {0,3}> ?/u;
 const FOOTNOTE = /^\[\^([^\]\s]+)\]:[ \t]?/u;
-const TABLE_SEPARATOR = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/u;
+const TABLE_SEPARATOR = /^\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?$/u;
+const isTableSeparator = (text: string) =>
+  // oxlint-disable-next-line jandragsbaek/no-explanatory-comments -- linear on the trimmed line: each repeat starts with a "|".
+  // nosemgrep: detect-redos
+  TABLE_SEPARATOR.test(text.trim());
+
+const isSpaceOrTab = (char: string | undefined) => char === " " || char === "\t";
+
+const headingOf = (text: string): { readonly level: number; readonly content: string } | null => {
+  const start = HEADING_START.exec(text);
+  if (start === null) return null;
+  let from = start[0].length;
+  let to = text.length;
+  while (from < to && isSpaceOrTab(text[from])) from += 1;
+  while (to > from && isSpaceOrTab(text[to - 1])) to -= 1;
+  let closing = to;
+  while (closing > from && text[closing - 1] === "#") closing -= 1;
+  if (closing < to && closing > from && isSpaceOrTab(text[closing - 1])) {
+    to = closing;
+    while (to > from && isSpaceOrTab(text[to - 1])) to -= 1;
+  }
+  return { level: (start[1] ?? "").length, content: text.slice(from, to) };
+};
 const IMAGE_LINE = /^\s*!\[[^\]]*\]\([^)]*\)\s*$/u;
 
 const startsBlock = (line: Line, next: Line | undefined) =>
   FENCE.test(line.text) ||
-  HEADING.test(line.text) ||
+  headingOf(line.text) !== null ||
+  // oxlint-disable-next-line jandragsbaek/no-explanatory-comments -- linear: each repeat starts with its own "*", "-" or "_".
+  // nosemgrep: detect-redos
   RULE.test(line.text) ||
   LIST.test(line.text) ||
   QUOTE.test(line.text) ||
   FOOTNOTE.test(line.text) ||
-  (line.text.includes("|") && next !== undefined && TABLE_SEPARATOR.test(next.text));
+  (line.text.includes("|") && next !== undefined && isTableSeparator(next.text));
 
 const unitContent = (parts: ReadonlyArray<Line>) => {
   let content = "";
@@ -67,7 +91,7 @@ const unitContent = (parts: ReadonlyArray<Line>) => {
 const trimParts = (parts: ReadonlyArray<Line>) =>
   parts.map((part) => {
     const lead = part.text.length - part.text.trimStart().length;
-    const text = part.text.slice(lead).replace(/\s+$/u, "");
+    const text = part.text.slice(lead).trimEnd();
     return { text, start: part.start + lead };
   });
 
@@ -143,15 +167,15 @@ const parseFence: BlockParser = (parser, line) => {
 };
 
 const parseHeading: BlockParser = (parser, line) => {
-  const heading = HEADING.exec(line.text);
+  const heading = headingOf(line.text);
   if (heading === null) return false;
-  const [, hashes = "", content = ""] = heading;
+  const { level, content } = heading;
   const inlines = parseInlines(content);
   const text = slugText(inlines);
-  parser.headings.push({ title: text, level: hashes.length, firstUnit: parser.units.length + 1 });
+  parser.headings.push({ title: text, level, firstUnit: parser.units.length + 1 });
   parser.blocks.push({
     kind: "heading",
-    level: hashes.length,
+    level,
     inlines,
     text,
     section: parser.headings.length - 1,
@@ -161,6 +185,8 @@ const parseHeading: BlockParser = (parser, line) => {
 };
 
 const parseRule: BlockParser = (parser, line) => {
+  // oxlint-disable-next-line jandragsbaek/no-explanatory-comments -- linear: each repeat starts with its own "*", "-" or "_".
+  // nosemgrep: detect-redos
   if (!RULE.test(line.text)) return false;
   parser.blocks.push({ kind: "rule" });
   parser.index++;
@@ -195,7 +221,7 @@ const parseFootnote: BlockParser = (parser, line) => {
 };
 
 const parseTable: BlockParser = (parser, line) => {
-  if (!line.text.includes("|") || !TABLE_SEPARATOR.test(peek(parser, 1)?.text ?? "")) return false;
+  if (!line.text.includes("|") || !isTableSeparator(peek(parser, 1)?.text ?? "")) return false;
   parser.index += 2;
   const rows = takeWhile(parser, (next) => !blank(next) && next.text.includes("|"));
   parser.blocks.push({ kind: "table", head: tableCells(line), rows: rows.map(tableCells) });

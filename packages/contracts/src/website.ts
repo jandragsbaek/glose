@@ -90,6 +90,8 @@ export const domainOf = (typed: string): string | null => {
     .replace(/^https?:\/\//u, "")
     .replace(/[/?#].*$/u, "")
     .replace(/\.$/u, "");
+  // oxlint-disable-next-line jandragsbaek/no-explanatory-comments -- linear: each label ends with a ".", and the look-ahead caps it at 253.
+  // nosemgrep: detect-redos
   return HOST.test(host) && !host.endsWith(".github.io") ? host : null;
 };
 

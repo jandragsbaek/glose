@@ -4,6 +4,7 @@ import {
   type ArticleUnit,
   GLOSE_NOTE,
   type Inline,
+  opensAsLink,
 } from "@glose/contracts";
 import { absurd } from "effect/Function";
 import { ImageOff } from "lucide-react";
@@ -100,10 +101,14 @@ const inlineNode = (inline: Inline, index: number, scope: InlineScope): ReactNod
     case "em":
       return <em key={key}>{nested(inline.children, scope)}</em>;
     case "link":
-      return (
+      return opensAsLink(inline.href) ? (
+        // oxlint-disable-next-line jandragsbaek/no-explanatory-comments -- opensAsLink accepts only http, https and mailto.
+        // nosemgrep: react-href-var
         <a key={key} href={inline.href} target="_blank" rel="noreferrer noopener">
           {nested(inline.children, scope)}
         </a>
+      ) : (
+        <span key={key}>{nested(inline.children, scope)}</span>
       );
     case "image":
       return isRemote(inline.src) ? (

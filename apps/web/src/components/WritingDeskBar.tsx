@@ -1,5 +1,6 @@
 import {
   isPublishedElsewhere,
+  opensAsLink,
   POSTS_FOLDER,
   type PublicationRecord,
   type WebsiteOnGitHub,
@@ -188,7 +189,9 @@ function PublishedElsewhereTools({ published }: { readonly published: Publicatio
         <Check className="desk-bar__published-icon" aria-hidden="true" />
         {t.writing.publishedOn(dayDate(published.date))}
       </span>
-      {published.url === null ? null : (
+      {published.url === null || !opensAsLink(published.url) ? null : (
+        // oxlint-disable-next-line jandragsbaek/no-explanatory-comments -- opensAsLink accepts only http, https and mailto.
+        // nosemgrep: react-href-var
         <a className="button" href={published.url} target="_blank" rel="noreferrer">
           <ExternalLink className="button__icon" aria-hidden="true" />
           {t.writing.openPost}

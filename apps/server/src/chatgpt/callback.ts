@@ -61,6 +61,8 @@ const PAGES: Record<Language, { readonly title: string; readonly body: string }>
 
 const page = (language: Language) => {
   const { title, body } = PAGES[language];
+  // oxlint-disable-next-line jandragsbaek/no-explanatory-comments -- every value comes from the constant PAGES.
+  // nosemgrep: html-in-template-string
   return `<!doctype html><html lang="${language}"><meta charset="utf-8"><title>${title}</title><p>${body}</p></html>`;
 };
 
