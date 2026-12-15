@@ -26,7 +26,7 @@ import { Notice } from "./ui.tsx";
 
 type Question = Extract<SessionEntry, { _tag: "ProbeQuestion" }>;
 
-export interface Talk {
+interface Talk {
   readonly judgment: number | null;
 }
 

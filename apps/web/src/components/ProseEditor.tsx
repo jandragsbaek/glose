@@ -66,7 +66,7 @@ export interface ProseHandle {
   readonly tries: TriesHandle;
 }
 
-export interface ProseLines {
+interface ProseLines {
   readonly lines: ReadonlyArray<OverviewLine>;
   readonly columns: number;
   readonly lineHeight: number;

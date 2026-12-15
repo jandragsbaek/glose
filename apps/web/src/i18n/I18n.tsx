@@ -4,7 +4,7 @@ import { createContext, type ReactNode, use, useEffect } from "react";
 import { da } from "./da.ts";
 import { en, type Messages } from "./en.ts";
 
-export const catalogs: Record<Language, Messages> = { en, da };
+const catalogs: Record<Language, Messages> = { en, da };
 
 export const LANGUAGES: ReadonlyArray<Language> = ["en", "da"];
 

@@ -150,7 +150,7 @@ export const removePassage = (markdown: string, id: string): PassageEdit => {
   }
   edited = removeAt(edited, rawAt(unit, inline.to - 2), 2);
   edited = removeAt(edited, rawAt(unit, inline.from), 2);
-  return { _tag: "Edited", markdown: edited.replace(/\s*$/u, "\n"), passage: null };
+  return { _tag: "Edited", markdown: `${edited.trimEnd()}\n`, passage: null };
 };
 
 export const setPassageWords = (markdown: string, id: string, words: string): PassageEdit => {
@@ -165,7 +165,7 @@ export const setPassageWords = (markdown: string, id: string, words: string): Pa
       let edited = markdown;
       if (span !== null) edited = edited.slice(0, span.start) + edited.slice(span.end);
       edited = removeAt(edited, rawAt(unit, note.from), note.to - note.from);
-      return { _tag: "Edited", markdown: edited.replace(/\s*$/u, "\n"), passage: id };
+      return { _tag: "Edited", markdown: `${edited.trimEnd()}\n`, passage: id };
     }
     if (span !== null) {
       return {
@@ -179,7 +179,7 @@ export const setPassageWords = (markdown: string, id: string, words: string): Pa
     }
     return {
       _tag: "Edited",
-      markdown: `${markdown.replace(/\s*$/u, "")}\n\n${renderFootnote(note.label, text)}\n`,
+      markdown: `${markdown.trimEnd()}\n\n${renderFootnote(note.label, text)}\n`,
       passage: id,
     };
   }
@@ -188,7 +188,7 @@ export const setPassageWords = (markdown: string, id: string, words: string): Pa
   const withRef = insertAt(markdown, rawAt(unit, inline.to), `[^${label}]`);
   return {
     _tag: "Edited",
-    markdown: `${withRef.replace(/\s*$/u, "")}\n\n${renderFootnote(label, text)}\n`,
+    markdown: `${withRef.trimEnd()}\n\n${renderFootnote(label, text)}\n`,
     passage: id,
   };
 };

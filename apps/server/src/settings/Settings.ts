@@ -178,7 +178,7 @@ const withVaultOpened = (settings: SettingsData, opened: OpenedVault): SettingsD
   vaults: withOpened(settings, opened),
 });
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const { dataDir, homeDir } = yield* ServerConfig.ServerConfig;

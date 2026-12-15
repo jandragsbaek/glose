@@ -19,11 +19,22 @@
     "fmt": "vp fmt",
     "fmt:check": "vp fmt --check",
     "icons": "node scripts/icons.ts",
-    "check": "vp fmt --check && vp lint --report-unused-disable-directives && vp run -r --cache typecheck && tsc -p scripts && vp run -r test"
+    "check": "vp fmt --check && vp lint --report-unused-disable-directives && vp run -r --cache typecheck && tsc -p scripts && vp run -r test",
+    "scan": "scripts/scan.sh",
+    "scan:deps": "osv-scanner scan source -r .",
+    "scan:duplication": "jscpd -c .jscpd.json --baseline .jscpd-baseline.json --fail-on-new-clones",
+    "scan:links": "lychee '**/*.md'",
+    "scan:sast": "scripts/sast.sh",
+    "scan:secrets": "gitleaks git --no-banner --redact .",
+    "scan:spelling": "typos",
+    "scan:unused": "knip",
+    "scan:workflows": "actionlint && shellcheck scripts/*.sh && zizmor ."
   },
   "devDependencies": {
     "@jandragsbaek/oxlint-plugin": "catalog:",
     "@types/node": "catalog:",
+    "jscpd": "catalog:",
+    "knip": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:",
     "yaml": "catalog:"

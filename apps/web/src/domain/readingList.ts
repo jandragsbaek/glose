@@ -6,7 +6,7 @@ import {
   type Source,
 } from "@glose/contracts";
 
-export type StopState = "done" | "here" | "at" | "new";
+type StopState = "done" | "here" | "at" | "new";
 
 export interface Stop {
   readonly reading: Reading;

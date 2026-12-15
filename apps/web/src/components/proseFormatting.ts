@@ -108,7 +108,7 @@ const blocksIn = (state: EditorState, from: number, to: number) => {
 
 const MARK_CHAR = /[*_]/u;
 
-export const markChanges = (start: number, before: string, after: string): Array<ChangeSpec> => {
+const markChanges = (start: number, before: string, after: string): Array<ChangeSpec> => {
   const changes: Array<ChangeSpec> = [];
   let i = 0;
   let j = 0;

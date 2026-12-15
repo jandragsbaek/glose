@@ -103,9 +103,6 @@ export class NoteNameTaken extends Schema.TaggedError<NoteNameTaken>()("NoteName
   fileName: Schema.String,
 }) {}
 
-export const CreatePerson = PersonName;
-export type CreatePerson = typeof CreatePerson.Type;
-
 export const personFileTitle = ({ family, given }: PersonName): string =>
   [given ?? "", family]
     .map((part) => part.trim())

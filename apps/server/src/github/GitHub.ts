@@ -421,7 +421,7 @@ const gitConfigOf = (ctx: GitHubContext, saved: Saved | null): Readonly<Record<s
         ).toString("base64")}`,
       };
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const { dataDir } = yield* ServerConfig.ServerConfig;

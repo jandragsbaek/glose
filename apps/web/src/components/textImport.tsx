@@ -39,7 +39,7 @@ export const focusAfterRender = (
   });
 };
 
-export const cursorIsFree = (around: HTMLElement | null) => {
+const cursorIsFree = (around: HTMLElement | null) => {
   const active = document.activeElement;
   return active === null || active === document.body || (around?.contains(active) ?? false);
 };

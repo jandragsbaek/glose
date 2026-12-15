@@ -1,6 +1,6 @@
 import { type BookPassage, isPageNumber, oneLine, pageOrder } from "@glose/contracts";
 
-export const BAND = 20;
+const BAND = 20;
 
 export interface PageBand {
   readonly key: string;

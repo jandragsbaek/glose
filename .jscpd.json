@@ -1,0 +1,7 @@
+{
+  "path": ["apps", "packages", "scripts"],
+  "format": ["typescript", "tsx"],
+  "ignore": ["**/routeTree.gen.ts", "**/*.test.ts", "**/*.test.tsx", "**/testkit/**", "**/i18n/**"],
+  "reporters": ["ai"],
+  "gitignore": true
+}

@@ -1,6 +1,6 @@
 import { articleFrontmatter, parseArticle } from "@glose/contracts";
 
-export type Frontmatter = Readonly<Record<string, string | ReadonlyArray<string>>>;
+type Frontmatter = Readonly<Record<string, string | ReadonlyArray<string>>>;
 
 const unquote = (value: string) =>
   value
@@ -10,7 +10,7 @@ const unquote = (value: string) =>
     .replace(/^\[\[(.*?)(?:\|.*)?\]\]$/u, "$1")
     .trim();
 
-export const readFrontmatter = (markdown: string): Frontmatter => {
+const readFrontmatter = (markdown: string): Frontmatter => {
   const yaml = articleFrontmatter(markdown);
   if (yaml === null) return {};
   const out: Record<string, string | Array<string>> = {};

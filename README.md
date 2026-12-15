@@ -56,7 +56,8 @@ builds Glose and installs it as `/Applications/Glose.app`. No Apple Developer ac
 the build is local, so macOS opens it without asking, and it is ad-hoc signed. Glose does not
 update itself there; run the script again for a new version.
 
-`pnpm check` runs everything CI runs (format, lint, typecheck, tests).
+`pnpm check` runs the format, lint, typecheck and test jobs of CI, and `pnpm scan` runs the
+scanners (see [Checks](#checks)).
 
 | Variable               | Default     | Purpose                                             |
 | ---------------------- | ----------- | --------------------------------------------------- |
@@ -105,6 +106,42 @@ apps/desktop                        Electron main process
 - **Updates.** An installed app checks the GitHub releases at start and every four hours,
   downloads a new version in the background, and installs it on quit. Releases are nightlies
   (below); signing for macOS is not set up yet.
+
+## Checks
+
+Each check in `.github/workflows/ci.yml` is its own job, and every one blocks a pull request:
+the **CI passed** job fails when any other job fails or is skipped. A failed job's log names
+each problem with its file and line. To run a check on your computer, run its script:
+
+| Job          | Script                  | What fails it                                                                                               |
+| ------------ | ----------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Format       | `pnpm fmt:check`        | A file oxfmt formats differently (`pnpm fmt` fixes it)                                                      |
+| Lint         | `pnpm lint`             | An oxlint rule (below)                                                                                      |
+| Typecheck    | `pnpm typecheck`        | A type error                                                                                                |
+| Test         | `pnpm test`             | A failing test                                                                                              |
+| Build        | `pnpm build:desktop`    | A bundle that does not build                                                                                |
+| Unused code  | `pnpm scan:unused`      | A file, export or dependency nothing uses (Knip, `knip.jsonc`)                                              |
+| Duplication  | `pnpm scan:duplication` | A copied block of code that is not in `.jscpd-baseline.json` (jscpd)                                        |
+| Workflows    | `pnpm scan:workflows`   | A workflow error (actionlint), a shell script problem (shellcheck), or a workflow security problem (zizmor) |
+| Secrets      | `pnpm scan:secrets`     | A key or token in any commit (Gitleaks)                                                                     |
+| Dependencies | `pnpm scan:deps`        | A package with a known vulnerability (OSV-Scanner, `osv-scanner.toml`)                                      |
+| SAST         | `pnpm scan:sast`        | A security pattern in the code (Opengrep, `scripts/sast.sh` and `.opengrep/`)                               |
+| CodeQL       | none (CI only)          | A CodeQL security finding; the log lists each one, and the Security tab too                                 |
+| Spelling     | `pnpm scan:spelling`    | A known misspelling (typos, `_typos.toml`)                                                                  |
+| Links        | `pnpm scan:links`       | A link to a file or heading that does not exist (lychee, `lychee.toml`)                                     |
+
+`pnpm scan` runs every `scan:*` script and names the ones that failed. The scanners come from
+`mise.toml`: run `mise install` once, and CI installs the same versions. `mise.lock` holds each
+download's checksum; after a version change in `mise.toml`, run `mise lock`. CI also runs every
+Monday, so a new advisory reaches `main` between pull requests.
+
+When a finding is wrong or accepted, record the decision where the tool reads it, with the
+reason: a word in `_typos.toml`, an advisory in `osv-scanner.toml` with an end date, or a
+`// nosemgrep: <rule> -- <reason>` line above the code. `pnpm scan:duplication --update-baseline`
+accepts the copies that exist now.
+
+Dependabot (`.github/dependabot.yml`) proposes new versions of the pnpm packages and the
+actions every Monday, a week after their release, and security updates at once.
 
 ## Releases
 

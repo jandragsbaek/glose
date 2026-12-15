@@ -6,7 +6,7 @@ import * as Stream from "effect/Stream";
 
 import { GloseClient } from "../rpc/client.ts";
 
-export const VAULT_KEYS = { vaults: ["vaults"] } as const;
+const VAULT_KEYS = { vaults: ["vaults"] } as const;
 
 export const vaultsAtom = GloseClient.query(RPC_METHODS.vaultsList, undefined, {
   reactivityKeys: VAULT_KEYS.vaults,

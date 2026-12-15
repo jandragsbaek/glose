@@ -17,7 +17,7 @@ export const EMPTY_FORM: FormValues = {
 
 const isFieldName = (key: string): key is FieldName => key in EMPTY_FORM;
 
-export const FIELD_NAMES: ReadonlyArray<FieldName> = Object.keys(EMPTY_FORM).filter(isFieldName);
+const FIELD_NAMES: ReadonlyArray<FieldName> = Object.keys(EMPTY_FORM).filter(isFieldName);
 
 export const formValuesOf = (details: SourceDetails): FormValues => ({
   familyName: details.familyName,

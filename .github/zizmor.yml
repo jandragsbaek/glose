@@ -1,0 +1,6 @@
+# zizmor checks the workflows for security problems: `pnpm scan:workflows`.
+rules:
+  # GitHub's `$/` syntax for the repo's own actions is newer than actionlint 1.7.12, which
+  # rejects it (rhysd/actionlint#711). Use `$/` once an actionlint release reads it.
+  self-repository:
+    disable: true

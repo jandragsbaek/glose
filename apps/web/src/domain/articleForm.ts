@@ -2,7 +2,7 @@ import type { ArticleType } from "@glose/contracts";
 
 import type { detailsFromMarkdown } from "./importText.ts";
 
-export const ARTICLE_FIELDS = [
+const ARTICLE_FIELDS = [
   "familyName",
   "givenName",
   "otherAuthors",

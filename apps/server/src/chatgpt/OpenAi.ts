@@ -24,7 +24,7 @@ export const REGISTRATION_CLIENT_ID = "dynamic_agent_client";
 
 export const AGENT_NAME = "Glose";
 
-export const IDENTITY_SCOPES = ["openid", "profile", "email"] as const;
+const IDENTITY_SCOPES = ["openid", "profile", "email"] as const;
 
 export const PLAN_SCOPE = "chatgpt.tokens.use.direct";
 

@@ -1,6 +1,6 @@
 import * as Context from "effect/Context";
 
-export const CLIENT_ID = "Ov23liRS2mcRW1FtyAfH";
+const CLIENT_ID = "Ov23liRS2mcRW1FtyAfH";
 
 export const SCOPE = "repo";
 

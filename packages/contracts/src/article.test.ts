@@ -85,6 +85,17 @@ describe("parseArticle", () => {
   it("drops the frontmatter from the body", () => {
     assert.isTrue(articleBody(LESSON).startsWith("# Retrieval"));
   });
+
+  it("reads half a million spaces in a heading and under a table row within the test timeout", () => {
+    const spaces = " ".repeat(500_000);
+    const article = parseArticle(`# Title${spaces}x ##\n\n| a | b |\n|--${spaces}x\n`);
+
+    assert.deepStrictEqual(
+      article.blocks.map((block) => block.kind),
+      ["heading", "paragraph"],
+    );
+    assert.propertyVal(article.blocks[0], "text", "Title x");
+  });
 });
 
 describe("Passages", () => {

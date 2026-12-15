@@ -133,7 +133,7 @@ const cannotBeSource = (markdown: string): boolean => {
   return kind !== undefined && kind !== "source";
 };
 
-export const ARTICLES_DIR = "Articles";
+const ARTICLES_DIR = "Articles";
 
 const storageError = (cause: unknown) => new StorageError({ detail: String(cause) });
 
@@ -445,7 +445,7 @@ const libraryOf = (shelf: Shelf): Library => {
   return { ...shelf, fileOf, articleOf, readSource, writeSource, get };
 };
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const settings = yield* Settings.Settings;

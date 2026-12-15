@@ -1,0 +1,40 @@
+# typos finds known misspellings in code and docs: `pnpm scan:spelling`. Glose is in English and
+# Danish, so a Danish word that looks like an English typo goes in `extend-words` below.
+[files]
+extend-exclude = [
+  "pnpm-lock.yaml",
+  "*.patch",
+  # Danish text: the DA message catalog, the Danish notes in the demo Vault and the Danish
+  # website template.
+  "apps/web/src/i18n/da/",
+  "demo/",
+  "site-template/",
+]
+
+[default.extend-words]
+# Danish.
+alle = "alle"
+ende = "ende"
+falsk = "falsk"
+fane = "fane"
+giv = "giv"
+hed = "hed"
+heder = "heder"
+lod = "lod"
+ned = "ned"
+selv = "selv"
+som = "som"
+taget = "taget"
+tage = "tage"
+tekst = "tekst"
+tema = "tema"
+titel = "titel"
+trak = "trak"
+tre = "tre"
+tro = "tro"
+vor = "vor"
+# German, in a test of the pencil marks in other languages.
+ist = "ist"
+# Typos on purpose: a test's tried word, and a name with the titlecase letter ǅ.
+bettter = "bettter"
+emal = "emal"

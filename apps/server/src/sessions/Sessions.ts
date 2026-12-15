@@ -424,7 +424,7 @@ const sessionsDeps = Effect.gen(function* () {
   return { deps, deciding, turns };
 });
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const readingLists = yield* ReadingLists.ReadingLists;
   const { deps, deciding, turns } = yield* sessionsDeps;
   const { settings, live, store, beginTurn } = deps;

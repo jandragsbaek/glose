@@ -177,7 +177,7 @@ const useWebLinkForm = (t: Messages, target: WebLinkSlipTarget, onSave: (text: s
   return { typed, words, problem, typeWords, typeAddress, save };
 };
 
-export function WebLinkSlip({
+function WebLinkSlip({
   target,
   onSave,
   onRemove,

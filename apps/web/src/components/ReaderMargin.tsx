@@ -14,7 +14,7 @@ import { CallNumber, Notice, Panel } from "./ui.tsx";
 
 export type SaveState = "idle" | "saving" | "saved" | "failed";
 
-export function useAutosave(
+function useAutosave(
   save: (text: string) => Promise<boolean>,
   initial: { readonly saved: string; readonly text: string },
   onLost: (text: string) => void = () => undefined,

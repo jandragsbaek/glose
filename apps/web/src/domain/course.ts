@@ -18,7 +18,7 @@ export interface Slot {
   readonly lesson: Source | null;
 }
 
-export interface Week {
+interface Week {
   readonly week: number;
   readonly slots: ReadonlyArray<Slot>;
 }

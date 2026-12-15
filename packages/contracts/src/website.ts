@@ -90,6 +90,7 @@ export const domainOf = (typed: string): string | null => {
     .replace(/^https?:\/\//u, "")
     .replace(/[/?#].*$/u, "")
     .replace(/\.$/u, "");
+  // nosemgrep: detect-redos -- linear: each label ends with a ".", and the look-ahead caps it at 253.
   return HOST.test(host) && !host.endsWith(".github.io") ? host : null;
 };
 

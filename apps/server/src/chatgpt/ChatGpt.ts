@@ -403,7 +403,7 @@ const currentAccessToken = Effect.fn("ChatGpt.accessToken")(function* (ctx: Chat
   return Redacted.make(tokens.accessToken);
 });
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const credentials = yield* Credentials;
   const settings = yield* Settings.Settings;
   const openAi = yield* OpenAi;

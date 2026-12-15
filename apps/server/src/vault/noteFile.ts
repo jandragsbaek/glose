@@ -10,7 +10,7 @@ import * as Yaml from "yaml";
 
 import { FRONTMATTER } from "./sourceFile.ts";
 
-export interface NoteFootnote {
+interface NoteFootnote {
   readonly label: string;
   readonly text: string;
 }

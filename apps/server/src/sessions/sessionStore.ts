@@ -22,9 +22,9 @@ import type { Live } from "./liveSession.ts";
 import * as ProbeRecord from "./probeRecord.ts";
 import { decodeRecord, encodeRecord, type SessionRecord, storageError } from "./sessionRecord.ts";
 
-export const SET_ASIDE_FOLDER = "set-aside";
+const SET_ASIDE_FOLDER = "set-aside";
 
-export const SET_ASIDE_PROBES_FOLDER = "Set aside";
+const SET_ASIDE_PROBES_FOLDER = "Set aside";
 
 const asideProbeOf = (source: string, name: string): boolean => {
   if (!name.endsWith(".md")) return false;

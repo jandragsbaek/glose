@@ -20,7 +20,7 @@ export interface TriesPlace {
   readonly width: number;
 }
 
-export type TriesClose = "escape" | "outside";
+type TriesClose = "escape" | "outside";
 
 export interface OpenTries {
   readonly group: LiveTry;
@@ -167,7 +167,7 @@ interface TriesSlipProps {
   readonly editor: RefObject<ProseHandle | null>;
 }
 
-export function TriesSlip({ open, body, language, editor }: TriesSlipProps) {
+function TriesSlip({ open, body, language, editor }: TriesSlipProps) {
   const { group, place } = open;
   const sentence = sentenceAround(body, group.from, group.to);
   const { refused, onFlip, onAdd, onRemove } = useTryEdits(editor, group);

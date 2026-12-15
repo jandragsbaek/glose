@@ -13,7 +13,7 @@ const MARKDOWN_MARKS = /[*_`#>]+/gu;
 const WIKILINK = /!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/gu;
 const LINK = /\[([^\]]*)\]\([^)]*\)/gu;
 
-export const withoutStamps = (notes: string, videoId: string | null): string => {
+const withoutStamps = (notes: string, videoId: string | null): string => {
   let out = "";
   let at = 0;
   for (const stamp of findStamps(notes, videoId)) {

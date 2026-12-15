@@ -177,7 +177,7 @@ const createIn = (keeper: Keeper, list: CardList, writing: Semaphore.Semaphore) 
     (effect) => writing.withPermit(effect),
   );
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const keeper: Keeper = {
     fs: yield* FileSystem.FileSystem,
     path: yield* Path.Path,

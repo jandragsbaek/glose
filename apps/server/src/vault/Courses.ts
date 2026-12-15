@@ -116,7 +116,7 @@ const writeCourse = Effect.fnUntraced(function* (
   return course;
 });
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const settings = yield* Settings.Settings;

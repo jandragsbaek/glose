@@ -1,0 +1,35 @@
+// Knip finds unused files, exports and dependencies: `pnpm scan:unused`.
+// It finds each package's entry points from its package.json and Vite+ config.
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.ts"],
+      // An optional peer of vite-plus. One root copy keeps every package on the same vite-plus
+      // peer variant; see pnpm-workspace.yaml.
+      "ignoreDependencies": ["yaml"],
+      // The scanners in mise.toml, which mise installs, not pnpm.
+      "ignoreBinaries": [
+        "actionlint",
+        "gitleaks",
+        "lychee",
+        "opengrep",
+        "osv-scanner",
+        "shellcheck",
+        "typos",
+        "zizmor",
+      ],
+    },
+    "apps/desktop": {
+      "entry": ["scripts/*.mjs"],
+      // The desktop app starts the server's built bin.mjs. The dependency makes
+      // `vp run --filter` build the server first.
+      "ignoreDependencies": ["@glose/server"],
+    },
+    "apps/server": {
+      "entry": ["scripts/*.ts"],
+    },
+    "apps/web": {},
+    "packages/contracts": {},
+  },
+}

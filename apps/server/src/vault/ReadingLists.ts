@@ -136,7 +136,7 @@ const freeName = Effect.fn("ReadingLists.freeName")(function* (
   }
 });
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const settings = yield* Settings.Settings;

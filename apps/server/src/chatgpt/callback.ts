@@ -61,6 +61,7 @@ const PAGES: Record<Language, { readonly title: string; readonly body: string }>
 
 const page = (language: Language) => {
   const { title, body } = PAGES[language];
+  // nosemgrep: html-in-template-string -- every value comes from the constant PAGES.
   return `<!doctype html><html lang="${language}"><meta charset="utf-8"><title>${title}</title><p>${body}</p></html>`;
 };
 

@@ -13,7 +13,7 @@ interface StyleMap {
 
 const isSpace = (char: string) => /\s/u.test(char);
 
-export const styleMap = (text: string): StyleMap => {
+const styleMap = (text: string): StyleMap => {
   const marker = new Uint8Array(text.length);
   const strong = new Uint8Array(text.length);
   const em = new Uint8Array(text.length);

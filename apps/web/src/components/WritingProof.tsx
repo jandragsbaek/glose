@@ -81,6 +81,7 @@ const renderLink = (link: ProofLink, words: ReadonlyArray<ReactNode>): ReactNode
     <a
       key={`a:${link.at}`}
       className="proof__link"
+      // nosemgrep: react-href-var -- opensAsLink accepts only http, https and mailto.
       href={link.address}
       target="_blank"
       rel="noopener noreferrer"

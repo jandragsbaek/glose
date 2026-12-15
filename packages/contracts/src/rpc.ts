@@ -16,7 +16,7 @@ import { CatalogRecord, CatalogSearch, CatalogUnavailable } from "./catalog.ts";
 import { CourseFile, SaveCourse } from "./course.ts";
 import { ChatGptStatus, ConnectChatGpt, DisconnectResult } from "./chatgpt.ts";
 import { GitHubRepository, GitHubStatus } from "./github.ts";
-import { CreatePerson, GraphView, NoteNameTaken, NoteNotFound, SaveNote } from "./graph.ts";
+import { GraphView, NoteNameTaken, NoteNotFound, PersonName, SaveNote } from "./graph.ts";
 import { GrowNote, TendNote } from "./growth.ts";
 import { PropertyRefused, SetProperty } from "./properties.ts";
 import {
@@ -377,7 +377,7 @@ export const GloseRpcGroup = RpcGroup.make(
     error: Schema.Union([NoteNotFound, VaultFolderNotSet, StorageError]),
   }),
   Rpc.make(RPC_METHODS.peopleCreate, {
-    payload: CreatePerson,
+    payload: PersonName,
     success: Schema.String,
     error: Schema.Union([NoteNameTaken, VaultFolderNotSet, StorageError]),
   }),

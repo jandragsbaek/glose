@@ -41,7 +41,7 @@ import { kickoff, pageLabel, pagesOf, restartMessage, setPage } from "./research
 import type { VaultError } from "./sessionRecord.ts";
 import type { SessionStore } from "./sessionStore.ts";
 
-export { footnoteOf, linkSafe, sourceOfPage, withResearch } from "./researchFiles.ts";
+export { footnoteOf, linkSafe, sourceOfPage } from "./researchFiles.ts";
 
 interface PageDeciding {
   readonly load: Load;

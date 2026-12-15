@@ -53,8 +53,8 @@ export class Versions extends Context.Service<
   }
 >()("glose/versions/Versions") {}
 
-export const TICK = "30 seconds";
-export const QUIET_MS = 5 * 60 * 1000;
+const TICK = "30 seconds";
+const QUIET_MS = 5 * 60 * 1000;
 const NETWORK_TIMEOUT_MS = 2 * 60 * 1000;
 
 const AUTO_SAVE = "Auto-save";
