@@ -81,14 +81,14 @@ The core loop depends on the stage the user is in. Stages known so far:
   the AI needs ChatGPT. Esc, the close button or a click beside the window puts the user back on
   the same page.
 - The window shows one page of settings at a time, after T3 Code's settings pages: Interface
-  language, Appearance, Text, Vault, Backup, ChatGPT and Your website. The list of pages at its
+  language, Appearance, Text, Vault, Backup, ChatGPT, Your website and Debug. The list of pages at its
   side marks the page shown and opens another on a click. Jan asked for pages in place of the
   first design, one scrolling column of every section (November 2026).
 - A page the user leaves keeps its state while the window is open, so a ChatGPT sign-in and its
   outcome stay while the user looks at another page.
 - The address keeps the window: `?settings=<page>` on any page with the rail (not the Review
   focus screen) opens it at that page (`language`, `appearance`, `text`, `vault-folder`,
-  `backup`, `chatgpt`, `site`). There is no `/settings` page.
+  `backup`, `chatgpt`, `site`, `debug`). There is no `/settings` page.
 
 ## Decided, themes with light and dark (November 2026)
 
@@ -1953,6 +1953,33 @@ margins). He asked for "the full writing experience whenever I access a note".
   the page edges would not show. The G is Source Serif 4 Bold, the Book writing face. The
   pilcrow has two stems, so it does not read as a "q" when small. `pnpm icons` renders the
   macOS, Windows and Linux icons and the web favicon from them; see App Icon in DESIGN.md.
+
+## Decided, debug mode and debug reports (December 2026)
+
+- Debug mode is a setting of each computer (`debugMode` in the computer `settings.json`), in its
+  own Settings page, Debug (`?settings=debug`; Danish: Fejlsøgning). It is on by default for now;
+  `DEBUG_MODE_DEFAULT` in the contracts turns the default off later. Jan asked for it so that a
+  bug comes to an agent as a file with what was on the screen, plus a line on what went wrong.
+- While it is on, the web app keeps the last 50 events in memory: pages, Settings pages, clicks
+  (the control's role, name and class), uncaught errors and failed RPC calls (the method and the
+  error's tag). It never keeps field values, editor text, console output or what an RPC call sent.
+  Turning it off forgets them. While it is on, the server keeps its last 50 failures with their
+  stacks; turning it off forgets them too.
+- "Debug report" (Danish: Fejlrapport) at the left end of the status bar, or Ctrl+Shift+D (⇧⌘D)
+  on any screen, Settings and Review included, saves one `glose-debug-<time>.zip` in
+  `debug-reports` in the app data folder: `report.md` (the last errors, where the user is, the
+  versions and the web build's commit, the events, the server failures and an outline of the
+  screen) and, in the desktop app, `screen.png`. A panel shows the path, Show in folder (desktop)
+  and Copy path. If the server cannot save it, the browser downloads the report as JSON.
+- The report, and the browser's download too, writes home folders as `~` and hides tokens,
+  authorization headers, secrets in a URL's query or written as JSON, and a user in a URL. The
+  GitHub sign-in code and the git remote fields are hidden in the outline and in the screenshot. Server failures keep the error's first line and its
+  stack, not the rest of its message. The Settings page says that a report holds a picture of the
+  window and the text on the screen.
+- Glose keeps the newest 20 reports, none older than 14 days, and cleans up when the server
+  starts and after each save. It refuses to save a report while debug mode is off.
+- Chosen after a council (Claude Opus, GPT Sol, Muse Wonder Full). The council asked for the
+  checkbox on a page that exists; it got its own page because no other page fits it.
 
 ## Reasoning as part of the answer
 

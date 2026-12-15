@@ -20,6 +20,10 @@ export interface DesktopBridge {
   readonly folders: {
     readonly choose: (request: FolderRequest) => Promise<string | null>;
   };
+  readonly debug: {
+    readonly capture: () => Promise<string | null>;
+    readonly showInFolder: (file: string) => Promise<void>;
+  };
   readonly updates: {
     readonly status: () => Promise<UpdatesStatus>;
     readonly watch: (listener: (status: UpdatesStatus) => void) => () => void;
@@ -32,6 +36,8 @@ export interface DesktopBridge {
 export const DESKTOP_IPC = {
   appearanceSet: "glose:appearance:set",
   foldersChoose: "glose:folders:choose",
+  debugCapture: "glose:debug:capture",
+  debugShowInFolder: "glose:debug:show-in-folder",
   updatesStatus: "glose:updates:status",
   updatesChanged: "glose:updates:changed",
   updatesCheck: "glose:updates:check",

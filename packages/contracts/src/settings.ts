@@ -18,8 +18,17 @@ export const Settings = Schema.Struct({
   siteFolder: Schema.optionalKey(Schema.NullOr(Schema.String)),
   siteGitHub: Schema.optionalKey(Schema.NullOr(WebsiteOnGitHub)),
   vaults: Schema.optionalKey(Schema.Array(KnownVault)),
+  debugMode: Schema.optionalKey(Schema.Boolean),
 });
 export type Settings = typeof Settings.Type;
+
+export const DEBUG_MODE_DEFAULT = true;
+
+export const debugModeOn = (settings: Settings): boolean =>
+  settings.debugMode ?? DEBUG_MODE_DEFAULT;
+
+export const SetDebugMode = Schema.Struct({ on: Schema.Boolean });
+export type SetDebugMode = typeof SetDebugMode.Type;
 
 export const SettingsView = Schema.Struct({
   settings: Settings,

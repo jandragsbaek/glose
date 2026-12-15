@@ -17,7 +17,7 @@ import {
   staleVaultsAtom,
   vaultsAtom,
 } from "../state/vaults.ts";
-import { remotePlace } from "./Backup.tsx";
+import { remotePlace } from "../domain/remotePlace.ts";
 import { VaultForm } from "./SetupVault.tsx";
 import { blockedOf } from "./SetupVaultState.ts";
 import { Notice } from "./ui.tsx";

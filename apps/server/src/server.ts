@@ -21,6 +21,7 @@ import * as Credentials from "./chatgpt/Credentials.ts";
 import * as Responses from "./chatgpt/Responses.ts";
 import * as ServerConfig from "./config.ts";
 import * as CourseVideoRoutes from "./vault/courseVideoRoutes.ts";
+import * as DebugReports from "./debug/DebugReports.ts";
 import * as Graph from "./vault/Graph.ts";
 import * as Notes from "./vault/Notes.ts";
 import * as Passages from "./vault/Passages.ts";
@@ -88,6 +89,7 @@ export const layerAppWith = (webPages: Layer.Layer<WebPages.WebPages>) =>
       ),
     ),
     Layer.provideMerge(Passages.layer),
+    Layer.provideMerge(DebugReports.layer),
     Layer.provideMerge(
       Layer.mergeAll(
         Sources.layer,
@@ -122,7 +124,11 @@ export const layerRoutes = Layer.mergeAll(
   layerSpaRoute,
 );
 
-export const layer = HttpRouter.serve(layerRoutes).pipe(
+export const layerServe = HttpRouter.serve(layerRoutes).pipe(
+  Layer.provide(DebugReports.layerReporter),
+);
+
+export const layer = layerServe.pipe(
   Layer.merge(Versions.layerRunner),
   Layer.provide(ServerInfo.layer),
   Layer.provide(layerHttpServer),

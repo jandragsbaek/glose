@@ -667,6 +667,33 @@ button.rail__link {
   font-weight: 600;
 }
 
+/* The Debug report panel opens above the bar's left end, past the rail where there is one. */
+.status-panel--debug {
+  inset: auto auto 36px 12px;
+}
+
+:root:has(.rail) .status-panel--debug {
+  left: calc(var(--rail) + 8px);
+}
+
+:root[data-debug-capture] [data-debug-secret] {
+  visibility: hidden;
+}
+
+.debug-saved {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.debug-saved .debug-saved__file {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .status-panel__off {
   color: var(--mute);
 }

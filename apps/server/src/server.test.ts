@@ -5,20 +5,22 @@ import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as HttpClient from "effect/http/HttpClient";
-import * as HttpRouter from "effect/http/HttpRouter";
 import * as HttpServer from "effect/http/HttpServer";
 import * as Layer from "effect/Layer";
 import * as RpcClient from "effect/rpc/RpcClient";
 import * as RpcSerialization from "effect/rpc/RpcSerialization";
+import * as NodeFS from "node:fs";
 
 import * as ServerConfig from "./config.ts";
 import * as ServerInfo from "./info/ServerInfo.ts";
 import * as Server from "./server.ts";
+import { report } from "./testkit/debugReport.ts";
 import { layerServices, makeDirs } from "./testkit/services.ts";
+import { unzip } from "./testkit/zip.ts";
 
 const layerServer = Layer.unwrap(
   Effect.map(makeDirs, (dirs) =>
-    HttpRouter.serve(Server.layerRoutes).pipe(
+    Server.layerServe.pipe(
       Layer.provide(Layer.succeed(ServerInfo.ServerInfo, ServerInfo.make("1.2.3"))),
       Layer.provide(layerServices(dirs)),
       Layer.provide(ServerConfig.layerTest(dirs)),
@@ -48,6 +50,29 @@ it.layer(layerClient.pipe(Layer.provideMerge(layerServer)))("server", (it) => {
       const client = yield* RpcClient.make(GloseRpcGroup);
       const error = yield* client[RPC_METHODS.sourcesList]().pipe(Effect.flip);
       assert.strictEqual(error._tag, "VaultFolderNotSet");
+    }),
+  );
+
+  it.effect("puts a failed RPC call in the next Debug report", () =>
+    Effect.gen(function* () {
+      const client = yield* RpcClient.make(GloseRpcGroup);
+      yield* client[RPC_METHODS.sourcesList]().pipe(Effect.flip);
+      const { file } = yield* client[RPC_METHODS.debugSaveReport](report("/nowhere"));
+      const markdown = unzip(NodeFS.readFileSync(file)).get("report.md")?.toString("utf8") ?? "";
+      assert.match(markdown, /server [\d:.]+ sources\.list VaultFolderNotSet/u);
+    }),
+  );
+
+  it.effect("forgets server failures when debug mode is turned off", () =>
+    Effect.gen(function* () {
+      const client = yield* RpcClient.make(GloseRpcGroup);
+      yield* client[RPC_METHODS.sourcesList]().pipe(Effect.flip);
+      yield* client[RPC_METHODS.settingsSetDebugMode]({ on: false });
+      yield* client[RPC_METHODS.sourcesList]().pipe(Effect.flip);
+      yield* client[RPC_METHODS.settingsSetDebugMode]({ on: true });
+      const { file } = yield* client[RPC_METHODS.debugSaveReport](report("/nowhere"));
+      const markdown = unzip(NodeFS.readFileSync(file)).get("report.md")?.toString("utf8") ?? "";
+      assert.notInclude(markdown, "VaultFolderNotSet");
     }),
   );
 

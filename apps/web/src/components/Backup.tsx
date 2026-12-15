@@ -22,6 +22,7 @@ import {
 import { RemoteForm, RepositoryForm, SheetFoot } from "./BackupForms.tsx";
 import { usesGitHubSignIn, VersionsProblem } from "./VersionsProblem.tsx";
 import { Flourish, Notice, Panel } from "./ui.tsx";
+import { remotePlace } from "../domain/remotePlace.ts";
 
 export { SheetFoot } from "./BackupForms.tsx";
 
@@ -29,16 +30,6 @@ type On = Extract<VersionsStatus, { _tag: "On" }>;
 
 const dayOf = (date: Date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 const isToday = (date: Date) => dayOf(date) === dayOf(new Date());
-
-export const remotePlace = (url: string): { label: string; href: string | null } => {
-  const github =
-    /^https:\/\/github\.com\/([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/iu.exec(url) ??
-    /^(?:ssh:\/\/)?git@github\.com[:/]([^/\s]+\/[^/\s]+?)(?:\.git)?$/iu.exec(url);
-  if (github !== null) {
-    return { label: `github.com/${github[1]}`, href: `https://github.com/${github[1]}` };
-  }
-  return { label: url.replace(/^https?:\/\//iu, ""), href: null };
-};
 
 function Place({ url }: { readonly url: string }) {
   const place = remotePlace(url);
@@ -490,7 +481,11 @@ function CodeRow({ code }: { readonly code: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="backup__code-row">
-      <span className="backup__code" aria-label={`${t.backup.code}: ${code.split("").join(" ")}`}>
+      <span
+        className="backup__code"
+        data-debug-secret=""
+        aria-label={`${t.backup.code}: ${code.split("").join(" ")}`}
+      >
         {code}
       </span>
       <button

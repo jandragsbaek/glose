@@ -154,6 +154,8 @@ function subscribeAppearance(listener: () => void) {
 
 const read = () => view;
 
+export const currentAppearance = (): AppearanceView => view;
+
 export function useAppearance(): AppearanceView {
   return useSyncExternalStore(subscribeAppearance, read, read);
 }

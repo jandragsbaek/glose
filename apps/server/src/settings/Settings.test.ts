@@ -1,4 +1,5 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { DEBUG_MODE_DEFAULT, debugModeOn } from "@glose/contracts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -199,6 +200,30 @@ it.layer(NodeServices.layer)("Settings", (it) => {
         reasons,
         cases.map(({ reason }) => reason),
       );
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("keeps the debug mode the user chose on this computer", () =>
+    Effect.gen(function* () {
+      const dirs = yield* makeDirs;
+      const path = yield* Path.Path;
+      const before = yield* Settings.Settings.pipe(
+        Effect.flatMap((settings) => settings.get),
+        onComputer(dirs),
+      );
+      assert.strictEqual(debugModeOn(before.settings), DEBUG_MODE_DEFAULT);
+
+      const after = yield* Settings.Settings.pipe(
+        Effect.flatMap((settings) => settings.setDebugMode(false)),
+        onComputer(dirs),
+      );
+
+      assert.isFalse(debugModeOn(after.settings));
+      assert.deepStrictEqual(yield* readJson(path.join(dirs.dataDir, "settings.json")), {
+        language: null,
+        vaultFolder: null,
+        debugMode: false,
+      });
     }).pipe(Effect.scoped),
   );
 });

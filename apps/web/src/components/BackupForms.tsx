@@ -208,6 +208,7 @@ export function RemoteForm({
         <input
           id={inputId}
           className="input"
+          data-debug-secret=""
           value={url}
           required
           autoFocus

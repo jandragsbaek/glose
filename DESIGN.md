@@ -1001,7 +1001,8 @@ and the Backup panel.
 
 The running foot of the window, as the foot of a printed page carries the folio: Paper, a
 Hairline above, 28px tall (32px left and 12px right padding), Mute 13px with tabular numerals.
-The left end is free for later status. At the right end sit the Website item (only after a Blog
+At the left end sit the Vault item (the open Vault, which opens the Vault switcher) and, while
+debug mode is on, the Debug report item. At the right end sit the Website item (only after a Blog
 post was sent to a website on GitHub), the Updates button and then the Versions item.
 
 The Updates button is always the next step for the app's own updates, and exists only in the
@@ -1054,19 +1055,29 @@ rubric Initial, the reason in 600 with "The last version is still online, and yo
 here. Publish it again from Preview when you are ready.", then Copy details (link button). A failure opens the panel by
 itself, so it is never only a small item at the foot of the window.
 
+The Debug report item: a 16px Lucide bug icon and "Debug report" ("Fejlrapport"), the Versions
+item's own 22px button; "Saving report…" while it works. Its tooltip names Ctrl+Shift+D (⇧⌘D),
+which saves a report on every screen. The screenshot is taken before anything about the report
+shows. Then a panel opens above the bar's left end (past the rail where there is one), the same
+leaf as the Versions panel: "Debug report saved" with an accent Initial, the File as a Call Number
+label that wraps, a Meta line ("Send this file with a few words on what went wrong."), and Show in
+folder (primary, desktop only) and Copy path. When the server cannot save it, the panel holds a
+warning notice that the browser downloaded the report. While the Settings window is open, the
+panel opens inside it, so its buttons can be clicked.
+
 ### Settings Window
 
 All settings in one window over the page the user is on, like a small bound volume laid on the
 desk. A native `<dialog>` opened with `showModal`, `min(1040px, 100vw - 64px)` by
 `min(720px, 100vh - 64px)`, centred, so the page shows 32px around it at the least. The address
 holds it: `?settings=<section>` on any page with the rail (not the Review focus screen) opens it at that section (`language`,
-`appearance`, `text`, `vault-folder`, `backup`, `chatgpt`, `site`).
+`appearance`, `text`, `vault-folder`, `backup`, `chatgpt`, `site`, `debug`).
 
 - **Window:** Paper, a 1px Lapis border, 4px corners, no shadow. Two columns: the 220px spine, then
   the leaf.
 - **Spine:** a Lapis field (76px 10px 26px padding, so its first section lines up with the first
   panel under the head; its own scroll), closed at the top and the foot by
-  two 2px Gilt bands, 6px apart (8px and 14px from the end). It lists the seven sections in the
+  two 2px Gilt bands, 6px apart (8px and 14px from the end). It lists the eight sections in the
   rail's vocabulary: a 20px Lucide icon (1.6 stroke) and the name in 500 14px/1.3, 12px apart, in
   a 42px row (9px 12px padding, 4px corners, 4px gaps). Names hyphenate and break anywhere.
   Resting sections are Lapis Mist. The section shown fills Raised Lapis with white text, turns its
@@ -1082,7 +1093,9 @@ holds it: `?settings=<section>` on any page with the rail (not the Review focus 
   Code's settings pages: its panel as on any page, up to 760px wide, with its own Initial,
   and its title an `h3` under the window's `h2`. The sections: Interface language (choice
   rows), Appearance (the Appearance Panel), Text (the Text Panel), Vault (the path as a Call Number label that
-  wraps, and a Meta hint), Backup (the Backup Panel), ChatGPT and Your website. A sheet opened from a panel opens over the window.
+  wraps, and a Meta hint), Backup (the Backup Panel), ChatGPT, Your website and Debug (one choice
+  row with a checkbox, "Record debug details", and Meta lines on what is kept, the shortcut as a
+  Key Cap, what a report shows and how long Glose keeps reports). A sheet opened from a panel opens over the window.
   Your website with a website on GitHub is a Facts list (Website, Address as a link, Kept on
   "GitHub · owner/repo"), a Meta hint, then "Change website…" (secondary) and "Write to a folder
   on this computer instead" (link button); with nothing chosen, "Create a website…" (primary),

@@ -25,7 +25,9 @@ import { useT } from "../i18n/I18n.tsx";
 import { desktopUpdates, updatesStatusAtom } from "../state/updates.ts";
 import { endDayAtom, versionsStatusAtom } from "../state/versions.ts";
 import { settingsAtom } from "../state/vault.ts";
-import { remotePlace, useOpenBackup } from "./Backup.tsx";
+import { remotePlace } from "../domain/remotePlace.ts";
+import { useOpenBackup } from "./Backup.tsx";
+import { DebugReportItem } from "./DebugReport.tsx";
 import { Panel } from "./ui.tsx";
 import { VaultChooser } from "./Vaults.tsx";
 import { usePlaceWithin } from "./VaultPlace.tsx";
@@ -51,6 +53,7 @@ export function StatusBar() {
     <footer className="status-bar">
       <div className="status-bar__start">
         <VaultItem />
+        <DebugReportItem />
       </div>
       <div className="status-bar__end">
         <WebsiteItem />

@@ -15,6 +15,7 @@ import { passageMessages } from "./da/passages.ts";
 import { readingListMessages } from "./da/readingList.ts";
 import { vaultMessages } from "./da/vaults.ts";
 import { websiteMessages } from "./da/website.ts";
+import { debugMessages } from "./da/debug.ts";
 import type { Messages } from "./en.ts";
 
 export const da: Messages = {
@@ -35,4 +36,5 @@ export const da: Messages = {
   ...readingListMessages,
   ...vaultMessages,
   ...websiteMessages,
+  ...debugMessages,
 };

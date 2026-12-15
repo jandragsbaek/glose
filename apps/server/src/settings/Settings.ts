@@ -41,6 +41,7 @@ export class Settings extends Context.Service<
       siteFolder: string,
     ) => Effect.Effect<SettingsView, SiteFolderUnavailable | StorageError>;
     readonly setSiteGitHub: (site: WebsiteOnGitHub) => Effect.Effect<SettingsView, StorageError>;
+    readonly setDebugMode: (on: boolean) => Effect.Effect<SettingsView, StorageError>;
   }
 >()("glose/Settings") {}
 
@@ -243,6 +244,9 @@ const make = Effect.gen(function* () {
       return yield* update(withSite({ siteFolder: path.resolve(folder), siteGitHub: null }));
     }),
     setSiteGitHub: (site) => update(withSite({ siteFolder: null, siteGitHub: site })),
+    setDebugMode: Effect.fn("Settings.setDebugMode")(function* (on) {
+      return yield* update((settings) => ({ ...settings, debugMode: on }));
+    }),
   });
 });
 
