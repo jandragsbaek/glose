@@ -115,7 +115,7 @@ const remove = Effect.fn("SourceReset.remove")(function* (deps: ResetDeps, id: s
   return yield* sources.remove(source.id);
 });
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const deps: ResetDeps = {
     sources: yield* Sources.Sources,
     passages: yield* Passages.Passages,

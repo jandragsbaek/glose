@@ -13,7 +13,7 @@ import * as Schema from "effect/Schema";
 import type * as Graph from "../vault/Graph.ts";
 import type { AgentTool } from "./agent.ts";
 
-export const MAX_MATCHES = 10;
+const MAX_MATCHES = 10;
 
 const MAX_LINKED_FROM = 30;
 

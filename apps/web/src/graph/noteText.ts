@@ -6,12 +6,12 @@ export type Inline =
   | { readonly kind: "note"; readonly at: number; readonly label: string }
   | { readonly kind: "code"; readonly at: number; readonly text: string };
 
-export interface ListItem {
+interface ListItem {
   readonly at: number;
   readonly inlines: ReadonlyArray<Inline>;
 }
 
-export interface Heading {
+interface Heading {
   readonly kind: "heading";
   readonly at: number;
   readonly level: number;
@@ -20,7 +20,7 @@ export interface Heading {
 
 export type AiScope = "paragraphs" | "part" | "note";
 
-export interface CodeBlock {
+interface CodeBlock {
   readonly kind: "code";
   readonly at: number;
   readonly lang: string;

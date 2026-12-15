@@ -1,8 +1,8 @@
 import {
   READING_LISTS_FOLDER,
   CARDS_FOLDER,
-  type CreatePerson,
   personFileTitle,
+  type PersonName,
   type GraphNode,
   type Growth,
   isPropertyKey,
@@ -52,7 +52,7 @@ export class Notes extends Context.Service<
       input: NoteFileContent & { readonly title: string },
     ) => Effect.Effect<string, NoteNameTaken | VaultFolderNotSet | StorageError>;
     readonly createPerson: (
-      person: CreatePerson,
+      person: PersonName,
     ) => Effect.Effect<string, NoteNameTaken | VaultFolderNotSet | StorageError>;
     readonly checkName: (
       title: string,
@@ -252,7 +252,7 @@ const createIn = (shelf: Shelf, writing: Semaphore.Semaphore) =>
 
 const createPersonIn = (shelf: Shelf, writing: Semaphore.Semaphore) =>
   Effect.fn("Notes.createPerson")(
-    function* (person: CreatePerson) {
+    function* (person: PersonName) {
       const { vaultFolder } = (yield* shelf.settings.get).settings;
       if (vaultFolder === null) return yield* new VaultFolderNotSet();
       if (person.family.trim() === "") return yield* new NoteNameTaken({ fileName: "" });
@@ -337,7 +337,7 @@ const saveIn = (shelf: Shelf, writing: Semaphore.Semaphore) =>
     (effect) => writing.withPermit(effect),
   );
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const shelf: Shelf = {
     fs: yield* FileSystem.FileSystem,
     path: yield* Path.Path,

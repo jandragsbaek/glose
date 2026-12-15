@@ -101,7 +101,7 @@ const makeList = Effect.gen(function* () {
   });
 });
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const settings = yield* Settings;
   const setup = yield* Setup;
   const versions = yield* Versions;

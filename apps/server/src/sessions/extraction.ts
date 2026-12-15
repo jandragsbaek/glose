@@ -35,7 +35,7 @@ const NO_ARGUMENTS = {
 
 const LANGUAGE_NAMES: Record<Language, string> = { en: "English", da: "Danish" };
 
-export const MAX_POINTS = 8;
+const MAX_POINTS = 8;
 
 export const MAX_LINKS = 5;
 
@@ -85,7 +85,7 @@ export const decisionsMessage = (decisions: ReadonlyArray<string>): InputItem =>
 
 export const numberOf = (point: Pick<Point, "id">): number => Number(point.id.slice(1));
 
-export type ProposedPoint = Omit<Point, "id" | "state" | "note">;
+type ProposedPoint = Omit<Point, "id" | "state" | "note">;
 
 const NullableString = Schema.NullOr(Schema.String);
 const ProposeArguments = Schema.Struct({

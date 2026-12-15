@@ -28,7 +28,7 @@ export const NO_ARGUMENTS = {
 
 type Focus = Extract<SessionEntry, { _tag: "ProbeFocus" }>;
 
-export const openFocus = (entries: ReadonlyArray<SessionEntry>): Focus | null => {
+const openFocus = (entries: ReadonlyArray<SessionEntry>): Focus | null => {
   const last = entries.findLast(
     (entry) => entry._tag === "ProbeFocus" || entry._tag === "ProbeFocusDone",
   );

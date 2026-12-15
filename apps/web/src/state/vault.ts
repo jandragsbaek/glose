@@ -17,7 +17,6 @@ export {
   KEYS,
   nodeKeys,
   noteTextKeys,
-  passageKeys,
   sourceKeys,
   TEXT_KEYS,
   useSourcePageRefresh,

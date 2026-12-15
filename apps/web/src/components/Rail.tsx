@@ -59,7 +59,7 @@ function SettingsRailButton({ label }: { readonly label: string }) {
   );
 }
 
-export function LanguageSwitch({
+function LanguageSwitch({
   value,
   onChange,
   className,

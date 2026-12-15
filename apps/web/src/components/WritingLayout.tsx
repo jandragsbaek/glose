@@ -45,7 +45,7 @@ interface DeskView {
   readonly graphBeside: boolean;
 }
 
-export function useDeskText(
+function useDeskText(
   desk: React.RefObject<HTMLElement | null>,
   { mode, focus, graphBeside }: DeskView,
 ) {
@@ -85,7 +85,7 @@ interface FocusKeys {
   readonly mac: boolean;
 }
 
-export function useFocusKeys({ enabled, focus, mac }: FocusKeys, onToggle: () => void) {
+function useFocusKeys({ enabled, focus, mac }: FocusKeys, onToggle: () => void) {
   const toggle = useEffectEvent(onToggle);
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- a key listener, not state: Ctrl+Shift+F (⇧⌘F) turns Focus on and off in Write, and Esc leaves it once no slip took the key.
   useEffect(() => {
@@ -107,7 +107,7 @@ export function useFocusKeys({ enabled, focus, mac }: FocusKeys, onToggle: () =>
   }, [enabled, focus, mac]);
 }
 
-export function useFocusPage(focus: boolean) {
+function useFocusPage(focus: boolean) {
   // oxlint-disable-next-line jandragsbaek/no-unreasoned-state-sync -- the page outside the desk, not state: in Focus the rail and the status bar step aside.
   useLayoutEffect(() => {
     if (!focus) return undefined;

@@ -146,7 +146,7 @@ const blank = (text: string, from: number, to: number) =>
   text.slice(from, to).replaceAll(/[^\n]/gu, (char) => " ".repeat(char.length)) +
   text.slice(to);
 
-export const pencilText = (body: string): string => {
+const pencilText = (body: string): string => {
   let text = body;
   for (const token of findReferences(body)) text = blank(text, token.start, token.end);
   for (const link of findWebLinks(body)) {

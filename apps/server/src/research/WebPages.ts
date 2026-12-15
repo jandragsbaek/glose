@@ -178,7 +178,7 @@ const fetchFrom = async (url: URL, signal: AbortSignal, hop: number): Promise<We
 
 const fetchPage = (start: URL) => fetchFrom(start, AbortSignal.timeout(TIMEOUT_MS), 0);
 
-export const make = Effect.sync(() => {
+const make = Effect.sync(() => {
   const cache = new Map<string, WebPage>();
   const remember = (key: string, page: WebPage) => {
     cache.delete(key);

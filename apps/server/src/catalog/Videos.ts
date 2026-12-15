@@ -33,7 +33,7 @@ const text = (value: string | undefined) => {
 
 const unavailable = () => new VideoNotFound({ reason: "unavailable" });
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const http = yield* HttpClient.HttpClient;
 
   return Videos.of({

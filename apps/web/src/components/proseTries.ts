@@ -172,7 +172,7 @@ export const triesField = StateField.define<TriesState>({
     }),
 });
 
-export const triesOf = (state: EditorState) => state.field(triesField, false) ?? null;
+const triesOf = (state: EditorState) => state.field(triesField, false) ?? null;
 
 const sameList = (a: ReadonlyArray<string>, b: ReadonlyArray<string>) =>
   a.length === b.length && a.every((text, index) => text === b[index]);
@@ -224,7 +224,7 @@ const overlapping = (state: EditorState) => {
   );
 };
 
-export const tryRange = (state: EditorState): { from: number; to: number } | null => {
+const tryRange = (state: EditorState): { from: number; to: number } | null => {
   const range = state.selection.main;
   const word = range.empty ? wordAround(state.doc.toString(), range.head) : null;
   const chosen = word ?? trimmed(state, range.from, range.to);

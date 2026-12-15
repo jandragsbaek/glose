@@ -49,7 +49,7 @@ export interface PencilConfig {
 
 export type PencilProps = PencilConfig;
 
-export const pencilConfigOf = (props: PencilProps, latest: () => PencilProps): PencilConfig => ({
+const pencilConfigOf = (props: PencilProps, latest: () => PencilProps): PencilConfig => ({
   on: props.on,
   kept: props.kept,
   text: props.text,
@@ -59,7 +59,7 @@ export const pencilConfigOf = (props: PencilProps, latest: () => PencilProps): P
   onCount: (n) => latest().onCount(n),
 });
 
-export const setPencil = StateEffect.define<PencilConfig>();
+const setPencil = StateEffect.define<PencilConfig>();
 
 type LatestPencil = RefObject<{ readonly pencil: PencilProps }>;
 

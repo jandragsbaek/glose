@@ -236,7 +236,7 @@ const undoIn = (recaller: Recaller, lock: Semaphore.Semaphore) =>
     (effect) => lock.withPermit(effect),
   );
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const recaller: Recaller = {

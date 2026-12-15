@@ -7,7 +7,7 @@ const PLAYING = 1;
 const BUFFERING = 3;
 const NOT_EMBEDDABLE = new Set([101, 150]);
 
-export type PlayerState = "loading" | "ready" | "offline" | "blocked" | "failed";
+type PlayerState = "loading" | "ready" | "offline" | "blocked" | "failed";
 
 export interface Player {
   readonly frame: (node: HTMLIFrameElement | null) => void;
@@ -19,7 +19,7 @@ export interface Player {
   readonly toggle: () => void;
 }
 
-export const embedAddress = (
+const embedAddress = (
   videoId: string,
   { start, language }: { readonly start: number; readonly language: string },
   origin: string,

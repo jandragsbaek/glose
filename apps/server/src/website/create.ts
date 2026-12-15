@@ -29,8 +29,8 @@ import {
   type WebsiteContext,
 } from "./remote.ts";
 
-export const COPY_POLL = Duration.seconds(2);
-export const COPY_GIVE_UP = Duration.minutes(2);
+const COPY_POLL = Duration.seconds(2);
+const COPY_GIVE_UP = Duration.minutes(2);
 
 export const TEMPLATE = "jandragsbaek/glose-website";
 

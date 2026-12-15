@@ -1,7 +1,7 @@
 import type { HighlighterCore, ThemeRegistration } from "shiki/core";
 import { bundledLanguagesInfo } from "shiki/langs";
 
-export type CodeRole =
+type CodeRole =
   | "keyword"
   | "string"
   | "comment"
@@ -13,7 +13,7 @@ export type CodeRole =
   | "attribute"
   | "property";
 
-export interface CodeToken {
+interface CodeToken {
   readonly at: number;
   readonly text: string;
   readonly role: CodeRole | null;

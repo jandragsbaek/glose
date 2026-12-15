@@ -131,7 +131,7 @@ const toEvents = (data: string): Effect.Effect<ReadonlyArray<ResponseEvent>, Res
     },
   });
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const http = yield* HttpClient.HttpClient;
   const { apiUrl } = yield* OpenAi;
 

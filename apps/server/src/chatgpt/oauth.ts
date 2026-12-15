@@ -26,12 +26,12 @@ export type TokenResponse = typeof TokenResponse.Type;
 
 const OAuthErrorBody = Schema.Struct({ error: Schema.String });
 
-export class TokenRejected extends Schema.TaggedError<TokenRejected>()("TokenRejected", {
+class TokenRejected extends Schema.TaggedError<TokenRejected>()("TokenRejected", {
   status: Schema.Number,
   code: Schema.String,
 }) {}
 
-export class TokenUnavailable extends Schema.TaggedError<TokenUnavailable>()("TokenUnavailable", {
+class TokenUnavailable extends Schema.TaggedError<TokenUnavailable>()("TokenUnavailable", {
   detail: Schema.String,
 }) {}
 

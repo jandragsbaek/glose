@@ -10,7 +10,7 @@ import { readNoteTool } from "./graphTools.ts";
 
 const LANGUAGE_NAMES: Record<Language, string> = { en: "English", da: "Danish" };
 
-export const MAX_PROPOSALS = 10;
+const MAX_PROPOSALS = 10;
 
 export const INSTRUCTIONS = `You are the AI in Glose, a desktop app where a person learns from what they read. You run Card Extraction: you propose Cards made from one Note, for spaced-repetition Review (FSRS, as in Anki).
 

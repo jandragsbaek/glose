@@ -54,9 +54,9 @@ export class CardChecks extends Context.Service<
   }
 >()("glose/cards/CardChecks") {}
 
-export const JUDGE_VERSION = 1;
+const JUDGE_VERSION = 1;
 
-export const BATCH = 10;
+const BATCH = 10;
 
 const NOTE_CHARS = 12_000;
 
@@ -64,7 +64,7 @@ const RETRY_AFTER_MS = 10 * 60 * 1000;
 
 const LANGUAGE_NAMES: Record<Language, string> = { en: "English", da: "Danish" };
 
-export const BLIND_INSTRUCTIONS = `You test questions for a spaced-repetition app (like Anki). Each question is shown alone, months after the person read the Note it is made from. You do not see the expected answer.
+const BLIND_INSTRUCTIONS = `You test questions for a spaced-repetition app (like Anki). Each question is shown alone, months after the person read the Note it is made from. You do not see the expected answer.
 
 For each question, write every distinct answer that a fair grader who knows the Note would have to accept as correct.
 - If only one answer fits, write one.
@@ -73,7 +73,7 @@ For each question, write every distinct answer that a fair grader who knows the 
 - Keep each answer short. Do not explain.
 - Write in the language of the question.`;
 
-export const JUDGE_INSTRUCTIONS = (
+const JUDGE_INSTRUCTIONS = (
   language: Language,
 ) => `You check Cards for a spaced-repetition app (like Anki), against what research says a good Card is (Wozniak's rules of formulating knowledge, Matuschak's properties of good prompts). A Card is a question and its expected answer, reviewed for years.
 
@@ -460,7 +460,7 @@ const scoreIn = (checker: Checker) =>
     });
   });
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const { dataDir } = yield* ServerConfig.ServerConfig;

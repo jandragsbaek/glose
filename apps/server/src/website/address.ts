@@ -19,7 +19,7 @@ export const PAGES_A_RECORDS = [
   "185.199.111.153",
 ] as const;
 
-export const PAGES_WORKFLOW = "pages.yml";
+const PAGES_WORKFLOW = "pages.yml";
 
 const decodeRepo = Schema.decodeUnknownEffect(Schema.Struct({ default_branch: Schema.String }));
 

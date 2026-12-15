@@ -73,7 +73,7 @@ const titleText = (value: string | undefined) => text(value?.replace(/[\s.,;:/]+
 const year = (value: number | undefined) =>
   value !== undefined && Number.isInteger(value) && value >= -3000 && value <= 9999 ? value : null;
 
-export const splitName = (name: string): { familyName: string; givenName: string | null } => {
+const splitName = (name: string): { familyName: string; givenName: string | null } => {
   const comma = name.indexOf(",");
   if (comma !== -1) {
     return { familyName: name.slice(0, comma).trim(), givenName: text(name.slice(comma + 1)) };
@@ -107,7 +107,7 @@ const toRecord = (work: Work): ReadonlyArray<CatalogRecord> => {
 
 const unavailable = (cause: unknown) => new CatalogUnavailable({ detail: String(cause) });
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const http = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
   const settings = yield* Settings.Settings;
 

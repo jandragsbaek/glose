@@ -25,7 +25,7 @@ import { TextPanel } from "./TextPanel.tsx";
 import { Panel } from "./ui.tsx";
 import { SitePanel } from "./SitePanel.tsx";
 
-export const SETTINGS_SECTIONS = [
+const SETTINGS_SECTIONS = [
   "language",
   "appearance",
   "text",

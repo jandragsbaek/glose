@@ -26,13 +26,13 @@ export interface LayoutLink extends SimulationLinkDatum<LayoutNode> {
 
 export type GraphSimulation = Simulation<LayoutNode, LayoutLink>;
 
-export const nodeRadius = (kind: GraphNodeKind, degree: number): number => {
+const nodeRadius = (kind: GraphNodeKind, degree: number): number => {
   if (kind === "source") return 9 + Math.sqrt(degree) * 1.2;
   if (kind === "person") return 7 + Math.sqrt(degree) * 1.1;
   return 3.5 + Math.sqrt(degree) * 1.1;
 };
 
-export const LABEL_FADE = { from: 1, to: 1.6 } as const;
+const LABEL_FADE = { from: 1, to: 1.6 } as const;
 
 export const labelAlpha = (zoom: number): number =>
   Math.min(1, Math.max(0, (zoom - LABEL_FADE.from) / (LABEL_FADE.to - LABEL_FADE.from)));

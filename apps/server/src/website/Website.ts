@@ -46,8 +46,7 @@ import {
 } from "./remote.ts";
 
 export { PAGES_A_RECORDS } from "./address.ts";
-export { COPY_GIVE_UP, COPY_POLL, TEMPLATE } from "./create.ts";
-export { GIVE_UP, NO_RUN_GRACE, POLL } from "./remote.ts";
+export { TEMPLATE } from "./create.ts";
 
 export interface SitePost {
   readonly id: string;
@@ -261,7 +260,7 @@ const send = Effect.fn("Website.send")(function* (ctx: WebsiteContext, post: Sit
   ).pipe(Effect.asVoid);
 });
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const ctx: WebsiteContext = {
     github: yield* GitHub,
     settings: yield* Settings.Settings,

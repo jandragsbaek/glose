@@ -81,7 +81,7 @@ export const replayReviews = (scheduler: Scheduler, reviews: ReadonlyArray<Revie
   return replay;
 };
 
-export const dayStart = (now: number, hour: number): number => {
+const dayStart = (now: number, hour: number): number => {
   const date = new Date(now);
   const start = new Date(date.getFullYear(), date.getMonth(), date.getDate(), hour);
   if (start.getTime() > now) start.setDate(start.getDate() - 1);

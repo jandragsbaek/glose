@@ -298,7 +298,7 @@ const removeIn = (shelf: Shelf, writing: Semaphore.Semaphore) =>
     (effect) => writing.withPermit(effect),
   );
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const settings = yield* Settings.Settings;

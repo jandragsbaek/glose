@@ -5,7 +5,7 @@ import * as Stream from "effect/Stream";
 
 import { type Responses, ResponsesError } from "./Responses.ts";
 
-export const outputText = (item: Readonly<Record<string, unknown>>): string => {
+const outputText = (item: Readonly<Record<string, unknown>>): string => {
   const content = item["content"];
   if (item["type"] !== "message" || !Array.isArray(content)) return "";
   return content

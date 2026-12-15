@@ -180,7 +180,7 @@ const readShared = (reader: Reader) =>
     }),
   ).pipe(Effect.withSpan("Graph.read"));
 
-export const make = Effect.gen(function* () {
+const make = Effect.gen(function* () {
   const settings = yield* Settings.Settings;
   const scope = yield* Effect.scope;
   const reading = yield* Semaphore.make(1);

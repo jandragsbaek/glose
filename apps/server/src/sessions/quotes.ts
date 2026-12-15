@@ -2,7 +2,7 @@ import { type PlainNotes, timestampSeconds, timestampText } from "@glose/contrac
 
 const escape = (text: string) => text.replaceAll(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 
-export const quotePattern = (quote: string, flags: string): RegExp | null => {
+const quotePattern = (quote: string, flags: string): RegExp | null => {
   const words = quote
     .trim()
     .replaceAll(/^["'“”‘’«»„…\s]+|["'“”‘’«»„…\s]+$/gu, "")

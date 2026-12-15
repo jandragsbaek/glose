@@ -1,6 +1,6 @@
 import type { Source } from "@glose/contracts";
 
-export const MISSING_YEAR = "?";
+const MISSING_YEAR = "?";
 
 export type CallNumbered = Pick<Source, "familyName" | "firstPublished"> & {
   readonly kind?: Source["kind"];

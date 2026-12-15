@@ -19,12 +19,12 @@ import type * as SubscriptionRef from "effect/SubscriptionRef";
 import type { GitHub, RestAnswer, RestRequest } from "../github/GitHub.ts";
 import type * as Settings from "../settings/Settings.ts";
 
-export const POLL = Duration.seconds(10);
-export const NO_RUN_GRACE = Duration.seconds(90);
-export const GIVE_UP = Duration.minutes(20);
+const POLL = Duration.seconds(10);
+const NO_RUN_GRACE = Duration.seconds(90);
+const GIVE_UP = Duration.minutes(20);
 
 export const PAGE = 100;
-export const OK_CONCLUSIONS: ReadonlySet<string> = new Set(["success", "skipped", "neutral"]);
+const OK_CONCLUSIONS: ReadonlySet<string> = new Set(["success", "skipped", "neutral"]);
 
 const Contents = Schema.Struct({ content: Schema.String, sha: Schema.String });
 const Existing = Schema.Struct({ sha: Schema.String });
@@ -52,7 +52,7 @@ export const decodeContents = Schema.decodeUnknownEffect(Contents);
 export const decodeExisting = Schema.decodeUnknownEffect(Existing);
 export const decodeListed = Schema.decodeUnknownEffect(Listed);
 export const decodeCommitted = Schema.decodeUnknownEffect(Committed);
-export const decodeRuns = Schema.decodeUnknownEffect(Runs);
+const decodeRuns = Schema.decodeUnknownEffect(Runs);
 export const Pages = Schema.Struct({
   html_url: Schema.optionalKey(Schema.NullOr(Schema.String)),
   cname: Schema.optionalKey(Schema.NullOr(Schema.String)),
@@ -60,14 +60,14 @@ export const Pages = Schema.Struct({
   https_certificate: Schema.optionalKey(Schema.NullOr(Schema.Struct({ state: Schema.String }))),
 });
 export type Pages = typeof Pages.Type;
-export const decodePages = Schema.decodeUnknownEffect(Pages);
+const decodePages = Schema.decodeUnknownEffect(Pages);
 export const decodeUser = Schema.decodeUnknownEffect(Schema.Struct({ login: Schema.String }));
 export const decodeManifestJson = Schema.decodeUnknownEffect(Schema.fromJsonString(SiteManifest));
 
 export const unavailable = (reason: WebsiteUnavailable["reason"]) =>
   new WebsiteUnavailable({ reason });
 
-export const reasonOf = (error: RemoteRefused): WebsiteUnavailable["reason"] => {
+const reasonOf = (error: RemoteRefused): WebsiteUnavailable["reason"] => {
   if (error.reason === "github-not-connected") return "not-connected";
   return error.reason === "unreachable" ? "offline" : "failed";
 };
@@ -121,7 +121,7 @@ type RunsState =
   | { readonly kind: "built" }
   | { readonly kind: "failed"; readonly detail: string };
 
-export const runsState = Effect.fn("Website.runs")(function* (
+const runsState = Effect.fn("Website.runs")(function* (
   ctx: WebsiteContext,
   repository: string,
   sha: string,
@@ -156,14 +156,14 @@ export const runsState = Effect.fn("Website.runs")(function* (
   return { kind: "waiting", runs: runs.length } satisfies RunsState;
 });
 
-export const answers = (ctx: WebsiteContext, url: string) =>
+const answers = (ctx: WebsiteContext, url: string) =>
   ctx.http.execute(HttpClientRequest.get(url)).pipe(
     Effect.timeout("30 seconds"),
     Effect.map((response) => response.status === 200),
     Effect.orElseSucceed(() => false),
   );
 
-export type Outcome =
+type Outcome =
   | { readonly kind: "online" }
   | { readonly kind: "build-failed" | "timed-out"; readonly detail: string };
 

@@ -21,14 +21,14 @@ export const withoutPassword = (url: string) => {
   }
 };
 
-export interface Opened {
+interface Opened {
   readonly folder: string;
   readonly usable: boolean;
 }
 
 export type Activity = "idle" | "saving" | "syncing";
 
-export interface State {
+interface State {
   opened: Opened | null;
   fingerprint: string;
   changedAt: number;

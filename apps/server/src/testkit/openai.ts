@@ -35,7 +35,7 @@ const openStream = (text: string) =>
     start: (controller) => controller.enqueue(new TextEncoder().encode(text)),
   });
 
-export interface RecordedRequest {
+interface RecordedRequest {
   readonly url: string;
   readonly headers: Readonly<Record<string, string>>;
   readonly body: string;
@@ -50,7 +50,7 @@ const IdClaims = Schema.Struct({
   exp: Schema.Number,
 });
 
-export const sse = (events: ReadonlyArray<unknown>) =>
+const sse = (events: ReadonlyArray<unknown>) =>
   events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
 
 const eventsOf = (body: unknown): ReadonlyArray<unknown> => {

@@ -117,7 +117,7 @@ export const continueMessage: InputItem = {
 
 const LETTERS = "ABCDEFGH";
 
-export const optionLetter = (index: number) => LETTERS[index] ?? String(index + 1);
+const optionLetter = (index: number) => LETTERS[index] ?? String(index + 1);
 
 const CONFIDENCE_WORDS = { sure: "sure", unsure: "unsure", guess: "guessing" } as const;
 

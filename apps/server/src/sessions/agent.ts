@@ -24,9 +24,9 @@ export interface AgentTool {
   readonly run: (args: unknown) => Effect.Effect<unknown>;
 }
 
-export const NAMESPACE = "glose";
+const NAMESPACE = "glose";
 
-export const MAX_ROUNDS = 12;
+const MAX_ROUNDS = 12;
 
 const FunctionCall = Schema.Struct({
   type: Schema.Literal("function_call"),

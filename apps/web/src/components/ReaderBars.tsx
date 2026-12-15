@@ -64,10 +64,7 @@ const opensBelow = (text: HTMLElement, box: DOMRect, column: HTMLElement | null)
   return box.top - scroller < 64 || (afterHeading && box.top - unitTop < 12);
 };
 
-export const readSelectionIn = (
-  leaf: HTMLElement | null,
-  column: HTMLElement | null,
-): SelectionRead => {
+const readSelectionIn = (leaf: HTMLElement | null, column: HTMLElement | null): SelectionRead => {
   const selection = window.getSelection();
   if (selection === null || selection.isCollapsed || selection.rangeCount === 0 || leaf === null) {
     return NOTHING;
@@ -154,7 +151,7 @@ export function MarkBar({
   );
 }
 
-export function ReaderFoot({
+function ReaderFoot({
   notice,
   onReopen,
   children,

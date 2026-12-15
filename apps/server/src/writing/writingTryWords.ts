@@ -22,7 +22,7 @@ interface AiAccess {
   readonly responses: Responses["Service"];
 }
 
-export const TRY_WORDS_INSTRUCTIONS = `You help a person who writes in their own words. They chose a word, or a few words, in one of their sentences and want other ways to say just that part.
+const TRY_WORDS_INSTRUCTIONS = `You help a person who writes in their own words. They chose a word, or a few words, in one of their sentences and want other ways to say just that part.
 
 You never write, rewrite or continue their sentence. You suggest only what could stand in place of the chosen words.
 

@@ -45,7 +45,7 @@ const REPOSITORY_VARIABLES = new Set([
 
 const TRACING_THAT_PRINTS_THE_SIGN_IN = /^GIT_(?:TRACE|CURL_VERBOSE)/u;
 
-export const environment = (
+const environment = (
   base: NodeJS.ProcessEnv,
   extra: Readonly<Record<string, string>> = {},
   config: Readonly<Record<string, string>> = {},
