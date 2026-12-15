@@ -34,6 +34,11 @@ fi
 
 configs=(--config .opengrep)
 for folder in "${RULE_FOLDERS[@]}"; do
+  files="$(find "$rules/$folder" -name '*.yaml' | sort)"
+  if [[ -z "$files" ]]; then
+    echo "No rules in $rules/$folder: the folder moved or the download failed." >&2
+    exit 1
+  fi
   while IFS= read -r file; do
     name="$(basename "$file" .yaml)"
     skip=false
@@ -41,7 +46,7 @@ for folder in "${RULE_FOLDERS[@]}"; do
       [[ "$name" == "$skipped" ]] && skip=true
     done
     [[ "$skip" == false ]] && configs+=(--config "$file")
-  done < <(find "$rules/$folder" -name '*.yaml' | sort)
+  done <<< "$files"
 done
 
 exec opengrep scan --error --quiet --taint-intrafile \

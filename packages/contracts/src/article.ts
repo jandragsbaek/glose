@@ -31,6 +31,7 @@ const blank = (line: Line | undefined) => line === undefined || line.text.trim()
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})\s*([\w+-]*)/u;
 const HEADING_START = /^ {0,3}(#{1,6})(?![^ \t])/u;
+const LINE_BREAK = /[\r\u2028\u2029]/u;
 const RULE = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/u;
 const LIST = /^(\s*)([-*+]|\d{1,9}[.)])[ \t]+/u;
 const QUOTE = /^ {0,3}> ?/u;
@@ -45,7 +46,7 @@ const isSpaceOrTab = (char: string | undefined) => char === " " || char === "\t"
 
 const headingOf = (text: string): { readonly level: number; readonly content: string } | null => {
   const start = HEADING_START.exec(text);
-  if (start === null) return null;
+  if (start === null || LINE_BREAK.test(text)) return null;
   let from = start[0].length;
   let to = text.length;
   while (from < to && isSpaceOrTab(text[from])) from += 1;

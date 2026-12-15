@@ -4,12 +4,18 @@
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit
 
+scans="$(node -p 'Object.keys(require("./package.json").scripts).filter((name) => name.startsWith("scan:")).join("\n")')"
+if [[ -z "$scans" ]]; then
+  echo "Found no scan:* scripts in package.json." >&2
+  exit 1
+fi
+
 failed=()
 while IFS= read -r scan; do
   echo "::group::$scan"
   pnpm --silent run "$scan" || failed+=("$scan")
   echo "::endgroup::"
-done < <(node -p 'Object.keys(require("./package.json").scripts).filter((name) => name.startsWith("scan:")).join("\n")')
+done <<< "$scans"
 
 if ((${#failed[@]} > 0)); then
   printf 'Failed: %s\n' "${failed[@]}"

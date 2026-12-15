@@ -24,10 +24,10 @@ rules:
     severity: ERROR
     message: >-
       shell.openExternal opens any URL with the operating system, `file:` and custom protocols
-      too. Open only an address a check accepts first, as in `if (isWebUrl(url))`.
+      too. Open only an address a check accepts first: `if (isWebUrl(url))`.
     patterns:
       - pattern: $SHELL.openExternal($URL, ...)
       - pattern-not-inside: |
-          if (<... $URL ...>) $BODY;
+          if (isWebUrl($URL)) $BODY;
       - pattern-not-inside: |
-          if (<... $URL ...>) { ... }
+          if (isWebUrl($URL)) { ... }
