@@ -75,9 +75,11 @@ import {
   VaultFolderUnavailable,
   VaultRemoteUnavailable,
   Language,
+  SetDebugMode,
   SettingsView,
   StorageError,
 } from "./settings.ts";
+import { DebugModeOff, DebugReport, DebugReportRefused, DebugReportSaved } from "./debug.ts";
 import {
   AddVideo,
   ArticleText,
@@ -235,6 +237,8 @@ export const RPC_METHODS = {
   versionsRemoveRemote: "versions.removeRemote",
   versionsSyncNow: "versions.syncNow",
   settingsSetSiteFolder: "settings.setSiteFolder",
+  settingsSetDebugMode: "settings.setDebugMode",
+  debugSaveReport: "debug.saveReport",
   writingList: "writing.list",
   writingGet: "writing.get",
   writingCreate: "writing.create",
@@ -662,6 +666,16 @@ export const GloseRpcGroup = RpcGroup.make(
     payload: SetSiteFolder,
     success: SettingsView,
     error: Schema.Union([SiteFolderUnavailable, StorageError]),
+  }),
+  Rpc.make(RPC_METHODS.settingsSetDebugMode, {
+    payload: SetDebugMode,
+    success: SettingsView,
+    error: StorageError,
+  }),
+  Rpc.make(RPC_METHODS.debugSaveReport, {
+    payload: DebugReport,
+    success: DebugReportSaved,
+    error: Schema.Union([DebugModeOff, DebugReportRefused, StorageError]),
   }),
   Rpc.make(RPC_METHODS.writingList, {
     success: Schema.Array(WritingProject),

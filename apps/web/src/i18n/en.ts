@@ -15,6 +15,7 @@ import { passageMessages } from "./en/passages.ts";
 import { readingListMessages } from "./en/readingList.ts";
 import { vaultMessages } from "./en/vaults.ts";
 import { websiteMessages } from "./en/website.ts";
+import { debugMessages } from "./en/debug.ts";
 
 export const en = {
   ...coreMessages,
@@ -34,6 +35,7 @@ export const en = {
   ...readingListMessages,
   ...vaultMessages,
   ...websiteMessages,
+  ...debugMessages,
 };
 
 export type Messages = typeof en;

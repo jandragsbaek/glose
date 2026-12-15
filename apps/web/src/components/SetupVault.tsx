@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 
 import { parentOf } from "../domain/folderPlace.ts";
 import { useT } from "../i18n/I18n.tsx";
-import { remotePlace } from "./Backup.tsx";
+import { remotePlace } from "../domain/remotePlace.ts";
 import { chooseNamedAfterRemote, OpenBlockedNotice, VaultFoot } from "./VaultFormParts.tsx";
 import { FolderShown } from "./VaultPlace.tsx";
 import { type ChosenRemote, RemoteVaultSheet, type RemoteSheetMode } from "./RemoteVaultSheet.tsx";

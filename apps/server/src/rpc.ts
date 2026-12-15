@@ -15,6 +15,7 @@ import * as Cards from "./cards/Cards.ts";
 import * as Catalog from "./catalog/Catalog.ts";
 import * as Videos from "./catalog/Videos.ts";
 import * as ChatGpt from "./chatgpt/ChatGpt.ts";
+import * as DebugReports from "./debug/DebugReports.ts";
 import * as GitHub from "./github/GitHub.ts";
 import * as Graph from "./vault/Graph.ts";
 import * as Notes from "./vault/Notes.ts";
@@ -38,6 +39,7 @@ type Handlers = Partial<RpcGroup.HandlersFrom<RpcGroup.Rpcs<typeof GloseRpcGroup
 interface RpcServices {
   readonly info: ServerInfo.ServerInfo["Service"];
   readonly settings: Settings.Settings["Service"];
+  readonly debugReports: DebugReports.DebugReports["Service"];
   readonly setup: Setup.Setup["Service"];
   readonly vaults: Vaults.Vaults["Service"];
   readonly sources: Sources.Sources["Service"];
@@ -60,7 +62,7 @@ interface RpcServices {
   readonly courses: Courses.Courses["Service"];
 }
 
-const settingsHandlers = ({ info, settings, setup, vaults }: RpcServices) =>
+const settingsHandlers = ({ info, settings, setup, vaults, debugReports }: RpcServices) =>
   ({
     [RPC_METHODS.serverInfo]: () => info.get,
     [RPC_METHODS.settingsGet]: () => settings.get,
@@ -71,6 +73,9 @@ const settingsHandlers = ({ info, settings, setup, vaults }: RpcServices) =>
     [RPC_METHODS.vaultsWatch]: () => vaults.watchOpenFolder,
     [RPC_METHODS.setupCheckRemote]: ({ url }) => setup.checkRemote(url),
     [RPC_METHODS.settingsSetSiteFolder]: ({ siteFolder }) => settings.setSiteFolder(siteFolder),
+    [RPC_METHODS.settingsSetDebugMode]: ({ on }) => debugReports.setDebugMode(on),
+    [RPC_METHODS.debugSaveReport]: (report) =>
+      info.get.pipe(Effect.flatMap(({ version }) => debugReports.save(report, version))),
   }) satisfies Handlers;
 
 const sourceHandlers = ({ sources, videos, reset }: RpcServices) =>
@@ -229,6 +234,7 @@ export const layer = GloseRpcGroup.toLayer(
     const services: RpcServices = {
       info: yield* ServerInfo.ServerInfo,
       settings: yield* Settings.Settings,
+      debugReports: yield* DebugReports.DebugReports,
       setup: yield* Setup.Setup,
       vaults: yield* Vaults.Vaults,
       sources: yield* Sources.Sources,

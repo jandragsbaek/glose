@@ -525,15 +525,25 @@ button.rail__link {
   align-items: center;
   min-width: 0;
   margin-left: -20px;
+  overflow-x: clip;
 }
 
 .status-bar__vault {
   min-width: 0;
+  overflow: hidden;
 }
 
 .status-bar__vault-name {
+  min-width: 0;
+  overflow: hidden;
   color: var(--ink);
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-bar__debug {
+  flex: none;
   white-space: nowrap;
 }
 
@@ -665,6 +675,33 @@ button.rail__link {
 .vault-opening__title {
   margin: 0 0 4px;
   font-weight: 600;
+}
+
+/* The Debug report panel opens above the bar's left end, past the rail where there is one. */
+.status-panel--debug {
+  inset: auto auto 36px 12px;
+}
+
+:root:has(.rail) .status-panel--debug {
+  left: calc(var(--rail) + 8px);
+}
+
+:root[data-debug-capture] [data-debug-secret] {
+  visibility: hidden;
+}
+
+.debug-saved {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.debug-saved .debug-saved__file {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .status-panel__off {

@@ -1,8 +1,11 @@
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { createRootRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 
+import { debugModeOn, type Language } from "@glose/contracts";
+
+import { DebugReportsProvider, useDebugRecording } from "../components/DebugReport.tsx";
 import { PlanNotice } from "../components/PlanNotice.tsx";
 import { Rail } from "../components/Rail.tsx";
 import { Setup } from "../components/Setup.tsx";
@@ -53,6 +56,7 @@ function Root() {
   useFollowVaultSwitch();
   const [setupPhase, setSetupPhase] = useState<"none" | "open" | "done">("none");
   const settingUp = setupPhase === "open";
+  useDebugRecording(AsyncResult.isSuccess(settings) ? debugModeOn(settings.value.settings) : null);
   const needsSetup =
     AsyncResult.isSuccess(settings) && settings.value.settings.vaultFolder === null;
   if (needsSetup && setupPhase === "none") setSetupPhase("open");
@@ -76,45 +80,76 @@ function Root() {
     ),
     onSuccess: ({ value }) => {
       const language = value.settings.language ?? systemLanguage();
-      if (settingUp) {
-        return <Setup view={value} initialLanguage={language} onFinish={finishSetup} />;
-      }
-      if (value.vaultMissing && value.settings.vaultFolder !== null) {
-        return (
-          <I18nProvider language={language}>
-            <VaultMissing folder={value.settings.vaultFolder} />
-            <AddVaultSheet />
-            <OpeningVeil />
-          </I18nProvider>
-        );
-      }
-      if (focus) {
-        return (
-          <I18nProvider language={language}>
-            <Outlet />
-          </I18nProvider>
-        );
-      }
+      const on = debugModeOn(value.settings);
+      const missing = value.vaultMissing ? value.settings.vaultFolder : null;
       return (
-        <I18nProvider language={language}>
-          <div className="frame">
-            <Rail language={language} />
-            <div className="frame__body">
-              <main className="main">
-                <Outlet />
-              </main>
-              <StatusBar />
-            </div>
-          </div>
-          <SettingsWindow />
-          <PlanNotice />
-          <BackupSheet />
-          <AddVaultSheet />
-          <OpeningVeil />
-        </I18nProvider>
+        <Screen language={language} debug={on}>
+          {settingUp ? (
+            <Setup view={value} initialLanguage={language} onFinish={finishSetup} />
+          ) : (
+            <Shown language={language} focus={focus} missing={missing} />
+          )}
+        </Screen>
       );
     },
   });
+}
+
+function Screen({
+  language,
+  debug,
+  children,
+}: {
+  readonly language: Language;
+  readonly debug: boolean;
+  readonly children: ReactNode;
+}) {
+  return (
+    <I18nProvider language={language}>
+      <DebugReportsProvider on={debug} language={language}>
+        {children}
+      </DebugReportsProvider>
+    </I18nProvider>
+  );
+}
+
+function Shown({
+  language,
+  focus,
+  missing,
+}: {
+  readonly language: Language;
+  readonly focus: boolean;
+  readonly missing: string | null;
+}) {
+  if (missing !== null) {
+    return (
+      <>
+        <VaultMissing folder={missing} />
+        <AddVaultSheet />
+        <OpeningVeil />
+      </>
+    );
+  }
+  if (focus) return <Outlet />;
+  return (
+    <>
+      <div className="frame">
+        <Rail language={language} />
+        <div className="frame__body">
+          <main className="main">
+            <Outlet />
+          </main>
+          <StatusBar />
+        </div>
+      </div>
+      <SettingsWindow />
+      <PlanNotice />
+      <BackupSheet />
+      <AddVaultSheet />
+      <OpeningVeil />
+    </>
+  );
 }
 
 function VaultMissing({ folder }: { readonly folder: string }) {

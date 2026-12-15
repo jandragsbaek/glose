@@ -3,6 +3,7 @@ import * as Electron from "electron";
 import * as NodePath from "node:path";
 
 import * as Appearance from "./Appearance.ts";
+import * as Debug from "./Debug.ts";
 import * as Folders from "./Folders.ts";
 import { isFullScreenKey } from "./fullScreenKey.ts";
 
@@ -79,6 +80,7 @@ export const open = Effect.fn("MainWindow.open")(function* (url: string) {
     setMenu();
     Appearance.follow(new URL(url).origin);
     Folders.answer(new URL(url).origin);
+    Debug.answer(new URL(url).origin);
     create(url);
 
     Electron.app.on("second-instance", () => {

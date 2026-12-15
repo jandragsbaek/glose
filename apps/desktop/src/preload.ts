@@ -9,6 +9,10 @@ const bridge: DesktopBridge = {
   folders: {
     choose: (request) => Electron.ipcRenderer.invoke(DESKTOP_IPC.foldersChoose, request),
   },
+  debug: {
+    capture: () => Electron.ipcRenderer.invoke(DESKTOP_IPC.debugCapture),
+    showInFolder: (file) => Electron.ipcRenderer.invoke(DESKTOP_IPC.debugShowInFolder, file),
+  },
   updates: {
     status: () => Electron.ipcRenderer.invoke(DESKTOP_IPC.updatesStatus),
     watch: (listener) => {

@@ -179,7 +179,6 @@ export function RemoteForm({
   readonly onCancel: () => void;
 }) {
   const t = useT();
-  const inputId = useId();
   const hintId = useId();
   const errorId = useId();
   const setRemote = useAtomSet(setRemoteAtom, { mode: "promiseExit" });
@@ -199,15 +198,54 @@ export function RemoteForm({
   };
 
   return (
-    <form className="sheet__form" onSubmit={(event) => void submit(event)}>
-      <p>{t.backup.remoteIntro}</p>
+    <RemoteUrlForm
+      intro={t.backup.remoteIntro}
+      url={url}
+      onUrl={setUrl}
+      busy={busy}
+      describedBy={problem === null ? hintId : `${errorId} ${hintId}`}
+      problem={problem === null ? null : <RefusedLine id={errorId} reason={problem} />}
+      onEdit={() => setProblem(null)}
+      onSubmit={submit}
+      onCancel={onCancel}
+    />
+  );
+}
+
+export function RemoteUrlForm({
+  intro,
+  url,
+  onUrl,
+  busy,
+  describedBy,
+  problem,
+  onEdit,
+  onSubmit,
+  onCancel,
+}: {
+  readonly intro: string;
+  readonly url: string;
+  readonly onUrl: (url: string) => void;
+  readonly busy: boolean;
+  readonly describedBy: string | undefined;
+  readonly problem: ReactNode;
+  readonly onEdit: () => void;
+  readonly onSubmit: (event: SubmitEvent) => Promise<void>;
+  readonly onCancel: () => void;
+}) {
+  const t = useT();
+  const id = useId();
+  return (
+    <form className="sheet__form" onSubmit={(event) => void onSubmit(event)}>
+      <p>{intro}</p>
       <div className="field">
-        <label className="field__label" htmlFor={inputId}>
+        <label className="field__label" htmlFor={id}>
           {t.backup.remoteUrl}
         </label>
         <input
-          id={inputId}
+          id={id}
           className="input"
+          data-debug-secret=""
           value={url}
           required
           autoFocus
@@ -215,13 +253,13 @@ export function RemoteForm({
           autoCapitalize="off"
           placeholder={t.backup.remotePlaceholder}
           aria-invalid={problem === null ? undefined : true}
-          aria-describedby={problem === null ? hintId : `${errorId} ${hintId}`}
+          aria-describedby={describedBy}
           onChange={(event) => {
-            setUrl(event.target.value);
-            if (problem !== null) setProblem(null);
+            onUrl(event.target.value);
+            if (problem !== null) onEdit();
           }}
         />
-        {problem === null ? null : <RefusedLine id={errorId} reason={problem} />}
+        {problem}
       </div>
       <SheetFoot>
         <button

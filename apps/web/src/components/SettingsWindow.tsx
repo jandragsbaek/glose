@@ -1,8 +1,9 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import type { Language } from "@glose/contracts";
+import { DEBUG_MODE_DEFAULT, debugModeOn, type Language } from "@glose/contracts";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
+  Bug,
   type LucideIcon,
   Folder,
   Globe,
@@ -21,6 +22,7 @@ import { VaultChooser } from "./Vaults.tsx";
 import { AppearancePanel } from "./AppearancePanel.tsx";
 import { BackupPanel } from "./Backup.tsx";
 import { ChatGptConnection } from "./ChatGptConnection.tsx";
+import { DebugPanel } from "./DebugReport.tsx";
 import { TextPanel } from "./TextPanel.tsx";
 import { Panel } from "./ui.tsx";
 import { SitePanel } from "./SitePanel.tsx";
@@ -33,6 +35,7 @@ const SETTINGS_SECTIONS = [
   "backup",
   "chatgpt",
   "site",
+  "debug",
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
@@ -45,6 +48,7 @@ const SECTION_ICONS: Record<SettingsSection, LucideIcon> = {
   backup: CloudUpload,
   chatgpt: MessageSquareText,
   site: Globe,
+  debug: Bug,
 };
 
 const isSection = (value: unknown): value is SettingsSection =>
@@ -263,6 +267,7 @@ function sectionTitle(t: ReturnType<typeof useT>, section: SettingsSection) {
     backup: t.backup.title,
     chatgpt: t.chatgpt.title,
     site: t.settings.site,
+    debug: t.debug.section,
   };
   return titles[section];
 }
@@ -339,6 +344,9 @@ function SettingsPages({
       </SettingsPage>
       <SettingsPage section="site" idPrefix={idPrefix} shown={shown}>
         <SitePanel folder={current?.siteFolder ?? null} website={current?.siteGitHub ?? null} />
+      </SettingsPage>
+      <SettingsPage section="debug" idPrefix={idPrefix} shown={shown}>
+        <DebugPanel on={current === null ? DEBUG_MODE_DEFAULT : debugModeOn(current)} />
       </SettingsPage>
     </>
   );
