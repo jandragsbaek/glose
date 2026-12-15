@@ -102,8 +102,7 @@ const inlineNode = (inline: Inline, index: number, scope: InlineScope): ReactNod
       return <em key={key}>{nested(inline.children, scope)}</em>;
     case "link":
       return opensAsLink(inline.href) ? (
-        // oxlint-disable-next-line jandragsbaek/no-explanatory-comments -- opensAsLink accepts only http, https and mailto.
-        // nosemgrep: react-href-var
+        // nosemgrep: react-href-var -- opensAsLink accepts only http, https and mailto.
         <a key={key} href={inline.href} target="_blank" rel="noreferrer noopener">
           {nested(inline.children, scope)}
         </a>

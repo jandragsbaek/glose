@@ -43,8 +43,7 @@ const pageFor = ({ size, mac }: Render): string => {
   const shadow = mac
     ? `filter: drop-shadow(0 ${size * 0.01}px ${size * 0.02}px rgb(0 0 0 / 30%));`
     : "";
-  // oxlint-disable-next-line jandragsbaek/no-explanatory-comments -- a build script; the values are numbers and our own SVG.
-  // nosemgrep: html-in-template-string
+  // nosemgrep: html-in-template-string -- a build script; the values are numbers and our own SVG.
   return `<!doctype html><html><head><style>
 html, body { margin: 0; background: transparent; }
 body { width: ${size}px; height: ${size}px; display: grid; place-items: center; }

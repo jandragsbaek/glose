@@ -38,8 +38,7 @@ const QUOTE = /^ {0,3}> ?/u;
 const FOOTNOTE = /^\[\^([^\]\s]+)\]:[ \t]?/u;
 const TABLE_SEPARATOR = /^\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?$/u;
 const isTableSeparator = (text: string) =>
-  // oxlint-disable-next-line jandragsbaek/no-explanatory-comments -- linear on the trimmed line: each repeat starts with a "|".
-  // nosemgrep: detect-redos
+  // nosemgrep: detect-redos -- linear on the trimmed line: each repeat starts with a "|".
   TABLE_SEPARATOR.test(text.trim());
 
 const isSpaceOrTab = (char: string | undefined) => char === " " || char === "\t";
@@ -64,8 +63,7 @@ const IMAGE_LINE = /^\s*!\[[^\]]*\]\([^)]*\)\s*$/u;
 const startsBlock = (line: Line, next: Line | undefined) =>
   FENCE.test(line.text) ||
   headingOf(line.text) !== null ||
-  // oxlint-disable-next-line jandragsbaek/no-explanatory-comments -- linear: each repeat starts with its own "*", "-" or "_".
-  // nosemgrep: detect-redos
+  // nosemgrep: detect-redos -- linear: each repeat starts with its own "*", "-" or "_".
   RULE.test(line.text) ||
   LIST.test(line.text) ||
   QUOTE.test(line.text) ||
@@ -186,8 +184,7 @@ const parseHeading: BlockParser = (parser, line) => {
 };
 
 const parseRule: BlockParser = (parser, line) => {
-  // oxlint-disable-next-line jandragsbaek/no-explanatory-comments -- linear: each repeat starts with its own "*", "-" or "_".
-  // nosemgrep: detect-redos
+  // nosemgrep: detect-redos -- linear: each repeat starts with its own "*", "-" or "_".
   if (!RULE.test(line.text)) return false;
   parser.blocks.push({ kind: "rule" });
   parser.index++;

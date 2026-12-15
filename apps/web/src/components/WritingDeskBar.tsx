@@ -190,8 +190,7 @@ function PublishedElsewhereTools({ published }: { readonly published: Publicatio
         {t.writing.publishedOn(dayDate(published.date))}
       </span>
       {published.url === null || !opensAsLink(published.url) ? null : (
-        // oxlint-disable-next-line jandragsbaek/no-explanatory-comments -- opensAsLink accepts only http, https and mailto.
-        // nosemgrep: react-href-var
+        // nosemgrep: react-href-var -- opensAsLink accepts only http, https and mailto.
         <a className="button" href={published.url} target="_blank" rel="noreferrer">
           <ExternalLink className="button__icon" aria-hidden="true" />
           {t.writing.openPost}

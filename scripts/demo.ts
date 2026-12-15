@@ -47,8 +47,7 @@ NodeFS.writeFileSync(settingsFile, JSON.stringify({ language, vaultFolder }));
 console.log(`Demo Vault: ${vaultFolder}${keep ? " (kept from the last start)" : ""}`);
 
 const script = process.argv.includes("--desktop") ? "dev:desktop" : "dev";
-// oxlint-disable-next-line jandragsbaek/no-explanatory-comments -- Windows needs a shell to run pnpm.cmd; the arguments are constants.
-// nosemgrep: spawn-shell-true
+// nosemgrep: spawn-shell-true -- Windows needs a shell to run pnpm.cmd; the arguments are constants.
 const child = NodeChildProcess.spawn("pnpm", ["run", script], {
   cwd: root,
   env: { ...process.env, GLOSE_DATA_DIR: dataDir },

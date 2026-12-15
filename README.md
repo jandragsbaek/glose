@@ -137,8 +137,8 @@ Monday, so a new advisory reaches `main` between pull requests.
 
 When a finding is wrong or accepted, record the decision where the tool reads it, with the
 reason: a word in `_typos.toml`, an advisory in `osv-scanner.toml` with an end date, or a
-`// nosemgrep: <rule>` line above the code, with an `oxlint-disable-next-line` that gives the
-reason. `pnpm scan:duplication --update-baseline` accepts the copies that exist now.
+`// nosemgrep: <rule> -- <reason>` line above the code. `pnpm scan:duplication --update-baseline`
+accepts the copies that exist now.
 
 Dependabot (`.github/dependabot.yml`) proposes new versions of the pnpm packages and the
 actions every Monday, a week after their release, and security updates at once.
