@@ -149,7 +149,7 @@ export function DebugReportItem() {
   return (
     <button
       type="button"
-      className="status-bar__item"
+      className="status-bar__item status-bar__debug"
       data-debug-unrecorded=""
       title={t.debug.saveTitle(shortcutLabel())}
       aria-keyshortcuts={isMac() ? "Meta+Shift+D" : "Control+Shift+D"}

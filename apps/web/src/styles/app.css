@@ -532,8 +532,16 @@ button.rail__link {
 }
 
 .status-bar__vault-name {
+  min-width: 0;
+  overflow: hidden;
   color: var(--ink);
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-bar__debug {
+  flex: none;
   white-space: nowrap;
 }
 
