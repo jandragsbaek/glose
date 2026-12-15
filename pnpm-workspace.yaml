@@ -14,6 +14,10 @@ catalog:
   # Lint rules and presets shared across projects: github.com/jandragsbaek/oxlint-plugin
   "@jandragsbaek/oxlint-plugin": ^0.7.0
   "@types/node": ^24.19.2
+  # Copy-paste detection; `pnpm scan:duplication`.
+  jscpd: ^5.4.3
+  # Unused files, exports and dependencies; `pnpm scan:unused`.
+  knip: ^6.56.0
   effect: 4.1.2
   typescript: ^7.0.2
   # Vite+ ships its own Vite build; every `vite` dependency resolves to it.

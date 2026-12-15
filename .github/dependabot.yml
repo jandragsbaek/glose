@@ -1,0 +1,58 @@
+# Dependabot opens pull requests for new versions of the pnpm packages and the GitHub Actions. CI
+# checks each one like any other pull request. A security update for a vulnerable package comes
+# at once, outside this schedule.
+version: 2
+
+updates:
+  # Every package in the pnpm workspace, the catalog in pnpm-workspace.yaml included.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Copenhagen
+    # A week before a new version gets a pull request: most packages that are taken over and
+    # published with malware are found and pulled within days. Security updates do not wait.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: deps
+    groups:
+      # One version for all of Effect. patches/ holds a patch for @effect/vitest at its exact
+      # version, so this update also needs the patch moved to the new version.
+      effect:
+        patterns: ["effect", "@effect/*"]
+      # vite resolves to vite-plus's own Vite build (the catalog and overrides in
+      # pnpm-workspace.yaml), and oxlint presets follow Vite+'s oxlint.
+      vite-plus:
+        patterns: ["vite-plus", "@voidzero-dev/*", "@jandragsbaek/oxlint-plugin"]
+      electron:
+        patterns: ["electron", "electron-builder", "electron-updater"]
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      tanstack-router:
+        patterns: ["@tanstack/*"]
+      codemirror:
+        patterns: ["@codemirror/*"]
+      # The rest: one pull request for every minor and patch version.
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Copenhagen
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]

@@ -1,0 +1,12 @@
+# lychee checks the links in the Markdown files: `pnpm scan:links`. Offline: only links to files
+# and headings in this repo, so a website that is down does not fail CI.
+offline = true
+include_fragments = "full"
+no_progress = true
+exclude_path = [
+  "(^|/)node_modules/",
+  # Notes in the demo Vault link with [[wikilinks]], which are not Markdown links.
+  "^demo/",
+  # Bridgetown pages: their links are Liquid and ERB templates.
+  "^site-template/src/",
+]

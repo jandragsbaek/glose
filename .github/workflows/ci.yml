@@ -1,9 +1,23 @@
 name: CI
 
+# Every check is its own job. A job's log says what is wrong, and `pnpm check` or the `pnpm scan:*`
+# script in the job runs the same check on your computer; see "Checks" in README.md.
+#
+#   Format ─┐          ┌─► Typecheck ─┐
+#           ├──────────┼─► Test ──────┼─► Build
+#   Lint ───┘          ├─► Unused     │
+#                      └─► Duplication
+#   Workflows · Secrets · Dependencies · SAST · CodeQL · Spelling · Links   (no dependencies)
+#
+# "CI passed" needs every job, so it is the one check a branch rule requires.
 on:
   pull_request:
   push:
     branches: [main]
+  # Mondays at 05:23 UTC: a new advisory or CodeQL query reaches main between pull requests.
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,22 +27,243 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: Check
+  format:
+    name: Format
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          node-version: 24
-      - uses: pnpm/action-setup@v6
-        with:
-          cache: true
-      - run: pnpm install --frozen-lockfile
+          persist-credentials: false
+      - uses: ./.github/actions/setup
       - run: pnpm fmt:check
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
       - run: pnpm lint
+
+  typecheck:
+    name: Typecheck
+    needs: [format, lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
       - run: pnpm typecheck
+
+  test:
+    name: Test
+    needs: [format, lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
       - run: pnpm test
+
+  unused:
+    name: Unused code
+    needs: [format, lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm scan:unused
+
+  duplication:
+    name: Duplication
+    needs: [format, lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm scan:duplication
+
+  build:
+    name: Build
+    needs: [typecheck, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
       # The bundles the installer ships: the web app, the server and the Electron main process.
       - run: pnpm build:desktop
+
+  workflows:
+    name: Workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: actionlint shellcheck zizmor
+      - run: actionlint
+      - run: shellcheck scripts/*.sh
+      # With a token, zizmor also checks each action against GitHub: impostor commits, known
+      # vulnerable versions and tags that moved.
+      - run: zizmor .
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  secrets:
+    name: Secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          # Every commit, not only the newest: a secret stays in the history after a later commit
+          # removes it.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: gitleaks
+      - run: gitleaks git --no-banner --redact .
+
+  dependencies:
+    name: Dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: osv-scanner
+      - run: osv-scanner scan source -r .
+
+  sast:
+    name: SAST
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: opengrep
+      - run: scripts/sast.sh
+
+  codeql:
+    name: CodeQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # Uploads the results to the Security tab.
+      security-events: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          config: |
+            paths-ignore:
+              - "**/*.test.ts"
+              - "**/*.test.tsx"
+              - "**/testkit/**"
+              - demo
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:javascript-typescript
+          output: codeql-results
+          # A Dependabot pull request gets a read-only token, so its results stay in this job.
+          upload: ${{ github.actor == 'dependabot[bot]' && 'never' || 'always' }}
+      # The analysis passes with findings; this step lists them in the log and fails.
+      - name: Findings
+        run: |
+          findings="$(jq -r '.runs[].results[] |
+            "\(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine) \(.ruleId): \(.message.text)"' \
+            codeql-results/*.sarif)"
+          if [[ -n "$findings" ]]; then
+            echo "$findings"
+            echo "::error::CodeQL found $(wc -l <<< "$findings") problems."
+            exit 1
+          fi
+
+  spelling:
+    name: Spelling
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: typos
+      - run: typos
+
+  links:
+    name: Links
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: lychee
+      - run: lychee '**/*.md'
+
+  passed:
+    name: CI passed
+    if: always()
+    needs:
+      - format
+      - lint
+      - typecheck
+      - test
+      - unused
+      - duplication
+      - build
+      - workflows
+      - secrets
+      - dependencies
+      - sast
+      - codeql
+      - spelling
+      - links
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A job that failed, was cancelled or was skipped because a job it needs failed.
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          failed="$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"' <<< "$RESULTS")"
+          if [[ -n "$failed" ]]; then
+            echo "$failed"
+            exit 1
+          fi

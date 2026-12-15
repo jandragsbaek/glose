@@ -1,0 +1,133 @@
+# Known vulnerabilities `pnpm scan:deps` accepts. Each entry is a decision, with a reason and an
+# end date: on that date the advisory blocks CI again, and somebody looks at it again.
+#
+# Every entry below is in electron-builder's tree (app-builder-lib, @electron/asar,
+# @electron/universal, node-gyp). It runs only when CI packages the installers, on files this
+# repo builds, so no archive or glob pattern from a user reaches it. The fixes are in new major
+# versions (tar 8, glob 14, minimatch 11) that electron-builder 26.18 does not accept yet.
+# Remove these when an electron-builder release takes them.
+
+[[IgnoredVulns]]
+id = "GHSA-25mm-r35j-6hgm" # tar: node-tar UnpackSync never completes sync-stream extraction after any f
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-343g-5v7x-x325" # tar: node-tar: Uncapped linkpath drives quadratic getDirs in async path res
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-3wwj-8j6r-q339" # tar: node-tar: Symlink containment bypass via chained symlinks lets tar.x()
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-4pf9-5fpx-xmr6" # tar: node-tar: Symlink target escapes the extraction directory through an i
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-5qxq-cgm8-6j7r" # tar: node-tar async extract: deep symlink linkpath reaches quadratic getDir
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-6wwr-g865-f46r" # tar: node-tar: Nested symlink target can escape node-tar extraction root
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-72fp-85cc-g945" # tar: node-tar crashes the process with an uncaught exception on a 4-byte zs
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-7c32-79xj-j3jp" # tar: node-tar: A small archive exhausts memory or CPU through path-reservat
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-9239-v992-p74f" # tar: node-tar: Denial of service via unbounded memory allocation bypassing 
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-98v3-7xjr-fg83" # tar: node-tar async extraction deadlocks permanently when an entry's linkpa
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-9hmx-4f52-v64x" # tar: node-tar: Decompression within the ratio limit is buffered in memory w
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-ffhw-4r4q-5cwv" # tar: node-tar: Global PAX extended header injects attacker-controlled linkp
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-gvrf-jx37-rjv5" # tar: node-tar: Symlink linkpath escape check is lexical: '..' after an in-a
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-hqgx-p3r3-2cfg" # tar: node-tar: SymbolicLink extraction escapes the extraction directory on 
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-jmj2-9c5q-vw73" # tar: node-tar: Symlink linkpath containment bypass via entry paths ending i
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-mhqm-9wj8-w7r4" # tar: node-tar: Symlink containment bypass via nested symlink + '..' (lexica
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-mpg7-vg3p-wc3m" # tar: node-tar: Newline injection in PAX extended-header records enables ent
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-p96f-8xj2-g85p" # tar: node-tar: ReadEntry pending PAX size reapplication permits metadata-bo
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-qv2w-fc3h-pm27" # tar: node-tar: Archive framing differential from PAX size still being appli
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-rgjp-p5j7-w36x" # tar: node-tar parses PAX extended headers by newline-splitting instead of l
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-wpwg-r92p-fjjh" # tar: node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names 
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-xm6h-2993-3ch9" # tar: node-tar PathReservations.getDirs() quadratic memory amplification via
+ignoreUntil = 2027-03-15
+reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g" # glob: Glob: Absolute `ignore` pattern silently bypassed when `root`/`cwd` pa
+ignoreUntil = 2027-03-15
+reason = "glob in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4" # minimatch: minimatch: minimatch.escape() output matches more or less than the lit
+ignoreUntil = 2027-03-15
+reason = "minimatch in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249" # minimatch: minimatch has potential denial of service via globparts amplification
+ignoreUntil = 2027-03-15
+reason = "minimatch in electron-builder's tree; packaging only, no user input. The fix needs a new major version."

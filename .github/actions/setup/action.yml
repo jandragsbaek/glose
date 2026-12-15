@@ -1,0 +1,14 @@
+name: Set up Node and pnpm
+description: Node 24, pnpm from package.json's packageManager, and the workspace's packages.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      with:
+        node-version: 24
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        cache: true
+    - shell: bash
+      run: pnpm install --frozen-lockfile
