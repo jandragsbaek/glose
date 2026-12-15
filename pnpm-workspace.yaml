@@ -18,7 +18,7 @@ catalog:
   jscpd: ^5.4.3
   # Unused files, exports and dependencies; `pnpm scan:unused`.
   knip: ^6.56.0
-  effect: 4.1.2
+  effect: 4.2.1
   typescript: ^7.0.2
   # Vite+ ships its own Vite build; every `vite` dependency resolves to it.
   vite: npm:@voidzero-dev/vite-plus-core@1.5.1
