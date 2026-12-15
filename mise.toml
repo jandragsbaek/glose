@@ -3,11 +3,13 @@ node = "24.22.1"
 pnpm = "12.16.1"
 
 # The scanners CI runs beside `pnpm check`. CI installs these same versions, so `pnpm scan` here
-# gives the result a pull request gets. See "Checks" in README.md.
+# gives the result a pull request gets. mise.lock holds each download's checksum for Linux and
+# macOS; after a version change here, run `mise lock`. See "Checks" in README.md.
 actionlint = "1.7.12"
 gitleaks = "8.30.1"
 lychee = "0.24.2"
-opengrep = "2.1.0"
+# The aqua registry still names the old Linux asset (opengrep_manylinux_x86).
+"github:opengrep/opengrep" = { version = "2.1.0", bin = "opengrep" }
 osv-scanner = "2.7.1"
 shellcheck = "0.12.0"
 typos = "1.53.0"

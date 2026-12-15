@@ -131,7 +131,8 @@ each problem with its file and line. To run a check on your computer, run its sc
 | Links        | `pnpm scan:links`       | A link to a file or heading that does not exist (lychee, `lychee.toml`)                                     |
 
 `pnpm scan` runs every `scan:*` script and names the ones that failed. The scanners come from
-`mise.toml`: run `mise install` once, and CI installs the same versions. CI also runs every
+`mise.toml`: run `mise install` once, and CI installs the same versions. `mise.lock` holds each
+download's checksum; after a version change in `mise.toml`, run `mise lock`. CI also runs every
 Monday, so a new advisory reaches `main` between pull requests.
 
 When a finding is wrong or accepted, record the decision where the tool reads it, with the
