@@ -8,6 +8,7 @@ import {
 import { absurd } from "effect";
 
 import { parseArticle } from "./article.ts";
+import { isSpace, trimWhere } from "./trim.ts";
 
 export type PassageEdit =
   | { readonly _tag: "Edited"; readonly markdown: string; readonly passage: string | null }
@@ -193,13 +194,13 @@ export const setPassageWords = (markdown: string, id: string, words: string): Pa
   };
 };
 
+const QUOTE_EDGES = `"'“”‘’«»„…`;
+
 export const findInArticle = (
   article: Pick<Article, "units">,
   quote: string,
 ): { readonly n: number; readonly text: string } | null => {
-  const words = quote
-    .trim()
-    .replaceAll(/^["'“”‘’«»„…\s]+|["'“”‘’«»„…\s]+$/gu, "")
+  const words = trimWhere(quote, (char) => QUOTE_EDGES.includes(char) || isSpace(char))
     .split(/\s+/u)
     .filter((word) => word !== "");
   if (words.length === 0) return null;

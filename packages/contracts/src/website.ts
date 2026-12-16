@@ -1,6 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { PublicationRecord } from "./publication.ts";
+import { trimEndWhere } from "./trim.ts";
 import { postFileName, postSlug } from "./writing.ts";
 
 export const SITE_MANIFEST = "glose-site.json";
@@ -84,12 +85,12 @@ const HOST =
   /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/u;
 
 export const domainOf = (typed: string): string | null => {
-  const host = typed
+  const [withDot = ""] = typed
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//u, "")
-    .replace(/[/?#].*$/u, "")
-    .replace(/\.$/u, "");
+    .split(/[/?#]/u, 1);
+  const host = withDot.replace(/\.$/u, "");
   // nosemgrep: detect-redos -- linear: each label ends with a ".", and the look-ahead caps it at 253.
   return HOST.test(host) && !host.endsWith(".github.io") ? host : null;
 };
@@ -156,8 +157,10 @@ export const PublishOutcome = Schema.Union([
 ]);
 export type PublishOutcome = typeof PublishOutcome.Type;
 
+const withoutTrailingSlashes = (text: string) => trimEndWhere(text, (char) => char === "/");
+
 export const sitePostPath = (manifest: SiteManifest, date: string, title: string): string =>
-  `${manifest.posts.replace(/\/+$/u, "")}/${postFileName(date, title)}`;
+  `${withoutTrailingSlashes(manifest.posts)}/${postFileName(date, title)}`;
 
 export const sitePostUrl = (manifest: SiteManifest, date: string, title: string): string => {
   const [year = "", month = "", day = ""] = date.split("-");
@@ -166,7 +169,7 @@ export const sitePostUrl = (manifest: SiteManifest, date: string, title: string)
     .replaceAll("{month}", month)
     .replaceAll("{day}", day)
     .replaceAll("{slug}", postSlug(title));
-  return `${manifest.url.replace(/\/+$/u, "")}${path}`;
+  return `${withoutTrailingSlashes(manifest.url)}${path}`;
 };
 
 export const sitePostFile = (repository: string, path: string): string =>

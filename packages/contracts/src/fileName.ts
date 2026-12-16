@@ -1,3 +1,5 @@
+import { trimEndWhere } from "./trim.ts";
+
 const FORBIDDEN = /[<>:"/\\|?*\u0000-\u001F]/gu;
 const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/iu;
 const MAX_LENGTH = 120;
@@ -10,7 +12,7 @@ export const toFileName = (raw: string): string => {
     .trim()
     .replace(/^\.+/u, "");
   if (name.length > MAX_LENGTH) name = name.slice(0, MAX_LENGTH);
-  name = name.replace(/[. ]+$/u, "");
+  name = trimEndWhere(name, (char) => char === "." || char === " ");
   return RESERVED.test(name) ? `${name}_` : name;
 };
 

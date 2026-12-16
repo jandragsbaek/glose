@@ -23,7 +23,7 @@ const DANISH_STOP_WORDS = [
 
 const STOP_WORDS = new Set([...ENGLISH_STOP_WORDS, ...DANISH_STOP_WORDS].join(" ").split(" "));
 
-const MARKUP = /\[!ai(?:-part)?\][-+]?|\[\^[^\]\s]*\]/giu;
+const MARKUP = /\[!ai(?:-part)?\][-+]?|\[\^[^[\]\s]*\]/giu;
 
 export const withoutSearchMarkup = (text: string): string => text.replaceAll(MARKUP, " ");
 
