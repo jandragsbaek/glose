@@ -54,7 +54,7 @@ const sse = (events: ReadonlyArray<unknown>) =>
   events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("");
 
 const eventsOf = (body: unknown): ReadonlyArray<unknown> => {
-  if (!Array.isArray(body)) throw new Error("an SSE answer's body is a list of events");
+  if (!Array.isArray(body)) throw new TypeError("an SSE answer's body is a list of events");
   return body;
 };
 
