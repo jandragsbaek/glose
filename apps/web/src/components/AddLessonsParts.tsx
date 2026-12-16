@@ -156,7 +156,7 @@ export function LessonsWayIn(props: WayInProps) {
         tabIndex={-1}
         aria-hidden="true"
         multiple
-        {...({ webkitdirectory: "" } as Record<string, string>)}
+        webkitdirectory=""
         onChange={(event) => pick(event.currentTarget)}
       />
       <input
