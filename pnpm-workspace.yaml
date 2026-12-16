@@ -8,9 +8,9 @@ allowBuilds:
   electron-winstaller: false
 
 catalog:
-  "@effect/atom-react": 4.1.2
-  "@effect/platform-node": 4.1.2
-  "@effect/vitest": 4.1.2
+  "@effect/atom-react": 4.2.1
+  "@effect/platform-node": 4.2.1
+  "@effect/vitest": 4.2.1
   # Lint rules and presets shared across projects: github.com/jandragsbaek/oxlint-plugin
   "@jandragsbaek/oxlint-plugin": ^0.7.1
   "@types/node": ^24.19.2
@@ -18,7 +18,7 @@ catalog:
   jscpd: ^5.4.3
   # Unused files, exports and dependencies; `pnpm scan:unused`.
   knip: ^6.56.0
-  effect: 4.1.2
+  effect: 4.2.1
   typescript: ^7.0.2
   # Vite+ ships its own Vite build; every `vite` dependency resolves to it.
   vite: npm:@voidzero-dev/vite-plus-core@1.5.1
@@ -47,4 +47,4 @@ packageExtensions:
       vite-plus: "catalog:"
 
 patchedDependencies:
-  "@effect/vitest@4.1.2": patches/@effect__vitest@4.1.2.patch
+  "@effect/vitest@4.2.1": patches/@effect__vitest@4.2.1.patch
