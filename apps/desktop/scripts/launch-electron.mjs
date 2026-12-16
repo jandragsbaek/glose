@@ -23,7 +23,7 @@ if (isDev) {
 }
 
 const binaryPath = (resolved) => {
-  if (typeof resolved !== "string") throw new Error("electron did not resolve to its binary");
+  if (typeof resolved !== "string") throw new TypeError("electron did not resolve to its binary");
   return resolved;
 };
 
