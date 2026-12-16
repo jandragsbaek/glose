@@ -25,7 +25,7 @@ const initials = (given: string | null) =>
 
 const yearText = (source: CitedSource) => String(citedYear(source) ?? "n.d.");
 
-const PARAGRAPH = /^¶\s*(.+)$/u;
+const PARAGRAPH = /^¶\s*(\S.*)$/u;
 
 const locationText = (source: CitedSource, page: string, style: CitationStyle | "note") => {
   if (isVideo(source) && isTimestamp(page)) return page;

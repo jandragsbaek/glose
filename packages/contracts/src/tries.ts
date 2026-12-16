@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 
+import { trimWhere } from "./trim.ts";
 import { findWebLinks } from "./webLink.ts";
 import { findReferences, type TryGroup } from "./writing.ts";
 
@@ -158,7 +159,7 @@ export class TryWordsUnavailable extends Schema.TaggedError<TryWordsUnavailable>
   { reason: Schema.Literals(["off", "failed", "too-long"]) },
 ) {}
 
-const QUOTES = /^["'“”‘’«»„]+|["'“”‘’«»„]+$/gu;
+const QUOTES = `"'“”‘’«»„`;
 
 const SENTENCE_END = /[.!?…]$/u;
 const TWO_SENTENCES = /[.!?…]["”’)]*\s+\S/u;
@@ -179,7 +180,7 @@ export const keepTryWords = (
   const seen = new Set([chosen, ...tries].map((text) => text.toLocaleLowerCase()));
   const kept: Array<string> = [];
   for (const word of words) {
-    const text = word.replaceAll(QUOTES, "").trim();
+    const text = trimWhere(word, (char) => QUOTES.includes(char)).trim();
     const key = text.toLocaleLowerCase();
     if (!tryTextOk(text) || tryWordCount(text) > AI_TRY_WORDS || seen.has(key)) continue;
     if (isSentence(text, chosen)) continue;

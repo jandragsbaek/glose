@@ -64,7 +64,7 @@ export const splitName = (
 ): { readonly family: string; readonly given: string | null } | null => {
   const clean = name?.replaceAll(/\s+/gu, " ").trim() ?? "";
   if (clean === "") return null;
-  const comma = /^([^,]+),\s*(.+)$/u.exec(clean);
+  const comma = /^([^,]+),\s*(\S.*)$/u.exec(clean);
   if (comma !== null) {
     const [, family = "", given = ""] = comma;
     return { family: family.trim(), given: given.trim() };
