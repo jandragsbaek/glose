@@ -48,7 +48,7 @@ ignoreUntil = 2027-03-15
 reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
 
 [[IgnoredVulns]]
-id = "GHSA-9239-v992-p74f" # tar: node-tar: Denial of service via unbounded memory allocation bypassing 
+id = "GHSA-9239-v992-p74f" # tar: node-tar: Denial of service via unbounded memory allocation bypassing
 ignoreUntil = 2027-03-15
 reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
 
@@ -73,7 +73,7 @@ ignoreUntil = 2027-03-15
 reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
 
 [[IgnoredVulns]]
-id = "GHSA-hqgx-p3r3-2cfg" # tar: node-tar: SymbolicLink extraction escapes the extraction directory on 
+id = "GHSA-hqgx-p3r3-2cfg" # tar: node-tar: SymbolicLink extraction escapes the extraction directory on
 ignoreUntil = 2027-03-15
 reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
 
@@ -108,7 +108,7 @@ ignoreUntil = 2027-03-15
 reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
 
 [[IgnoredVulns]]
-id = "GHSA-wpwg-r92p-fjjh" # tar: node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names 
+id = "GHSA-wpwg-r92p-fjjh" # tar: node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names
 ignoreUntil = 2027-03-15
 reason = "tar in electron-builder's tree; packaging only, no user input. The fix needs a new major version."
 
