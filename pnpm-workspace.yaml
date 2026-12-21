@@ -13,7 +13,7 @@ catalog:
   "@effect/vitest": 4.2.1
   # Lint rules and presets shared across projects: github.com/jandragsbaek/oxlint-plugin
   "@jandragsbaek/oxlint-plugin": ^0.7.1
-  "@types/node": ^24.19.2
+  "@types/node": ^26.6.12
   # Copy-paste detection; `pnpm scan:duplication`.
   jscpd: ^5.4.3
   # Unused files, exports and dependencies; `pnpm scan:unused`.
