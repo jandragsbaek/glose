@@ -15,14 +15,14 @@ catalog:
   "@jandragsbaek/oxlint-plugin": ^0.7.1
   "@types/node": ^24.19.2
   # Copy-paste detection; `pnpm scan:duplication`.
-  jscpd: ^5.4.3
+  jscpd: ^5.4.4
   # Unused files, exports and dependencies; `pnpm scan:unused`.
-  knip: ^6.56.0
+  knip: ^6.57.0
   effect: 4.2.1
-  typescript: ^7.0.2
+  typescript: ^7.1.2
   # Vite+ ships its own Vite build; every `vite` dependency resolves to it.
   vite: npm:@voidzero-dev/vite-plus-core@8.4.0
-  vite-plus: 1.9.0
+  vite-plus: 1.11.1
   # Also a root devDependency: it is an optional peer of vite-plus, and one root copy keeps
   # every package on the same vite-plus peer variant (two variants break @effect/vitest).
   yaml: ^2.9.1

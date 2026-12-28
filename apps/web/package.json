@@ -13,7 +13,7 @@
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
     "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.44.2",
+    "@codemirror/view": "^6.44.3",
     "@effect/atom-react": "catalog:",
     "@fontsource/cinzel-decorative": "^5.3.1",
     "@fontsource/courier-prime": "^5.3.1",
@@ -27,10 +27,10 @@
     "d3-selection": "3.0.1",
     "d3-zoom": "3.0.1",
     "effect": "catalog:",
-    "lucide-react": "^1.89.0",
+    "lucide-react": "^1.94.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "shiki": "^4.6.1"
+    "shiki": "^4.7.0"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
@@ -39,10 +39,10 @@
     "@types/d3-selection": "3.0.14",
     "@types/d3-zoom": "3.0.9",
     "@types/node": "catalog:",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "oxc-transform-react": "~0.156.0",
+    "oxc-transform-react": "~0.163.0",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
